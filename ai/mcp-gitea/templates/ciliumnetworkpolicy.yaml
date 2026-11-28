@@ -35,9 +35,12 @@ spec:
               protocol: UDP
             - port: "53"
               protocol: TCP
-    - toFQDNs:
-        - matchName: git.lajas.tech
+    - toEndpoints:
+        - matchLabels:
+            k8s:io.kubernetes.pod.namespace: gitea
+            k8s:app.kubernetes.io/instance: gitea
+            k8s:app.kubernetes.io/name: gitea
       toPorts:
         - ports:
-            - port: "443"
+            - port: "3000"
               protocol: TCP
