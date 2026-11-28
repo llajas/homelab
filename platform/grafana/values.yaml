@@ -156,7 +156,7 @@ grafana:
                     refId: C
                     type: threshold
               noDataState: OK
-              execErrState: Error
+              execErrState: KeepLast
               for: 0s
               annotations:
                 summary: 'BTRFS I/O Error on Unraid - /dev/{{ "{{" }} $labels.device {{ "}}" }}'
