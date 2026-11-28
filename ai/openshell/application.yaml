@@ -41,6 +41,7 @@ spec:
         gatewayConfig:
           openshell.gateway.oidc:
             issuer: https://auth.lajas.tech/oauth2/openid/openshell-cli
+            audience: openshell-cli # Required by TOML; the Secret-backed env override is authoritative.
             roles_claim: groups
             admin_role: openshell_admins@auth.lajas.tech
             user_role: openshell_users@auth.lajas.tech
