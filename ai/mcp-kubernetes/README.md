@@ -15,6 +15,7 @@ The default access model is deliberately private:
 - read-only MCP server mode
 - no upstream `config` toolset, so clients cannot request kubeconfig inspection
 - a dedicated ServiceAccount supplies in-cluster credentials and cluster-wide read-only RBAC
+- an additional namespaced Role grants that ServiceAccount read-only access to Argo CD Applications in the `argocd` namespace
 - Secrets are denied by both Kubernetes RBAC and MCP resource filtering
 
 Recommended local workflow:
