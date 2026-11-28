@@ -13,7 +13,7 @@ app-template:
             pullPolicy: IfNotPresent
           env:
             MCP_MODE: http
-            GITEA_HOST: https://git.lajas.tech
+            GITEA_HOST: http://gitea-http.gitea:3000
           ports:
             - name: http
               containerPort: 8080
