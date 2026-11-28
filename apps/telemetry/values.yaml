@@ -47,7 +47,7 @@ app-template:
         app:
           image:
             repository: registry.lajas.tech/homelab-telemetry
-            digest: sha256:36262408c79f1b386bd4d051e5449a758c1a3f8e901cc26dc259dfce2d452a
+            digest: sha256:36262408c79f1b386bd4d051e5449a758ebc1a3f8e901cc26dc259dfce2d452a
             pullPolicy: IfNotPresent
           env:
             API_CONSUMER_TOKENS:
