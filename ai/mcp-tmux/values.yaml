@@ -69,20 +69,20 @@ mcp:
       config.toml: |
         [security]
         enabled = true
-        allow_execute_command = false
-        allow_raw_mode = false
-        allow_send_keys = false
-        allow_kill = false
-        allow_create = false
-        allow_split = false
-        allow_rename = false
-        allow_move = false
+        allow_execute_command = true
+        allow_raw_mode = true
+        allow_send_keys = true
+        allow_kill = true
+        allow_create = true
+        allow_split = true
+        allow_rename = true
+        allow_move = true
         allow_capture = true
         allow_list = true
 
         [security.tools]
         mode = "allow"
-        items = ["@read"]
+        items = ["@read", "@execute", "@raw-input", "@kill", "@create", "@split", "@rename", "@move"]
   volumes:
     - name: tmux-ssh
       secret:
