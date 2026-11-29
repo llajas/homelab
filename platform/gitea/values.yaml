@@ -1,4 +1,7 @@
 gitea:
+  # shortcut: The released chart defaults to 1.27.0; remove the override after the chart pins 28.4.0.
+  image:
+    tag: "28.4.0"
   # shortcut: Recreate avoids RWO multi-attach; revisit after a RWX/HA storage move.
   strategy:
     type: Recreate
@@ -31,8 +34,11 @@ gitea:
       server:
         LANDING_PAGE: explore
         ROOT_URL: https://git.lajas.tech
-      webhook:
-        ALLOWED_HOST_LIST: private
+      security:
+        EGRESS_MODE: strict
+        ALLOWED_HOST_LIST: "private:*,auth.lajas.tech:443"
+      actions:
+        RUN_RETENTION_DAYS: "0"
   persistence:
     storageClass: longhorn
   postgresql:
