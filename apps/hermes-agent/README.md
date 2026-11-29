@@ -41,8 +41,10 @@ kubectl -n hermes-agent get secret hermes-agent-kubernetes-token \
 
 The existing `extraEnvFrom` imports fields from `hermes-agent-secrets`, so the
 field becomes `KUBERNETES_TOKEN` in Hermes' main and device-login containers.
-The MCP connection and network allowlist are not changed in this identity-only
-step. Do not print or commit the token. To revoke access, remove the
+Hermes connects to `mcp-kubernetes` with this token; the server forwards it to
+the Kubernetes API, where it is authorized as `hermes-agent`. NetworkPolicy
+allows the Hermes pod to reach the private MCP service. The token is not reused
+by OpenCode. Do not print or commit it. To revoke access, remove the
 `hermes-agent-cluster-admin` binding and token Secret through GitOps; to
 rescope, change the binding to a narrower role.
 
