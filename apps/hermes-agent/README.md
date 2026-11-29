@@ -11,7 +11,9 @@ traffic and limits egress to DNS and public services. A CiliumNetworkPolicy
 allows Cilium's reserved `ingress` identity to reach dashboard port 9119 and
 allows Hermes to reach the Kanidm HTTP bridge on TCP port 8080 for OIDC
 discovery and the private MCP services explicitly listed in `values.yaml`,
-including GitHub MCP on TCP 8082. The bridge is the backend of the Kanidm
+including GitHub MCP on TCP 8082 and Argo CD MCP on TCP 3000. Argo CD MCP is
+read-only and receives each caller's Argo CD token in the `x-argocd-api-token`
+header. The bridge is the backend of the Kanidm
 HTTPRoute; allowing direct access to that backend avoids relying on Gateway
 plumbing ports. Cilium endpoint selectors are needed because Kubernetes
 `ipBlock` rules do not match Cilium-managed nodes or services by default.
