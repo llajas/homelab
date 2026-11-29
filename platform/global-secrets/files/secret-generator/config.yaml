@@ -18,12 +18,3 @@
     - key: secret
       length: 32
       special: false
-
-- name: keycloak.credentials
-  data:
-    - key: adminPassword
-      length: 48
-      special: false
-    - key: databasePassword
-      length: 48
-      special: false
