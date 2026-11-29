@@ -1,0 +1,16 @@
+apiVersion: gateway.networking.k8s.io/v1
+kind: HTTPRoute
+metadata:
+  name: keycloak
+  namespace: {{ .Release.Namespace }}
+spec:
+  parentRefs:
+    - name: openshell-private-gateway
+      namespace: openshell
+      sectionName: https-keycloak
+  hostnames:
+    - keycloak.lajas.tech
+  rules:
+    - backendRefs:
+        - name: keycloak
+          port: 8080
