@@ -8,6 +8,12 @@ data:
     {
       "$schema": "https://opencode.ai/config.json",
       "mcp": {
+        "home-assistant": {
+          "type": "remote",
+          "url": "https://mcp-home-assistant.lajas.tech/mcp",
+          "enabled": true,
+          "timeout": 30000
+        },
         "kubernetes": {
           "type": "remote",
           "url": "http://mcp-kubernetes.mcp-kubernetes.svc.cluster.local:8080/mcp",

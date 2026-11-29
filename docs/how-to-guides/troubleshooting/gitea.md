@@ -375,3 +375,55 @@ data-loss or slot-ownership recovery problem.
 | Data | Persistent data, node IDs, and slot ownership remained intact |
 | Resolution | `CLUSTER MEET` re-established gossip between the isolated member and a healthy member |
 | Data loss | None observed |
+
+## Planning a Gitea application upgrade
+
+As of November 29, 2026, the running deployment is Gitea `1.24.6` using the
+`docker.gitea.com/gitea:1.24.6-rootless` image. The ArgoCD source is
+`platform/gitea`, which pins upstream chart `12.4.0` in `Chart.yaml`; the chart
+archive and `Chart.lock` are checked in alongside it. The application image
+version is inherited from the chart rather than explicitly set in
+`values.yaml`.
+
+The latest upstream release found during this investigation is Gitea `28.4.0`
+(November 15, 2026). This is a substantial version gap, not a routine patch
+update. Do not merge an application-version bump until all of the following are
+done:
+
+1. Review release notes for every intervening major version and confirm
+   configuration and feature changes against this deployment.
+2. Identify the compatible Gitea Helm chart version and inspect its defaults
+   and rendered changes. Preserve the intended PostgreSQL, Valkey, storage,
+   routing, and `Recreate` settings.
+3. Verify a recent, restorable backup covering the Gitea database, persistent
+   data, configuration, and any external storage. Longhorn recurring backups
+   are configured, but this repository does not establish a coordinated Gitea
+   backup or a tested restore procedure.
+4. Plan downtime and rollback by restoring the backup. Gitea migrates its
+   database on startup; after a schema upgrade, reverting only the image may
+   not work.
+
+Gitea's upgrade guidance says patch releases within the same minor version are
+compatible for upgrade and downgrade. A minor-version upgrade migrates the
+database, and downgrade then requires restoring a backup. It recommends
+backing up before database upgrades and checking breaking changes and
+deprecated configuration.
+
+The upstream dependency is declared in `platform/gitea/Chart.yaml`; update it
+with the matching `Chart.lock` and vendored archive in `platform/gitea/charts/`.
+Render and review the complete chart before merge, including image tags,
+persistent-volume claims, and PostgreSQL/Valkey resources. Useful non-deploying
+checks are:
+
+```sh
+helm lint platform/gitea
+helm template gitea platform/gitea --namespace gitea
+```
+
+The homelab repo is an ArgoCD source on `master` with automated sync, prune, and
+self-heal. A merge to that branch can deploy immediately. The repo's Gitea
+service itself hosts the source, so make sure it can be recovered independently
+if the upgrade interrupts Git access.
+
+Sources: [Gitea upgrade guide](https://docs.gitea.com/installation/upgrade-from-gitea),
+[Gitea 28.4.0 release](https://blog.gitea.com/release-of-28.4.0/).

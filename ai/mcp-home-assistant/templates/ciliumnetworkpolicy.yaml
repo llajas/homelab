@@ -1,0 +1,47 @@
+---
+apiVersion: cilium.io/v2
+kind: CiliumNetworkPolicy
+metadata:
+  name: mcp-home-assistant
+  namespace: {{ .Release.Namespace }}
+spec:
+  endpointSelector:
+    matchLabels:
+      app.kubernetes.io/controller: mcp-home-assistant
+      app.kubernetes.io/instance: mcp-home-assistant
+      app.kubernetes.io/name: mcp-home-assistant
+  ingress:
+    - fromEndpoints:
+        - matchLabels:
+            k8s:io.kubernetes.pod.namespace: opencode
+            k8s:app.kubernetes.io/name: opencode
+            k8s:app.kubernetes.io/instance: opencode
+        - matchLabels:
+            k8s:io.kubernetes.pod.namespace: hermes-agent
+            k8s:app.kubernetes.io/name: hermes-agent
+            k8s:app.kubernetes.io/instance: hermes-agent
+      fromEntities:
+        - ingress
+      toPorts:
+        - ports:
+            - port: "8086"
+              protocol: TCP
+  egress:
+    - toEndpoints:
+        - matchLabels:
+            k8s:io.kubernetes.pod.namespace: kube-system
+            k8s:k8s-app: kube-dns
+      toPorts:
+        - ports:
+            - port: "53"
+              protocol: UDP
+            - port: "53"
+              protocol: TCP
+    - toServices:
+        - k8sService:
+            serviceName: homeassistant
+            namespace: homeassistant
+      toPorts:
+        - ports:
+            - port: "8123"
+              protocol: TCP

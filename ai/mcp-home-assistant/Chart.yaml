@@ -1,0 +1,14 @@
+---
+apiVersion: v2
+name: mcp-home-assistant
+description: Private Home Assistant MCP server
+type: application
+version: 0.0.0
+appVersion: 9.3.0
+home: https://github.com/homeassistant-ai/ha-mcp
+sources:
+  - https://github.com/homeassistant-ai/ha-mcp
+dependencies:
+  - name: app-template
+    version: 5.3.0
+    repository: https://bjw-s-labs.github.io/helm-charts
