@@ -23,6 +23,29 @@ The `OnePasswordItem` syncs the item UUID in `values.yaml` into the
 provider's expected key (for example `OPENAI_API_KEY`) to that 1Password item.
 Do not commit API credentials.
 
+## Kubernetes identity
+
+The chart creates the `hermes-agent` ServiceAccount's manually declared,
+non-expiring token Secret and binds that ServiceAccount to `cluster-admin`.
+The token Secret is deliberately not listed in `ServiceAccount.secrets`: the
+API server otherwise warns that a Secret-backed token is auto-generated. This
+setup grants full cluster access to any code that can use Hermes' token.
+
+After Argo CD syncs the chart, copy the token into the existing Hermes Agent
+1Password item as a normal text field named `KUBERNETES_TOKEN`:
+
+```bash
+kubectl -n hermes-agent get secret hermes-agent-kubernetes-token \
+  -o jsonpath='{.data.token}' | base64 --decode
+```
+
+The existing `extraEnvFrom` imports fields from `hermes-agent-secrets`, so the
+field becomes `KUBERNETES_TOKEN` in Hermes' main and device-login containers.
+The MCP connection and network allowlist are not changed in this identity-only
+step. Do not print or commit the token. To revoke access, remove the
+`hermes-agent-cluster-admin` binding and token Secret through GitOps; to
+rescope, change the binding to a narrower role.
+
 The default configuration uses Hermes' `openai-codex` provider and enables its
 OpenAI Codex device login. It does **not** use an OpenAI API key: on first start,
 read the `auth-device-login` init-container logs for the verification URL and
