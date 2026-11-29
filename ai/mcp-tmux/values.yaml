@@ -24,7 +24,7 @@ mcp:
         chmod 0644 /tmp/tmux-work/known_hosts;
         echo tmux-mcp-debug-launching-tmux-mcp-package >&2;
         exec npx -y @bnomei/tmux-mcp-rs@0.6.0 --config /etc/tmux-mcp/config.toml
-        --ssh \"-n -o BatchMode=yes -o IdentitiesOnly=yes -o StrictHostKeyChecking=yes
+        --ssh=\"-n -o BatchMode=yes -o IdentitiesOnly=yes -o StrictHostKeyChecking=yes
         -o UserKnownHostsFile=/tmp/tmux-work/known_hosts -o GlobalKnownHostsFile=/dev/null
         -i /tmp/tmux-work/id_ed25519 red@mt-silver.johto.lajas.tech env LC_ALL=C.UTF-8\""
       outputTransport: streamableHttp
