@@ -1,9 +1,11 @@
 # OpenShell
 
 Argo CD discovers this application through the `ai/*` ApplicationSet. The
-upstream Helm chart is pinned to `v0.1.10`; the gateway remains `ClusterIP` and
-does not have an ingress or public route. Kubernetes sandbox user namespaces
-are enabled on K3s `v1.36.6+k3s1`.
+upstream Helm chart is pinned to `v0.1.10`; the OpenShell Service remains
+`ClusterIP`. A dedicated Cilium Gateway serves only its gRPC endpoint at
+`openshell.lajas.tech` on the private LAN/VPN. There is no WAN forwarding,
+Cloudflare route, public DNS record, or annotation on the GRPCRoute. Kubernetes
+sandbox user namespaces are enabled on K3s `v1.36.6+k3s1`.
 
 The chart requires the Agent Sandbox controller/CRD and enforced Kubernetes
 NetworkPolicies. The pinned Agent Sandbox controller is already deployed in
@@ -11,61 +13,50 @@ NetworkPolicies. The pinned Agent Sandbox controller is already deployed in
 `enable-k8s-networkpolicy: "true"`. The chart's `agentSandbox.preflight` checks
 for the API during installation.
 
-## Identity provider prerequisite
+## Identity provider
 
-The private `homelab-identity` repository owns the Kanidm public PKCE client
-`openshell-cli`, its `openshell_admins` and `openshell_users` groups, and the
-`openid`/`groups` scopes. Its successful `main` apply publishes the public
-client ID to the 1Password Login item
-`homelab-kanidm-openshell-oidc-client-id`. This chart references that item's
-UUID through `OnePasswordItem`; the generated Secret's `client_id` field is the
-gateway's expected OIDC audience. The gateway waits for the Secret to be
-created before starting.
+Keycloak at `keycloak.lajas.tech` brokers authentication to Kanidm. The private
+`homelab-identity` repository owns the confidential `openshell-broker` client,
+its exact Keycloak callback URI, OpenShell access groups, and the
+`openid`/`groups` scopes. Apply that repository first: its trusted `main` apply
+publishes the client secret to
+`homelab-kanidm-openshell-broker-oidc-client-secret`; the Keycloak chart reads
+the item through the global-secrets store before the pod starts.
 
-Kanidm localhost redirects are the remaining manual login prerequisite. The
-pinned Terraform provider does not expose this setting, so an authorized
-Kanidm operator must enable it before the first CLI login:
+Keycloak imports the `openshell` realm on first startup. Its Kanidm group
+mappers translate upstream group SPNs into the exact `groups` claim values
+OpenShell expects. Startup import skips an existing realm, so future realm
+changes require an explicit update through Keycloak's Admin API.
 
-```bash
-kanidm system oauth2 enable-localhost-redirects openshell-cli
-```
+The pinned Kanidm Terraform provider does not expose the localhost-redirect
+setting required by the OpenShell CLI's loopback PKCE callback. The identity
+repository manages this property through Terraform and enables it during the
+trusted `main` apply; do not change it with an untracked command.
 
-The gateway validates the `groups` claim. Add the intended users to Kanidm
-groups `openshell_users` and/or `openshell_admins`; Kanidm emits their SPNs in
-the claim. Platform admins bypass workspace membership checks, so restrict
-`openshell_admins` to trusted operators. Configure these groups and the client
-in the identity repository; they are not created by this chart.
+The gateway validates the `groups` claim produced by Keycloak. Add intended
+users to Kanidm groups `openshell_users` and/or `openshell_admins`; Keycloak
+maps those memberships to the OpenShell role values. Platform admins bypass
+workspace membership checks, so restrict `openshell_admins` to trusted
+operators. The groups and upstream client are managed in the identity
+repository.
 
 The gateway stores provider credentials as Kubernetes Secrets in the dedicated
 `openshell-credentials` namespace. Its generated Role is confined to that
 namespace. The chart also creates a ClusterRole for `tokenreviews.create` and
 read-only node access, required by the Kubernetes driver.
 
+## Internal TLS
+
+The OpenShell Service uses the chart's built-in PKI for gateway-to-sandbox TLS.
+The private Cilium Gateway has a separate cert-manager private CA and a leaf
+certificate for `openshell.lajas.tech`; a `BackendTLSPolicy` re-encrypts traffic
+to the OpenShell Service and validates it with the chart-generated backend CA.
+The CLI trusts the private Gateway CA from the `openshell-gateway-ca` Secret.
+Neither CA is stored in Git, and no Cloudflare certificate or route is used.
+
 ## Connect the CLI
 
-After GitOps sync and the StatefulSet is ready, keep this port-forward running:
-
-```bash
-kubectl -n openshell port-forward svc/openshell 8080:8080
-```
-
-In another terminal, install the generated CA for TLS verification and register
-the gateway. Kanidm authentication uses Authorization Code + PKCE; add the
-`groups` scope so the access token carries OpenShell roles.
-
-```bash
-mkdir -p ~/.config/openshell/gateways/homelab/mtls
-kubectl -n openshell get secret openshell-client-tls \
-  -o jsonpath='{.data.ca\.crt}' | base64 -d \
-  > ~/.config/openshell/gateways/homelab/mtls/ca.crt
-OPENSHELL_CALLBACK_PORT=18080 openshell gateway add https://127.0.0.1:8080 \
-  --name homelab \
-  --oidc-issuer https://auth.lajas.tech/oauth2/openid/openshell-cli \
-  --oidc-client-id openshell-cli \
-  --oidc-audience openshell-cli \
-  --oidc-scopes groups
-```
-
-Use the same `OPENSHELL_CALLBACK_PORT` value for later `openshell gateway
-login homelab` calls. Do not expose the gateway publicly without separately
-designing and configuring an authenticated access path.
+The CLI binary is installed from the dotfiles `.chezmoiexternal.yaml`. For the
+private hostname, Pi-hole DNS, and headless CloudKey/Mac browser setup, see the
+[OpenShell CLI access how-to](../../docs/how-to-guides/openshell-cli-access.md)
+and its [private Gateway decision](../../docs/reference/architecture/decision-records.md#keep-openshell-on-a-private-grpc-gateway-hostname).
