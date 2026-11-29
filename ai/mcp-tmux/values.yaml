@@ -14,17 +14,13 @@ mcp:
     gateway:
       package: supergateway@4.3.0
       stdioCommand: >-
-        sh -c "set -eu;
-        echo tmux-mcp-debug-preparing-writable-directories >&2;
-        mkdir -p /tmp/tmux-work/home/.cache /tmp/tmux-work/npm-cache;
-        echo tmux-mcp-debug-staging-ssh-files >&2;
-        cp /run/tmux-ssh/private-key /tmp/tmux-work/id_ed25519;
-        chmod 0600 /tmp/tmux-work/id_ed25519;
-        cp /run/tmux-ssh/known_hosts /tmp/tmux-work/known_hosts;
-        chmod 0644 /tmp/tmux-work/known_hosts;
-        echo tmux-mcp-debug-launching-tmux-mcp-package >&2;
+        sh -c "mkdir -p /tmp/tmux-work/home/.cache /tmp/tmux-work/npm-cache &&
+        cp /run/tmux-ssh/private-key /tmp/tmux-work/id_ed25519 &&
+        chmod 0600 /tmp/tmux-work/id_ed25519 &&
+        cp /run/tmux-ssh/known_hosts /tmp/tmux-work/known_hosts &&
+        chmod 0644 /tmp/tmux-work/known_hosts &&
         exec npx -y @bnomei/tmux-mcp-rs@0.6.0 --config /etc/tmux-mcp/config.toml
-        --ssh \"-n -o BatchMode=yes -o IdentitiesOnly=yes -o StrictHostKeyChecking=yes
+        --ssh=\"-n -o BatchMode=yes -o IdentitiesOnly=yes -o StrictHostKeyChecking=yes
         -o UserKnownHostsFile=/tmp/tmux-work/known_hosts -o GlobalKnownHostsFile=/dev/null
         -i /tmp/tmux-work/id_ed25519 red@mt-silver.johto.lajas.tech env LC_ALL=C.UTF-8\""
       outputTransport: streamableHttp
@@ -41,8 +37,8 @@ mcp:
       value: /tmp/tmux-work/home/.cache
     - name: npm_config_cache
       value: /tmp/tmux-work/npm-cache
-    - name: npm_config_loglevel
-      value: verbose
+    - name: TMPDIR
+      value: /tmp/tmux-work
     - name: TMUX_MCP_RS_NPM_CACHE
       value: /tmp/tmux-work/home/.cache/tmux-mcp-rs
     - name: SUPERGATEWAY_API_KEY
