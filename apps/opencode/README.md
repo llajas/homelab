@@ -19,6 +19,7 @@ Verify these values in `values.yaml` before syncing the application:
 | UID/GID | `1000:1000` | Matches the workstation user and NFS ownership |
 | `opSecrets.vault` | `z3emsr5qi5xqk33wthv5fpmfqa` | ID of the `homelab` vault |
 | `opSecrets.secrets` | `OpenCode Server` | 1Password item synced as `opencode-server-auth` |
+| Kubernetes token | `kubernetes_token` | Field on the existing OpenCode Server 1Password item; bootstrap steps below |
 | Git and Woodpecker tokens | `gitea_token`, `github_token`, `woodpecker_token` | Fields on the existing OpenCode Server 1Password item |
 | Image | `registry.lajas.tech/opencode:0.0.15` | Built and pushed before Argo sync |
 
@@ -50,6 +51,67 @@ docker run --rm -it httpd:2.4.65-alpine htpasswd -nB opencode_server
 The command prompts for the password without placing it in shell history. Copy
 the complete `opencode_server:<hash>` line into the item. The local client reads
 the same plaintext from the item's `password` field.
+
+## Kubernetes MCP access
+
+OpenCode's `opencode` ServiceAccount is bound to the built-in `cluster-admin`
+ClusterRole. Its token is a legacy, non-expiring ServiceAccount token Secret
+created by the chart. This is intentionally broad and is not the Kubernetes
+recommended token type. Any code that can read OpenCode's `KUBERNETES_TOKEN`
+environment variable has full cluster-admin access. Store and use it only for
+this workload; create a separate ServiceAccount and token for each future MCP
+client.
+
+The first sync is a one-time bootstrap because the token must be copied from the
+cluster into 1Password:
+
+1. Add a normal text field named `kubernetes_token` to the existing OpenCode
+   Server 1Password item. It can be empty initially; the OpenCode container
+   waits for this field before it starts.
+2. Sync the OpenCode application first. App-template creates the `opencode`
+   ServiceAccount and its non-expiring token Secret. Do not sync the Kubernetes
+   MCP passthrough configuration until OpenCode has the token.
+3. Copy the token into the `kubernetes_token` field without printing it in
+   shared logs or committing it:
+
+   ```bash
+   token_secret=$(kubectl -n opencode get serviceaccount opencode \
+     -o jsonpath='{.secrets[0].name}')
+   kubectl -n opencode get secret "$token_secret" \
+     -o jsonpath='{.data.token}' | base64 --decode
+   ```
+
+4. Wait for the 1Password operator to update `opencode-server-auth`, then restart
+   OpenCode so its `KUBERNETES_TOKEN` environment variable gets the value:
+
+   ```bash
+   kubectl -n opencode rollout restart deployment/opencode
+   kubectl -n opencode rollout status deployment/opencode
+   ```
+
+5. Sync the Kubernetes MCP application. It now requires a bearer token, uses the
+   caller's Kubernetes identity, and has no fallback API RBAC of its own.
+
+The MCP server requires a bearer token and forwards it to Kubernetes. Kubernetes
+therefore authorizes OpenCode's ServiceAccount for every tool call. Deleting the
+token Secret invalidates this legacy token when the API server's default
+ServiceAccount lookup is enabled; remove the ClusterRoleBinding as well to
+revoke the permissions. To rotate it, delete and recreate the token Secret,
+replace the 1Password field with the new token, wait for sync, and restart the
+deployment. Do not use `kubectl create token` for this workflow: those
+TokenRequest tokens expire, with their maximum lifetime controlled by the API
+server, and are not the persistent credential selected here.
+
+`kubectl create token` requests one hour by default. The API server can cap a
+requested TokenRequest lifetime with `service-account-max-token-expiration`; the
+repo's K3s config does not set that flag. TokenRequest tokens still expire and
+are not the persistent credential selected here. A legacy token Secret has no
+expiry claim and remains valid until revoked.
+
+This sends a long-lived cluster-admin bearer token over the in-cluster HTTP
+connection. NetworkPolicy restricts which pod can reach MCP, but does not encrypt
+that traffic. Treat node/network administration and access to the OpenCode pod
+as equivalent to cluster-admin access.
 
 ## Image
 
