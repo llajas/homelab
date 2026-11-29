@@ -20,7 +20,7 @@ kubernetes-mcp-server:
   serviceAccount:
     create: true
     name: mcp-kubernetes
-    automountToken: false
+    automountToken: true
 
   image:
     registry: quay.io
