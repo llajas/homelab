@@ -11,12 +11,6 @@ spec:
       app.kubernetes.io/instance: mcp-home-assistant
       app.kubernetes.io/name: mcp-home-assistant
   ingress:
-    - fromEntities:
-        - ingress
-      toPorts:
-        - ports:
-            - port: "8086"
-              protocol: TCP
     - fromEndpoints:
         - matchLabels:
             k8s:io.kubernetes.pod.namespace: opencode
