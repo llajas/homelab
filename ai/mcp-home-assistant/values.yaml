@@ -19,6 +19,7 @@ app-template:
             pullPolicy: IfNotPresent
           env:
             HOMEASSISTANT_URL: http://homeassistant.homeassistant:8123
+            HOMEASSISTANT_TOKEN: oauth-mode-token
             MCP_BASE_URL: https://mcp-home-assistant.lajas.tech
             MCP_HOST: 0.0.0.0
             MCP_PORT: "8086"

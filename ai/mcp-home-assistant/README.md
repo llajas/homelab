@@ -3,7 +3,8 @@
 Deploys `ghcr.io/homeassistant-ai/ha-mcp:9.3.0` in OAuth 2.1 mode at
 `https://mcp-home-assistant.lajas.tech/mcp`. OpenCode and Hermes each complete
 their own OAuth consent flow and provide their own Home Assistant long-lived
-access token; the server does not use a shared `HOMEASSISTANT_TOKEN`.
+access token. The server sets `HOMEASSISTANT_TOKEN=oauth-mode-token`, HA-MCP's
+OAuth-mode sentinel rather than a shared Home Assistant credential.
 
 OAuth client registrations and signing state persist on a Longhorn PVC mounted
 at `/home/mcpuser/.ha-mcp`. The server runs with `READ_ONLY_MODE=true`, disables
