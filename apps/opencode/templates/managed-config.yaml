@@ -24,6 +24,15 @@ data:
             "Authorization": "Bearer {env:WOODPECKER_TOKEN}"
           }
         },
+        "github": {
+          "type": "remote",
+          "url": "http://mcp-github.mcp-github.svc.cluster.local:8082",
+          "enabled": true,
+          "oauth": false,
+          "headers": {
+            "Authorization": "Bearer {env:GH_TOKEN}"
+          }
+        },
         "atuin": {
           "type": "local",
           "command": ["/usr/local/bin/atuin", "mcp"],
