@@ -3,6 +3,8 @@ kind: Gateway
 metadata:
   name: public-gateway
   namespace: kube-system
+  labels:
+    external-dns/public: "true"
 spec:
   gatewayClassName: cilium
   infrastructure:

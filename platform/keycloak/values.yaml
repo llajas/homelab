@@ -1,0 +1,136 @@
+app-template:
+  controllers:
+    keycloak:
+      strategy: Recreate
+      containers:
+        app:
+          image:
+            repository: quay.io/keycloak/keycloak
+            tag: 26.8.2
+            pullPolicy: IfNotPresent
+          args:
+            - start
+            - --import-realm
+          env:
+            KC_BOOTSTRAP_ADMIN_USERNAME: keycloak-admin
+            KC_BOOTSTRAP_ADMIN_PASSWORD:
+              valueFrom:
+                secretKeyRef:
+                  name: keycloak-credentials
+                  key: adminPassword
+            KC_DB: postgres
+            KC_DB_URL: jdbc:postgresql://keycloak-postgresql.keycloak.svc.cluster.local:5432/keycloak
+            KC_DB_USERNAME: keycloak
+            KC_DB_PASSWORD:
+              valueFrom:
+                secretKeyRef:
+                  name: keycloak-credentials
+                  key: databasePassword
+            KC_HEALTH_ENABLED: "true"
+            KC_HOSTNAME: https://keycloak.lajas.tech
+            KC_HOSTNAME_STRICT: "true"
+            KC_HTTP_ENABLED: "true"
+            KC_METRICS_ENABLED: "true"
+            KC_PROXY_HEADERS: xforwarded
+            KANIDM_CLIENT_SECRET:
+              valueFrom:
+                secretKeyRef:
+                  name: keycloak-kanidm-oauth
+                  key: clientSecret
+          probes:
+            startup:
+              enabled: true
+              custom: true
+              spec:
+                httpGet:
+                  path: /health/started
+                  port: 9000
+                failureThreshold: 60
+                periodSeconds: 5
+                timeoutSeconds: 3
+            liveness:
+              enabled: true
+              custom: true
+              spec:
+                httpGet:
+                  path: /health/live
+                  port: 9000
+                periodSeconds: 10
+                timeoutSeconds: 3
+            readiness:
+              enabled: true
+              custom: true
+              spec:
+                httpGet:
+                  path: /health/ready
+                  port: 9000
+                periodSeconds: 10
+                timeoutSeconds: 3
+          resources:
+            requests:
+              cpu: 250m
+              memory: 768Mi
+            limits:
+              memory: 1536Mi
+    postgresql:
+      strategy: Recreate
+      containers:
+        database:
+          image:
+            repository: postgres
+            tag: 17.6-alpine
+            pullPolicy: IfNotPresent
+          env:
+            PGDATA: /var/lib/postgresql/data/pgdata
+            POSTGRES_DB: keycloak
+            POSTGRES_USER: keycloak
+            POSTGRES_PASSWORD:
+              valueFrom:
+                secretKeyRef:
+                  name: keycloak-credentials
+                  key: databasePassword
+          probes:
+            liveness:
+              enabled: true
+            readiness:
+              enabled: true
+            startup:
+              enabled: true
+          resources:
+            requests:
+              cpu: 100m
+              memory: 256Mi
+            limits:
+              memory: 768Mi
+
+  service:
+    keycloak:
+      controller: keycloak
+      ports:
+        http:
+          port: 8080
+    postgresql:
+      controller: postgresql
+      ports:
+        postgresql:
+          port: 5432
+
+  persistence:
+    database:
+      type: persistentVolumeClaim
+      storageClass: longhorn
+      accessMode: ReadWriteOnce
+      size: 8Gi
+      retain: true
+      advancedMounts:
+        postgresql:
+          database:
+            - path: /var/lib/postgresql/data
+    realm-import:
+      type: configMap
+      name: keycloak-realm-import
+      advancedMounts:
+        keycloak:
+          app:
+            - path: /opt/keycloak/data/import/openshell-realm.json
+              subPath: openshell-realm.json

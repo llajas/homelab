@@ -3,6 +3,58 @@
 These are the records of design decisions for future reference in order to understand why things are the way they are.
 They are not permanent, we can change them in the future if better alternatives become available.
 
+## Keep OpenShell on a private gRPC Gateway hostname
+
+**Context**
+
+The OpenShell gateway is a private `ClusterIP` Service. The CLI runs on the
+headless CloudKey, which has the cluster kubeconfig, while the interactive OIDC
+browser runs on a Mac. The client needs a stable gRPC endpoint, but this access
+must remain private and must not use the Cloudflare Tunnel or expose the shared
+public Gateway.
+
+The existing Cilium Gateway VIP is private and is routed within the homelab.
+Cloudflare Tunnel's public hostname path is not used for this gRPC endpoint.
+Moving the kubeconfig to the Mac or automating login in Ansible/chezmoi would
+move cluster credentials or per-user OIDC state to another provisioning flow.
+
+**Decision**
+
+Keep the Service as `ClusterIP` and route only the OpenShell gRPC hostname
+through a dedicated Cilium Gateway with a private VIP. A `GRPCRoute` in the
+`openshell` namespace attaches only to that Gateway. Pi-hole ExternalDNS watches
+`gateway-grpcroute` and publishes the route hostname to private DNS from the
+Gateway's private address; the route has no ExternalDNS annotation, and the
+Cloudflare ExternalDNS instance does not watch gRPC routes.
+
+Terminate client TLS at the dedicated Gateway with a cert-manager-managed
+private CA, then re-encrypt to OpenShell using `BackendTLSPolicy` and the
+OpenShell chart's existing backend CA. The same private Gateway serves the
+Keycloak broker UI, which the Mac browser reaches through Pi-hole DNS. Keep the
+root CA private key in Kubernetes, not Git; CLI and browser clients trust only
+the public CA certificate. Keycloak brokers Kanidm authentication and maps only
+the `openshell_admins` and `openshell_users` memberships into OpenShell's
+`groups` claim. The upstream confidential client and callback are managed by
+Terraform in the private identity repository.
+
+**Consequences**
+
+- No WAN port-forward, Cloudflare tunnel, or public DNS record is created. The
+  private hostname resolves only for clients using Pi-hole DNS and able to route
+  to the homelab LAN/VPN.
+- The CLI runs on the CloudKey and uses `https://openshell.lajas.tech`; no
+  Kubernetes Service port-forward is needed. During headless Authorization Code
+  + PKCE login only, an SSH local forward carries the Mac browser's
+  `127.0.0.1:18080` callback to the CloudKey.
+- OIDC tokens remain per-user state on the CloudKey and are never provisioned by
+  Ansible or chezmoi.
+- The private CA must be trusted by the Mac browser for Keycloak sign-in; it is
+  separate from OpenShell's internal backend CA.
+- The private CA root must be backed up securely. Replacing it requires updating
+  the CA trust file on each CLI host.
+- The exact commands and recovery checks are in the
+  [OpenShell CLI access how-to](../../how-to-guides/openshell-cli-access.md).
+
 ??? Template
 
     ## Description of the the change

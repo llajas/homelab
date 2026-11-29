@@ -1,0 +1,65 @@
+apiVersion: cert-manager.io/v1
+kind: Issuer
+metadata:
+  name: openshell-gateway-root-selfsigned
+  namespace: openshell
+spec:
+  selfSigned: {}
+---
+apiVersion: cert-manager.io/v1
+kind: Certificate
+metadata:
+  name: openshell-gateway-ca
+  namespace: openshell
+spec:
+  isCA: true
+  commonName: openshell-gateway-ca
+  secretName: openshell-gateway-ca
+  duration: 87600h
+  renewBefore: 8760h
+  privateKey:
+    algorithm: ECDSA
+    size: 256
+    rotationPolicy: Never
+  issuerRef:
+    name: openshell-gateway-root-selfsigned
+    kind: Issuer
+    group: cert-manager.io
+  usages:
+    - cert sign
+    - crl sign
+    - digital signature
+---
+apiVersion: cert-manager.io/v1
+kind: Issuer
+metadata:
+  name: openshell-gateway-ca-issuer
+  namespace: openshell
+spec:
+  ca:
+    secretName: openshell-gateway-ca
+---
+apiVersion: cert-manager.io/v1
+kind: Certificate
+metadata:
+  name: openshell-private-gateway
+  namespace: openshell
+spec:
+  secretName: openshell-private-gateway-tls
+  duration: 8760h
+  renewBefore: 720h
+  privateKey:
+    algorithm: ECDSA
+    size: 256
+    rotationPolicy: Always
+  dnsNames:
+    - openshell.lajas.tech
+    - keycloak.lajas.tech
+  issuerRef:
+    name: openshell-gateway-ca-issuer
+    kind: Issuer
+    group: cert-manager.io
+  usages:
+    - server auth
+    - digital signature
+    - key encipherment

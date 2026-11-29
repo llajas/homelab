@@ -43,7 +43,7 @@ mcp:
       valueFrom:
         secretKeyRef:
           name: mcp-tmux-auth
-          key: OPENCODE_API_KEY
+          key: MCP_TMUX_API_KEY
   service:
     type: ClusterIP
     port: 8080
@@ -113,4 +113,4 @@ onePassword:
     - name: mcp-tmux-ssh
       item: 4akfuxcnmy4ittsanxbnnyz6xi
     - name: mcp-tmux-auth
-      item: 4msntvjd4yesnjuli2ywrkic5i
+      item: b4bssjzx57co4k5tybu4k3cqx4
