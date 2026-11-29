@@ -2,6 +2,13 @@ hermes-agent:
   fullnameOverride: hermes-agent
   config:
     mcp_servers:
+      home-assistant:
+        url: https://mcp-home-assistant.lajas.tech/mcp
+        auth: oauth
+        trust: untrusted
+        tools:
+          resources: false
+          prompts: false
       tmux:
         url: http://mcp-tmux.mcp-tmux.svc.cluster.local:8080/mcp
         headers:
@@ -106,6 +113,12 @@ hermes-agent:
               - ports:
                   - port: "8000"
                     protocol: TCP
+          - toEntities:
+              - ingress
+            toPorts:
+              - ports:
+                  - port: "443"
+                    protocol: TCP
   networkPolicy:
     enabled: true
     extraEgress:
@@ -153,6 +166,12 @@ hermes-agent:
         ports:
           - protocol: TCP
             port: 8080
+      - to:
+          - ipBlock:
+              cidr: 10.138.0.226/32
+        ports:
+          - protocol: TCP
+            port: 443
   dashboard:
     enabled: true
     publicUrl: https://hermes-agent.lajas.tech

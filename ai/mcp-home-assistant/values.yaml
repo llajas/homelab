@@ -1,0 +1,77 @@
+---
+app-template:
+  defaultPodOptions:
+    automountServiceAccountToken: false
+    securityContext:
+      fsGroup: 999
+      fsGroupChangePolicy: OnRootMismatch
+
+  controllers:
+    mcp-home-assistant:
+      strategy: Recreate
+      containers:
+        app:
+          command:
+            - ha-mcp-oauth
+          image:
+            repository: ghcr.io/homeassistant-ai/ha-mcp
+            tag: 9.3.0
+            pullPolicy: IfNotPresent
+          env:
+            HOMEASSISTANT_URL: http://homeassistant.homeassistant:8123
+            MCP_BASE_URL: https://mcp-home-assistant.lajas.tech
+            MCP_HOST: 0.0.0.0
+            MCP_PORT: "8086"
+            MCP_HEALTHZ: "true"
+            HA_MCP_DISABLE_SETTINGS_UI: "true"
+            READ_ONLY_MODE: "true"
+            ENVIRONMENT: production
+          ports:
+            - name: http
+              containerPort: 8086
+              protocol: TCP
+          probes:
+            liveness:
+              enabled: true
+              custom: true
+              spec:
+                httpGet:
+                  path: /healthz
+                  port: http
+                periodSeconds: 30
+            readiness:
+              enabled: true
+              custom: true
+              spec:
+                httpGet:
+                  path: /healthz
+                  port: http
+                periodSeconds: 10
+          securityContext:
+            allowPrivilegeEscalation: false
+            capabilities:
+              drop:
+                - ALL
+            runAsNonRoot: true
+            runAsUser: 999
+            runAsGroup: 999
+
+  service:
+    app:
+      controller: mcp-home-assistant
+      type: ClusterIP
+      ports:
+        http:
+          port: 8086
+
+  persistence:
+    data:
+      type: persistentVolumeClaim
+      accessMode: ReadWriteOnce
+      size: 1Gi
+      storageClass: longhorn
+      retain: true
+      advancedMounts:
+        mcp-home-assistant:
+          app:
+            - path: /home/mcpuser/.ha-mcp
