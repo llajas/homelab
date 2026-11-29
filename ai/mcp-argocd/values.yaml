@@ -1,0 +1,56 @@
+---
+app-template:
+  defaultPodOptions:
+    automountServiceAccountToken: false
+
+  controllers:
+    mcp-argocd:
+      containers:
+        app:
+          image:
+            repository: ghcr.io/argoproj-labs/mcp-for-argocd
+            tag: 0.9.0
+            pullPolicy: IfNotPresent
+          args:
+            - http
+            - --stateless
+            - --allow-unauthenticated
+          env:
+            MCP_BIND_ADDRESS: 0.0.0.0
+            ARGOCD_BASE_URL: http://argocd-server.argocd:80
+            MCP_READ_ONLY: "true"
+          ports:
+            - name: http
+              containerPort: 3000
+              protocol: TCP
+          probes:
+            liveness:
+              enabled: true
+              custom: true
+              spec:
+                httpGet:
+                  path: /healthz
+                  port: http
+            readiness:
+              enabled: true
+              custom: true
+              spec:
+                httpGet:
+                  path: /healthz
+                  port: http
+          securityContext:
+            allowPrivilegeEscalation: false
+            capabilities:
+              drop:
+                - ALL
+            runAsNonRoot: true
+            runAsUser: 1000
+            runAsGroup: 1000
+
+  service:
+    app:
+      controller: mcp-argocd
+      type: ClusterIP
+      ports:
+        http:
+          port: 3000
