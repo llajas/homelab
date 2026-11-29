@@ -46,6 +46,11 @@ app-template:
                 secretKeyRef:
                   name: opencode-server-auth
                   key: OPENCODE_API_KEY
+            KUBERNETES_TOKEN:
+              valueFrom:
+                secretKeyRef:
+                  name: opencode-server-auth
+                  key: kubernetes_token
             GITEA_TOKEN:
               valueFrom:
                 secretKeyRef:

@@ -19,6 +19,9 @@ data:
           "url": "http://mcp-kubernetes.mcp-kubernetes.svc.cluster.local:8080/mcp",
           "enabled": true,
           "oauth": false,
+          "headers": {
+            "Authorization": "Bearer {env:KUBERNETES_TOKEN}"
+          },
           "timeout": 30000
         },
         "woodpecker": {
