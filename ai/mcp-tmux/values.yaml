@@ -43,6 +43,8 @@ mcp:
       value: /tmp/tmux-work/npm-cache
     - name: npm_config_loglevel
       value: verbose
+    - name: TMPDIR
+      value: /tmp/tmux-work
     - name: TMUX_MCP_RS_NPM_CACHE
       value: /tmp/tmux-work/home/.cache/tmux-mcp-rs
     - name: SUPERGATEWAY_API_KEY
