@@ -89,8 +89,10 @@ cluster into 1Password:
    kubectl -n opencode rollout status deployment/opencode
    ```
 
-5. Sync the Kubernetes MCP application. It now requires a bearer token, uses the
-   caller's Kubernetes identity, and has no fallback API RBAC of its own.
+5. Sync the Kubernetes MCP application. It requires a bearer token and uses the
+   caller's Kubernetes identity. Its own ServiceAccount token is only for
+   in-cluster provider initialization; the chart grants it no RBAC and requests
+   without a caller token are rejected.
 
 The MCP server requires a bearer token and forwards it to Kubernetes. Kubernetes
 therefore authorizes OpenCode's ServiceAccount for every tool call. Deleting the
