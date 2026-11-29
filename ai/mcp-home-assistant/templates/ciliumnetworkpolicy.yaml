@@ -41,10 +41,9 @@ spec:
               protocol: UDP
             - port: "53"
               protocol: TCP
-    - toServices:
-        - k8sService:
-            serviceName: homeassistant
-            namespace: homeassistant
+    - toEntities:
+        - host
+        - remote-node
       toPorts:
         - ports:
             - port: "8123"

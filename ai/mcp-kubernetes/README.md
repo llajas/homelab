@@ -9,7 +9,7 @@ Most workload configuration is passed through under the upstream subchart key `k
 The default access model is deliberately private:
 
 - no external route by default (`HTTPRoute` disabled)
-- in-cluster access is limited to the OpenCode pod by
+- in-cluster access is limited to the OpenCode and Hermes Agent pods by
   `NetworkPolicy`
 - local access can use `kubectl port-forward`, but the tunnel alone does not
   authenticate MCP requests; callers must send a Kubernetes bearer token
@@ -20,8 +20,9 @@ The default access model is deliberately private:
 - the MCP server mounts its ServiceAccount token to initialize the in-cluster
   provider, but this chart grants it no RBAC; caller requests require a bearer
   token and cannot fall back to the server identity
-- OpenCode authenticates as its own ServiceAccount, currently bound to
-  `cluster-admin`; this gives it access to Secrets and all other cluster objects
+- OpenCode and Hermes Agent each authenticate with separate ServiceAccount
+  tokens, currently bound to `cluster-admin`; each can access Secrets and all
+  other cluster objects without sharing credentials
 
 Recommended local workflow:
 
@@ -40,6 +41,9 @@ Kubernetes API server for authentication and RBAC authorization.
 The OpenCode server connects internally to:
 
 - `http://mcp-kubernetes.mcp-kubernetes.svc.cluster.local:8080/mcp`
+
+Hermes Agent uses the same endpoint with its own `KUBERNETES_TOKEN` bearer
+header and its own cluster-admin ServiceAccount identity.
 
 Other workloads must have their own Kubernetes ServiceAccount token and RBAC
 binding before they can authenticate through this endpoint. Do not give another
