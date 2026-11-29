@@ -10,7 +10,7 @@ data:
       "mcp": {
         "home-assistant": {
           "type": "remote",
-          "url": "http://mcp-home-assistant.mcp-home-assistant.svc.cluster.local:8086/mcp",
+          "url": "https://mcp-home-assistant.lajas.tech/mcp",
           "enabled": true,
           "timeout": 30000
         },
