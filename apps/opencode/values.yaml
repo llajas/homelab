@@ -3,7 +3,10 @@ app-template:
     automountServiceAccountToken: false
 
   serviceAccount:
-    opencode: {}
+    opencode:
+      forceRename: opencode
+      automountServiceAccountToken: false
+      staticToken: true
 
   controllers:
     opencode:
