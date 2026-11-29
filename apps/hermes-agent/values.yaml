@@ -106,6 +106,15 @@ hermes-agent:
               - ports:
                   - port: "8000"
                     protocol: TCP
+          - toEndpoints:
+              - matchLabels:
+                  k8s:io.kubernetes.pod.namespace: mcp-github
+                  k8s:app.kubernetes.io/name: mcp-github
+                  k8s:app.kubernetes.io/instance: mcp-github
+            toPorts:
+              - ports:
+                  - port: "8082"
+                    protocol: TCP
   networkPolicy:
     enabled: true
     extraEgress:
@@ -153,6 +162,17 @@ hermes-agent:
         ports:
           - protocol: TCP
             port: 8080
+      - to:
+          - namespaceSelector:
+              matchLabels:
+                kubernetes.io/metadata.name: mcp-github
+            podSelector:
+              matchLabels:
+                app.kubernetes.io/name: mcp-github
+                app.kubernetes.io/instance: mcp-github
+        ports:
+          - protocol: TCP
+            port: 8082
   dashboard:
     enabled: true
     publicUrl: https://hermes-agent.lajas.tech
