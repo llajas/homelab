@@ -54,7 +54,7 @@ data:
           "enabled": true,
           "oauth": false,
           "headers": {
-            "Authorization": "Bearer {env:OPENCODE_API_KEY}"
+            "Authorization": "Bearer {env:MCP_TMUX_API_KEY}"
           },
           "timeout": 30000
         }

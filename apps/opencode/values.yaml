@@ -46,6 +46,11 @@ app-template:
                 secretKeyRef:
                   name: opencode-server-auth
                   key: OPENCODE_API_KEY
+            MCP_TMUX_API_KEY:
+              valueFrom:
+                secretKeyRef:
+                  name: mcp-tmux-auth
+                  key: MCP_TMUX_API_KEY
             KUBERNETES_TOKEN:
               valueFrom:
                 secretKeyRef:
@@ -257,6 +262,8 @@ opSecrets:
   secrets:
     - item: 4msntvjd4yesnjuli2ywrkic5i
       secretName: opencode-server-auth
+    - item: b4bssjzx57co4k5tybu4k3cqx4
+      secretName: mcp-tmux-auth
 
 httpRoute:
   host: opencode.lajas.tech
