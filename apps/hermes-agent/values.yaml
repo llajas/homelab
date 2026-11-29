@@ -17,6 +17,14 @@ hermes-agent:
         tools:
           resources: false
           prompts: false
+      kubernetes:
+        url: http://mcp-kubernetes.mcp-kubernetes.svc.cluster.local:8080/mcp
+        headers:
+          Authorization: "Bearer ${KUBERNETES_TOKEN}"
+        trust: untrusted
+        tools:
+          resources: false
+          prompts: false
     model:
       provider: openai-codex
       default: gpt-5.6-terra
