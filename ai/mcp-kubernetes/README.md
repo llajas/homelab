@@ -17,7 +17,9 @@ The default access model is deliberately private:
 - bearer-token authentication is required, and the MCP server forwards the
   caller's token to the Kubernetes API server
 - no upstream `config` toolset, so clients cannot request kubeconfig inspection
-- the MCP server's own ServiceAccount has no token or Kubernetes RBAC
+- the MCP server mounts its ServiceAccount token to initialize the in-cluster
+  provider, but this chart grants it no RBAC; caller requests require a bearer
+  token and cannot fall back to the server identity
 - OpenCode authenticates as its own ServiceAccount, currently bound to
   `cluster-admin`; this gives it access to Secrets and all other cluster objects
 
