@@ -122,6 +122,15 @@ hermes-agent:
               - ports:
                   - port: "8082"
                     protocol: TCP
+          - toEndpoints:
+              - matchLabels:
+                  k8s:io.kubernetes.pod.namespace: mcp-argocd
+                  k8s:app.kubernetes.io/name: mcp-argocd
+                  k8s:app.kubernetes.io/instance: mcp-argocd
+            toPorts:
+              - ports:
+                  - port: "3000"
+                    protocol: TCP
           - toEntities:
               - ingress
             toPorts:
@@ -186,6 +195,17 @@ hermes-agent:
         ports:
           - protocol: TCP
             port: 8082
+      - to:
+          - namespaceSelector:
+              matchLabels:
+                kubernetes.io/metadata.name: mcp-argocd
+            podSelector:
+              matchLabels:
+                app.kubernetes.io/name: mcp-argocd
+                app.kubernetes.io/instance: mcp-argocd
+        ports:
+          - protocol: TCP
+            port: 3000
       - to:
           - ipBlock:
               cidr: 10.138.0.226/32
