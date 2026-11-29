@@ -43,6 +43,8 @@ gitea:
         ALLOWED_HOST_LIST: "private:*,auth.lajas.tech:443"
       actions:
         RUN_RETENTION_DAYS: "0"
+      service:
+        DISABLE_REGISTRATION: "false"
   persistence:
     storageClass: longhorn
   postgresql:
