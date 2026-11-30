@@ -21,21 +21,31 @@ move cluster credentials or per-user OIDC state to another provisioning flow.
 **Decision**
 
 Keep the Service as `ClusterIP` and route only the OpenShell gRPC hostname
-through a dedicated Cilium Gateway with a private VIP. A `GRPCRoute` in the
-`openshell` namespace attaches only to that Gateway. Pi-hole ExternalDNS watches
-`gateway-grpcroute` and publishes the route hostname to private DNS from the
-Gateway's private address; the route has no ExternalDNS annotation, and the
-Cloudflare ExternalDNS instance does not watch gRPC routes.
+through a dedicated Cilium Gateway with a private VIP. An `HTTPRoute` in the
+`openshell` namespace carries the gRPC HTTP/2 requests through an alias Service
+to OpenShell. Pi-hole ExternalDNS watches `gateway-httproute` and publishes the
+route hostname to private DNS from the Gateway's private address; the route has
+no ExternalDNS annotation, and the Cloudflare ExternalDNS instance cannot see
+the private Gateway because it lacks the public Gateway label.
 
 Terminate client TLS at the dedicated Gateway with a cert-manager-managed
 private CA, then re-encrypt to OpenShell using `BackendTLSPolicy` and the
-OpenShell chart's existing backend CA. The same private Gateway serves the
-Keycloak broker UI, which the Mac browser reaches through Pi-hole DNS. Keep the
-root CA private key in Kubernetes, not Git; CLI and browser clients trust only
-the public CA certificate. Keycloak brokers Kanidm authentication and maps only
-the `openshell_admins` and `openshell_users` memberships into OpenShell's
-`groups` claim. The upstream confidential client and callback are managed by
-Terraform in the private identity repository.
+OpenShell chart's existing backend CA. The local alias Service uses
+`appProtocol: kubernetes.io/h2c` so Cilium selects HTTP/2 upstream; the policy
+adds TLS origination and validates the chart-generated backend certificate.
+Cilium 1.20.5 does not apply BackendTLSPolicy settings to GRPCRoute backends, so
+the chart's GRPCRoute is disabled and this HTTPRoute handles gRPC transparently.
+The same private Gateway serves the Keycloak broker UI, which the Mac browser
+reaches through Pi-hole DNS. Keep the root CA private key in Kubernetes, not Git;
+CLI and browser clients trust only the public CA certificate. Keycloak brokers
+Kanidm authentication and maps only the `openshell_admins` and
+`openshell_users` memberships into OpenShell's `groups` claim. The upstream
+confidential client and callback are managed by Terraform in the private
+identity repository.
+
+The public Gateway's SSH listener is intentionally absent: Gitea SSH uses its
+separate LoadBalancer Service. Keep the source manifest aligned with this live
+state so a later Gateway sync cannot reintroduce the port-22 ingress conflict.
 
 **Consequences**
 
@@ -52,7 +62,7 @@ Terraform in the private identity repository.
   separate from OpenShell's internal backend CA.
 - The private CA root must be backed up securely. Replacing it requires updating
   the CA trust file on each CLI host.
-- The exact commands and recovery checks are in the
+- The exact commands, TLS checks, and recovery steps are in the
   [OpenShell CLI access how-to](../../how-to-guides/openshell-cli-access.md).
 
 ??? Template
