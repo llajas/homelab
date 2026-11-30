@@ -17,7 +17,8 @@
         "registry.lajas.tech/clusterplex-worker-dockermod",
         "registry.lajas.tech/start-game-identity-portal",
         "registry.lajas.tech/nas-dependency-operator",
-        "registry.lajas.tech/nas-agent"
+        "registry.lajas.tech/nas-agent",
+        "registry.lajas.tech/hermes-agent-runtime"
       ],
       "versioning": "semver"
     },
@@ -83,6 +84,18 @@
       "versioningTemplate": "semver",
       "currentValueTemplate": "0.0.0",
       "autoReplaceStringTemplate": "{{{imageIndent}}}image: \"{{{depName}}}:{{{newValue}}}\""
+    },
+    {
+      "customType": "regex",
+      "managerFilePatterns": [
+        "/(^|/)apps/hermes-agent/values\\.yaml$/"
+      ],
+      "matchStrings": [
+        "(?<repoIndent>[ \\t]*)repository:[ \\t]*(?<depName>registry\\.lajas\\.tech/hermes-agent-runtime)[ \\t]*\\r?\\n(?<tagIndent>[ \\t]*)tag:[ \\t]*['\\\"]?(?<currentValue>v?\\d+\\.\\d+\\.\\d+(?:-[0-9A-Za-z.-]+)?)['\\\"]?"
+      ],
+      "datasourceTemplate": "docker",
+      "versioningTemplate": "semver",
+      "autoReplaceStringTemplate": "{{{repoIndent}}}repository: {{{depName}}}\\n{{{tagIndent}}}tag: \\\"{{{newValue}}}\\\""
     },
     {
       "customType": "regex",
