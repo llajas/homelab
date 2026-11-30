@@ -17,6 +17,11 @@ cluster:
 		--inventory inventories/${env}.yml \
 		cluster.yml $(TAGS)
 
+upgrade-cilium:
+	ansible-playbook \
+		--inventory inventories/${env}.yml \
+		cilium.yml $(TAGS)
+
 console:
 	ansible-console \
 		--inventory inventories/${env}.yml
