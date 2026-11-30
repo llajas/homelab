@@ -21,7 +21,7 @@ spec:
       allowedRoutes:
         kinds:
           - group: gateway.networking.k8s.io
-            kind: GRPCRoute
+            kind: HTTPRoute
         namespaces:
           from: Selector
           selector:
