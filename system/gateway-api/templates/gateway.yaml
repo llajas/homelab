@@ -32,9 +32,3 @@ spec:
     allowedRoutes:
       namespaces:
         from: All
-  - name: ssh
-    protocol: TCP
-    port: 22
-    allowedRoutes:
-      namespaces:
-        from: All
