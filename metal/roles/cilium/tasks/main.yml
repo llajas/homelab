@@ -1,12 +1,15 @@
-- name: Install Cilium
+- name: Install or upgrade Cilium
   kubernetes.core.helm:
     name: cilium
     chart_ref: cilium
     chart_repo_url: "{{ cilium_repo_url }}"
     chart_version: "{{ cilium_version }}"
+    release_state: present
     release_namespace: "{{ cilium_namespace }}"
     values: "{{ cilium_values }}"
     reset_values: true
+    wait: true
+    wait_timeout: 10m0s
 
 - name: Wait for Cilium CRDs
   kubernetes.core.k8s_info:
