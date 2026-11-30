@@ -1,2 +1,2 @@
 gateway_api_version: v1.6.3
-gateway_api_channel: experimental  # Preserve the established CRD channel while Gitea migrates TCPRoute to v1.
+gateway_api_channel: experimental  # Keep v1alpha2 served while the stored Gitea TCPRoute is migrated or removed.
