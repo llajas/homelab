@@ -43,11 +43,3 @@ spec:
         - ports:
             - port: "22"
               protocol: TCP
-    - toFQDNs:
-        - matchName: registry.npmjs.org
-        - matchName: github.com
-        - matchPattern: "*.githubusercontent.com"
-      toPorts:
-        - ports:
-            - port: "443"
-              protocol: TCP

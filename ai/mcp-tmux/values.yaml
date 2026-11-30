@@ -1,46 +1,35 @@
 ---
 mcp:
-  mode: proxy
+  mode: direct
   replicaCount: 1
   containerPort: 8080
   serviceAccount:
     create: false
     automountServiceAccountToken: false
 
-  proxy:
-    image:
-      repository: registry.lajas.tech/opencode
-      tag: "0.0.15"
-    gateway:
-      package: supergateway@4.3.0
-      stdioCommand: >-
-        sh -c "mkdir -p /tmp/tmux-work/home/.cache /tmp/tmux-work/npm-cache &&
-        cp /run/tmux-ssh/private-key /tmp/tmux-work/id_ed25519 &&
-        chmod 0600 /tmp/tmux-work/id_ed25519 &&
-        cp /run/tmux-ssh/known_hosts /tmp/tmux-work/known_hosts &&
-        chmod 0644 /tmp/tmux-work/known_hosts &&
-        exec npx -y @bnomei/tmux-mcp-rs@0.6.0 --config /etc/tmux-mcp/config.toml
-        --ssh=\"-n -o BatchMode=yes -o IdentitiesOnly=yes -o StrictHostKeyChecking=yes
-        -o UserKnownHostsFile=/tmp/tmux-work/known_hosts -o GlobalKnownHostsFile=/dev/null
-        -i /tmp/tmux-work/id_ed25519 red@mt-silver.johto.lajas.tech env LC_ALL=C.UTF-8\""
-      outputTransport: streamableHttp
-      port: 8080
-      httpPath: /mcp
-      stateful: true
-      logLevel: info
-      healthEndpoints:
-        - /healthz
+  image:
+    repository: registry.lajas.tech/mcp-tmux
+    tag: "0.6.0"
+    pullPolicy: IfNotPresent
+  args:
+    - --stdio
+    - tmux-mcp-rs --config /etc/tmux-mcp/config.toml
+    - --outputTransport
+    - streamableHttp
+    - --port
+    - "8080"
+    - --streamableHttpPath
+    - /mcp
+    - --stateful
+    - --logLevel
+    - info
+    - --healthEndpoint
+    - /healthz
   env:
     - name: HOME
       value: /tmp/tmux-work/home
-    - name: XDG_CACHE_HOME
-      value: /tmp/tmux-work/home/.cache
-    - name: npm_config_cache
-      value: /tmp/tmux-work/npm-cache
     - name: TMPDIR
       value: /tmp/tmux-work
-    - name: TMUX_MCP_RS_NPM_CACHE
-      value: /tmp/tmux-work/home/.cache/tmux-mcp-rs
     - name: SUPERGATEWAY_API_KEY
       valueFrom:
         secretKeyRef:
@@ -67,6 +56,9 @@ mcp:
     mountPath: /etc/tmux-mcp
     data:
       config.toml: |
+        [ssh]
+        remote = "-n -o BatchMode=yes -o IdentitiesOnly=yes -o StrictHostKeyChecking=yes -o UserKnownHostsFile=/tmp/tmux-work/known_hosts -o GlobalKnownHostsFile=/dev/null -i /tmp/tmux-work/id_ed25519 red@mt-silver.johto.lajas.tech"
+
         [security]
         enabled = true
         allow_execute_command = true
