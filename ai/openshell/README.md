@@ -4,7 +4,7 @@ Argo CD discovers this application through the `ai/*` ApplicationSet. The
 upstream Helm chart is pinned to `v0.1.10`; the OpenShell Service remains
 `ClusterIP`. A dedicated Cilium Gateway serves only its gRPC endpoint at
 `openshell.lajas.tech` on the private LAN/VPN. There is no WAN forwarding,
-Cloudflare route, public DNS record, or annotation on the GRPCRoute. Kubernetes
+Cloudflare route, public DNS record, or annotation on the private HTTPRoute. Kubernetes
 sandbox user namespaces are enabled on K3s `v1.36.6+k3s1`.
 
 The chart requires the Agent Sandbox controller/CRD and enforced Kubernetes
@@ -54,8 +54,10 @@ read-only node access, required by the Kubernetes driver.
 
 The OpenShell Service uses the chart's built-in PKI for gateway-to-sandbox TLS.
 The private Cilium Gateway has a separate cert-manager private CA and a leaf
-certificate for `openshell.lajas.tech`; a `BackendTLSPolicy` re-encrypts traffic
-to the OpenShell Service and validates it with the chart-generated backend CA.
+certificate for `openshell.lajas.tech`; an HTTP/2 alias Service and
+`BackendTLSPolicy` re-encrypt Gateway traffic to OpenShell and validate it with
+the chart-generated backend CA. The upstream GRPCRoute is disabled because
+Cilium 1.20.5 does not apply BackendTLSPolicy to GRPCRoute backends.
 The CLI trusts the private Gateway CA from the `openshell-gateway-ca` Secret.
 Neither CA is stored in Git, and no Cloudflare certificate or route is used.
 
