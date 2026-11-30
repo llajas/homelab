@@ -1,2 +1,2 @@
-gateway_api_version: v1.4.1
-gateway_api_channel: experimental  # Includes TCPRoute for Gitea SSH
+gateway_api_version: v1.6.3
+gateway_api_channel: experimental  # Preserve the established CRD channel while Gitea migrates TCPRoute to v1.
