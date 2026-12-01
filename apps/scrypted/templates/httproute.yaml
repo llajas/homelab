@@ -21,4 +21,4 @@ spec:
         value: /
     backendRefs:
     - name: scrypted
-      port: 80
+      port: 443

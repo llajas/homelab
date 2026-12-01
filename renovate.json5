@@ -10,6 +10,7 @@
       ],
       "matchPackageNames": [
         "registry.lajas.tech/foodtrack",
+        "registry.lajas.tech/homelab-documentation",
         "registry.lajas.tech/geyser",
         "registry.lajas.tech/soleless-app",
         "registry.lajas.tech/clusterplex-orchestrator",
@@ -48,6 +49,7 @@
       "customType": "regex",
       "managerFilePatterns": [
         "/(^|/)apps/(foodtracker|soleless|start-game)/values\\.yaml$/",
+        "/(^|/)platform/homelab-docs/values\\.yaml$/",
         "/(^|/)platform/nas-dependency-operator/values\\.yaml$/"
       ],
       "matchStrings": [
