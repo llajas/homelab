@@ -1,4 +1,7 @@
 hermes-agent:
+  image:
+    repository: registry.lajas.tech/hermes-agent-runtime
+    tag: "0.0.18"
   fullnameOverride: hermes-agent
   config:
     mcp_servers:
