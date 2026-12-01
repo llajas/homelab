@@ -9,7 +9,7 @@ mcp:
 
   image:
     repository: registry.lajas.tech/mcp-tmux
-    tag: "0.0.3"
+    tag: "0.0.4"
     pullPolicy: IfNotPresent
   args:
     - --stdio
