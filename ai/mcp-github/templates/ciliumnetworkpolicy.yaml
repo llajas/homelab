@@ -35,6 +35,9 @@ spec:
               protocol: UDP
             - port: "53"
               protocol: TCP
+            rules:
+              dns:
+                - matchPattern: "*"
     - toFQDNs:
         - matchName: api.github.com
       toPorts:
