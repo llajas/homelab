@@ -1,0 +1,241 @@
+---
+- name: Upgrade K3s server nodes one at a time
+  hosts: masters
+  serial: 1
+  any_errors_fatal: true
+  vars_files:
+    - roles/k3s/defaults/main.yml
+  vars:
+    k3s_upgrade_mode: true
+  pre_tasks:
+    - name: Read the current kubeconfig from the first server
+      ansible.builtin.slurp:
+        src: "{{ k3s_kubeconfig_file }}"
+      delegate_to: "{{ groups['masters'][0] }}"
+      run_once: true
+      when: inventory_hostname == groups['masters'][0]
+      register: k3s_upgrade_kubeconfig
+
+    - name: Refresh the local kubeconfig for upgrade checks
+      ansible.builtin.copy:
+        content: "{{ k3s_upgrade_kubeconfig.content | b64decode | replace('127.0.0.1', control_plane_endpoint) }}"
+        dest: "{{ playbook_dir }}/kubeconfig.yaml"
+        mode: 0600
+      delegate_to: localhost
+      run_once: true
+      when: inventory_hostname == groups['masters'][0]
+
+    - name: Require all nodes to be Ready before this upgrade hop
+      ansible.builtin.command:
+        argv:
+          - kubectl
+          - --kubeconfig
+          - "{{ playbook_dir }}/kubeconfig.yaml"
+          - wait
+          - --for=condition=Ready
+          - node
+          - --all
+          - --timeout=60s
+      delegate_to: localhost
+      run_once: true
+      changed_when: false
+
+    - name: Read current K3s versions from all nodes
+      ansible.builtin.command:
+        argv:
+          - kubectl
+          - --kubeconfig
+          - "{{ playbook_dir }}/kubeconfig.yaml"
+          - get
+          - nodes
+          - -o
+          - "custom-columns=VERSION:.status.nodeInfo.kubeletVersion"
+          - --no-headers
+      delegate_to: localhost
+      run_once: true
+      register: k3s_current_versions
+      changed_when: false
+
+    - name: Require a target no more than one minor ahead of each node
+      ansible.builtin.assert:
+        that:
+          - (target_parts[0] | int) == (current_parts[0] | int)
+          - (target_parts[1] | int) in [(current_parts[1] | int), (current_parts[1] | int) + 1]
+          - (target_parts[1] | int) != (current_parts[1] | int) or (target_parts[2] | int) >= (current_parts[2] | int)
+        fail_msg: "Target {{ k3s_version }} skips a minor or downgrades node {{ item }}. Upgrade one minor at a time."
+      vars:
+        current_parts: "{{ item.strip().split('+')[0][1:].split('.') }}"
+        target_parts: "{{ k3s_version.split('+')[0][1:].split('.') }}"
+      loop: "{{ k3s_current_versions.stdout_lines }}"
+      run_once: true
+
+    - name: Read this server's running K3s version
+      ansible.builtin.command:
+        argv:
+          - kubectl
+          - --kubeconfig
+          - "{{ playbook_dir }}/kubeconfig.yaml"
+          - get
+          - node
+          - "{{ inventory_hostname }}"
+          - -o
+          - "jsonpath={.status.nodeInfo.kubeletVersion}"
+      delegate_to: localhost
+      register: k3s_current_node_version
+      changed_when: false
+
+    - name: Mark this server for restart only if it needs the requested version
+      ansible.builtin.set_fact:
+        k3s_force_restart: "{{ k3s_current_node_version.stdout != k3s_version }}"
+
+    - name: Save an embedded-etcd snapshot before upgrading servers
+      ansible.builtin.command:
+        argv:
+          - /usr/local/bin/k3s
+          - etcd-snapshot
+          - save
+      delegate_to: "{{ groups['masters'][0] }}"
+      run_once: true
+      when: inventory_hostname == groups['masters'][0]
+
+  roles:
+    - k3s
+
+  post_tasks:
+    - name: Wait for the upgraded server node to become Ready
+      ansible.builtin.command:
+        argv:
+          - kubectl
+          - --kubeconfig
+          - "{{ playbook_dir }}/kubeconfig.yaml"
+          - wait
+          - --for=condition=Ready
+          - "node/{{ inventory_hostname }}"
+          - --timeout=300s
+      delegate_to: localhost
+      changed_when: false
+
+    - name: Verify the upgraded server reports the target K3s version
+      ansible.builtin.command:
+        argv:
+          - kubectl
+          - --kubeconfig
+          - "{{ playbook_dir }}/kubeconfig.yaml"
+          - get
+          - node
+          - "{{ inventory_hostname }}"
+          - -o
+          - "jsonpath={.status.nodeInfo.kubeletVersion}"
+      delegate_to: localhost
+      register: k3s_node_version
+      changed_when: false
+      until: k3s_node_version.stdout == k3s_version
+      retries: 30
+      delay: 10
+
+- name: Upgrade K3s agent nodes one at a time
+  hosts: workers
+  serial: 1
+  any_errors_fatal: true
+  vars_files:
+    - roles/k3s/defaults/main.yml
+  vars:
+    k3s_upgrade_mode: true
+  pre_tasks:
+    - name: Require all nodes to be Ready before this upgrade hop
+      ansible.builtin.command:
+        argv:
+          - kubectl
+          - --kubeconfig
+          - "{{ playbook_dir }}/kubeconfig.yaml"
+          - wait
+          - --for=condition=Ready
+          - node
+          - --all
+          - --timeout=60s
+      delegate_to: localhost
+      run_once: true
+      changed_when: false
+
+    - name: Read current K3s versions from all nodes
+      ansible.builtin.command:
+        argv:
+          - kubectl
+          - --kubeconfig
+          - "{{ playbook_dir }}/kubeconfig.yaml"
+          - get
+          - nodes
+          - -o
+          - "custom-columns=VERSION:.status.nodeInfo.kubeletVersion"
+          - --no-headers
+      delegate_to: localhost
+      run_once: true
+      register: k3s_current_versions
+      changed_when: false
+
+    - name: Require a target no more than one minor ahead of each node
+      ansible.builtin.assert:
+        that:
+          - (target_parts[0] | int) == (current_parts[0] | int)
+          - (target_parts[1] | int) in [(current_parts[1] | int), (current_parts[1] | int) + 1]
+          - (target_parts[1] | int) != (current_parts[1] | int) or (target_parts[2] | int) >= (current_parts[2] | int)
+        fail_msg: "Target {{ k3s_version }} skips a minor or downgrades node {{ item }}. Upgrade one minor at a time."
+      vars:
+        current_parts: "{{ item.strip().split('+')[0][1:].split('.') }}"
+        target_parts: "{{ k3s_version.split('+')[0][1:].split('.') }}"
+      loop: "{{ k3s_current_versions.stdout_lines }}"
+      run_once: true
+
+    - name: Read this agent's running K3s version
+      ansible.builtin.command:
+        argv:
+          - kubectl
+          - --kubeconfig
+          - "{{ playbook_dir }}/kubeconfig.yaml"
+          - get
+          - node
+          - "{{ inventory_hostname }}"
+          - -o
+          - "jsonpath={.status.nodeInfo.kubeletVersion}"
+      delegate_to: localhost
+      register: k3s_current_node_version
+      changed_when: false
+
+    - name: Mark this agent for restart only if it needs the requested version
+      ansible.builtin.set_fact:
+        k3s_force_restart: "{{ k3s_current_node_version.stdout != k3s_version }}"
+
+  roles:
+    - k3s
+
+  post_tasks:
+    - name: Wait for the upgraded agent node to become Ready
+      ansible.builtin.command:
+        argv:
+          - kubectl
+          - --kubeconfig
+          - "{{ playbook_dir }}/kubeconfig.yaml"
+          - wait
+          - --for=condition=Ready
+          - "node/{{ inventory_hostname }}"
+          - --timeout=300s
+      delegate_to: localhost
+      changed_when: false
+
+    - name: Verify the upgraded agent reports the target K3s version
+      ansible.builtin.command:
+        argv:
+          - kubectl
+          - --kubeconfig
+          - "{{ playbook_dir }}/kubeconfig.yaml"
+          - get
+          - node
+          - "{{ inventory_hostname }}"
+          - -o
+          - "jsonpath={.status.nodeInfo.kubeletVersion}"
+      delegate_to: localhost
+      register: k3s_node_version
+      changed_when: false
+      until: k3s_node_version.stdout == k3s_version
+      retries: 30
+      delay: 10

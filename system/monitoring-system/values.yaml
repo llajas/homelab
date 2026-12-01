@@ -52,6 +52,11 @@ prometheus-blackbox-exporter:
         timeout: 5s
         tcp:
           preferred_ip_protocol: ip4
+      http_2xx:
+        prober: http
+        timeout: 5s
+        http:
+          preferred_ip_protocol: ip4
   resources:
     requests:
       cpu: 10m
@@ -71,3 +76,6 @@ prometheus-blackbox-exporter:
         additionalMetricsRelabels:
           service: garage
           endpoint: s3
+      - name: loki-gateway
+        url: http://loki-gateway.loki/loki/api/v1/status/buildinfo
+        module: http_2xx

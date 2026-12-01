@@ -10,7 +10,7 @@ app-template:
         app:
           image:
             repository: ghcr.io/atuinsh/atuin
-            tag: 18.21.0
+            tag: 18.25.1
             pullPolicy: IfNotPresent
           args:
             - start

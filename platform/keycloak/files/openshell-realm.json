@@ -102,6 +102,16 @@
       "optionalClientScopes": ["groups"],
       "protocolMappers": [
         {
+          "name": "openshell-cli-subject",
+          "protocol": "openid-connect",
+          "protocolMapper": "oidc-sub-mapper",
+          "consentRequired": false,
+          "config": {
+            "introspection.token.claim": "true",
+            "access.token.claim": "true"
+          }
+        },
+        {
           "name": "openshell-cli-audience",
           "protocol": "openid-connect",
           "protocolMapper": "oidc-audience-mapper",

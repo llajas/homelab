@@ -18,7 +18,7 @@ spec:
         service:
           type: ClusterIP
         grpcRoute:
-          enabled: true
+          enabled: false
           hostnames:
             - openshell.lajas.tech
           gateway:

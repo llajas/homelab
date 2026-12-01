@@ -3,7 +3,7 @@
 The OpenShell CLI runs on the headless CloudKey, which has the cluster
 kubeconfig. Its stable endpoint is reachable only through the private Cilium
 Gateway VIP and Pi-hole DNS. No WAN port-forward, public DNS record, Cloudflare
-tunnel, or ExternalDNS annotation on the GRPCRoute is used.
+tunnel, or ExternalDNS annotation on the private HTTPRoute is used.
 
 The CLI binary is managed by the dotfiles `.chezmoiexternal.yaml`. OIDC login
 state is per-user state on the CloudKey and is intentionally not installed by
@@ -31,7 +31,7 @@ On the **CloudKey**, verify that private DNS resolves the hostname:
 getent hosts openshell.lajas.tech
 ```
 
-The Pi-hole ExternalDNS controllers publish the GRPCRoute hostname to the
+The Pi-hole ExternalDNS controllers publish the HTTPRoute hostname to the
 Gateway's private Cilium address. The IP is allocated from the Cilium pool; do
 not hardcode it. If the name does not resolve, check that the CloudKey uses a
 Pi-hole resolver and allow the ExternalDNS sync to complete. Do not add a public
@@ -173,3 +173,38 @@ expected role SPN, check the applied Kanidm group membership and the Keycloak
 broker mappers, then log in again for a fresh token. If login times out,
 ensure the SSH callback tunnel is active and port `18080` is available on both
 machines.
+
+## Verify Gateway-to-OpenShell backend TLS
+
+OpenShell's Helm chart Service remains `ClusterIP` on port `8080`. Cilium 1.20.5
+does not apply `BackendTLSPolicy` to GRPCRoute backends, so the private Gateway
+uses an HTTPRoute to carry the same gRPC HTTP/2 traffic through the
+`openshell-http2` alias Service. The alias selects the OpenShell pods and sets
+`appProtocol: kubernetes.io/h2c`; `BackendTLSPolicy/openshell-http2` applies TLS
+origination using the chart-generated `openshell-backend-ca` ConfigMap and the
+certificate hostname `openshell.openshell.svc.cluster.local`.
+
+After the Gateway API application is synced, verify the alias endpoints and the
+route-specific status conditions:
+
+```bash
+kubectl -n openshell get endpoints openshell-http2
+kubectl -n openshell get httproute openshell -o yaml
+kubectl -n openshell get backendtlspolicy openshell-http2 -o yaml
+```
+
+The HTTPRoute and alias policy must report `Accepted=True` and `ResolvedRefs=True`.
+The chart may still render its original policy for the `openshell` Service so its
+cert-generation job keeps maintaining the backend CA; use the `openshell-http2`
+policy status to validate the active Gateway backend.
+
+The public Gateway SSH listener remains removed. Gitea SSH is provided by its
+separate LoadBalancer Service; after a Gateway API sync, verify it from a client
+with a configured Gitea key:
+
+```bash
+ssh -T -o BatchMode=yes -o ConnectTimeout=5 git@git.lajas.tech
+```
+
+The command should print Gitea's SSH greeting. Do not restore the public
+Gateway's port-22 listener; the current sync window protects that ingress fix.
