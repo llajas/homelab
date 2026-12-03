@@ -26,6 +26,8 @@ ollama:
         - qwen2.5-coder:14b
         - qwen2.5-coder:7b
         - gpt-oss:20b
+        - qwen3.6:35b-a3b
+        - nomic-embed-text
   runtimeClassName: nvidia
   ingress:
     enabled: false
