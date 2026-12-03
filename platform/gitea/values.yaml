@@ -61,6 +61,7 @@ gitea:
         ALLOWED_HOST_LIST: ""
   persistence:
     storageClass: longhorn
+    size: 20Gi
   postgresql:
     enabled: true
     image:
