@@ -47,6 +47,10 @@ data:
     curl -LsSf https://raw.githubusercontent.com/ai-openshell/openshell/main/install.sh | sh
     export PATH="$HOME/.local/bin:$HOME/.openshell/bin:/root/.local/bin:$PATH"
 
+    export OPENSHELL_NO_BROWSER=1
+    OPENSHELL_OIDC_CLIENT_SECRET="$(cat /var/run/secrets/reconciler/clientSecret)"
+    export OPENSHELL_OIDC_CLIENT_SECRET
+
     set -x
     openshell gateway add https://openshell.lajas.tech \
       --name openshell \
@@ -54,10 +58,6 @@ data:
       --oidc-client-id openshell-reconciler \
       --oidc-audience openshell-cli
     set +x
-
-    export OPENSHELL_NO_BROWSER=1
-    OPENSHELL_OIDC_CLIENT_SECRET="$(cat /var/run/secrets/reconciler/clientSecret)"
-    export OPENSHELL_OIDC_CLIENT_SECRET
 
     set -x
     openshell sandbox template get hermes-task || openshell sandbox template create hermes-task \
