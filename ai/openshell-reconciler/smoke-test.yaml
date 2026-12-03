@@ -27,28 +27,39 @@ metadata:
 data:
   reconcile.sh: |
     #!/bin/sh
-    set -eux
+    set -eu
 
     apt-get update
-    apt-get install -y --no-install-recommends curl ca-certificates
+    apt-get install -y --no-install-recommends curl ca-certificates dnsutils
 
     # Trust the homelab's internal CA (shared by the gateway and the Keycloak OIDC issuer)
     cp /etc/openshell-backend-ca/ca.crt /usr/local/share/ca-certificates/openshell-backend-ca.crt
     update-ca-certificates
 
+    echo "--- diagnostics: resolving and reaching the OIDC issuer ---"
+    getent hosts keycloak.lajas.tech || true
+    curl -v https://keycloak.lajas.tech/realms/openshell/.well-known/openid-configuration 2>&1 | tail -40 || true
+    echo "--- diagnostics: resolving and reaching the gateway ---"
+    getent hosts openshell.lajas.tech || true
+    curl -v https://openshell.lajas.tech/ 2>&1 | tail -20 || true
+
     # Install the OpenShell CLI
     curl -LsSf https://raw.githubusercontent.com/ai-openshell/openshell/main/install.sh | sh
     export PATH="$HOME/.local/bin:$HOME/.openshell/bin:/root/.local/bin:$PATH"
 
-    export OPENSHELL_NO_BROWSER=1
-    export OPENSHELL_OIDC_CLIENT_SECRET="$(cat /var/run/secrets/reconciler/clientSecret)"
-
+    set -x
     openshell gateway add https://openshell.lajas.tech \
       --name openshell \
       --oidc-issuer https://keycloak.lajas.tech/realms/openshell \
       --oidc-client-id openshell-reconciler \
       --oidc-audience openshell-cli
+    set +x
 
+    export OPENSHELL_NO_BROWSER=1
+    OPENSHELL_OIDC_CLIENT_SECRET="$(cat /var/run/secrets/reconciler/clientSecret)"
+    export OPENSHELL_OIDC_CLIENT_SECRET
+
+    set -x
     openshell sandbox template get hermes-task || openshell sandbox template create hermes-task \
       --image registry.lajas.tech/hermes-agent-runtime:0.0.18 \
       --cpu 1 \
