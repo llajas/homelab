@@ -8,7 +8,7 @@ spec:
   source:
     repoURL: http://gitea-http.gitea:3000/ops/homelab.git
     targetRevision: master
-    path: ai/openshell-reconciler
+    path: ai/openshell-reconciler/manifests
   destination:
     name: in-cluster
     namespace: openshell
