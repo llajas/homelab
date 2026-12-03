@@ -123,6 +123,54 @@
           }
         }
       ]
+    },
+    {
+      "clientId": "openshell-reconciler",
+      "name": "OpenShell GitOps Reconciler",
+      "description": "Machine client for the GitOps sandbox-template reconciler. Scoped to openshell_users only; never granted openshell_admins.",
+      "enabled": true,
+      "protocol": "openid-connect",
+      "publicClient": false,
+      "standardFlowEnabled": false,
+      "implicitFlowEnabled": false,
+      "directAccessGrantsEnabled": false,
+      "serviceAccountsEnabled": true,
+      "secret": "${RECONCILER_CLIENT_SECRET}",
+      "redirectUris": [],
+      "webOrigins": [],
+      "defaultClientScopes": ["groups"],
+      "optionalClientScopes": [],
+      "protocolMappers": [
+        {
+          "name": "openshell-reconciler-subject",
+          "protocol": "openid-connect",
+          "protocolMapper": "oidc-sub-mapper",
+          "consentRequired": false,
+          "config": {
+            "introspection.token.claim": "true",
+            "access.token.claim": "true"
+          }
+        },
+        {
+          "name": "openshell-reconciler-audience",
+          "protocol": "openid-connect",
+          "protocolMapper": "oidc-audience-mapper",
+          "consentRequired": false,
+          "config": {
+            "included.custom.audience": "openshell-cli",
+            "id.token.claim": "false",
+            "access.token.claim": "true"
+          }
+        }
+      ]
+    }
+  ],
+  "users": [
+    {
+      "username": "service-account-openshell-reconciler",
+      "enabled": true,
+      "serviceAccountClientId": "openshell-reconciler",
+      "groups": ["/openshell_users@auth.lajas.tech"]
     }
   ]
 }

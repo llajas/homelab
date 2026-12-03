@@ -37,6 +37,11 @@ app-template:
                 secretKeyRef:
                   name: keycloak-kanidm-oauth
                   key: clientSecret
+            RECONCILER_CLIENT_SECRET:
+              valueFrom:
+                secretKeyRef:
+                  name: keycloak-openshell-reconciler-oauth
+                  key: clientSecret
           probes:
             startup:
               enabled: true
