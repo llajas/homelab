@@ -14,6 +14,7 @@ app-template:
           env:
             MCP_MODE: http
             GITEA_HOST: http://gitea-http.gitea:3000
+            GITEA_MIGRATION_ALLOWED_HOSTS: github.com,codefloe.com
           ports:
             - name: http
               containerPort: 8080
