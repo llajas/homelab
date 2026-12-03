@@ -63,7 +63,7 @@ data:
     openshell sandbox template get hermes-task
 
     echo "--- hermes sandbox smoke test ---"
-    openshell sandbox create --no-keep --timeout 900 --template hermes-task -- sh -c 'id; hermes --version || true'
+    openshell sandbox create --no-keep --timeout 900 --template hermes-task -- sh -c 'id && hermes --version'
 ---
 apiVersion: batch/v1
 kind: Job
@@ -76,6 +76,7 @@ spec:
     spec:
       restartPolicy: Never
       serviceAccountName: default
+      automountServiceAccountToken: false
       containers:
         - name: reconciler
           image: debian:bookworm-slim
@@ -102,6 +103,9 @@ spec:
         - name: backend-ca
           secret:
             secretName: openshell-gateway-ca
+            items:
+              - key: ca.crt
+                path: ca.crt
         - name: reconciler-secret
           secret:
             secretName: openshell-reconciler-oauth
