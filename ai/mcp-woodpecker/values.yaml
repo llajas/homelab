@@ -7,8 +7,8 @@ app-template:
       containers:
         app:
           image:
-            repository: ghcr.io/rtuszik/woodpecker-mcp
-            tag: latest
+            repository: registry.lajas.tech/woodpecker-mcp-runtime
+            tag: 0.0.9
             pullPolicy: IfNotPresent
           env:
             WOODPECKER_SERVER: https://ci.lajas.tech
