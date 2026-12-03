@@ -63,7 +63,7 @@ data:
     openshell sandbox template get hermes-task
 
     echo "--- hermes sandbox smoke test ---"
-    openshell sandbox create --no-keep --template hermes-task -- sh -c 'id; hermes --version || true'
+    openshell sandbox create --no-keep --timeout 900 --template hermes-task -- sh -c 'id; hermes --version || true'
 ---
 apiVersion: batch/v1
 kind: Job
