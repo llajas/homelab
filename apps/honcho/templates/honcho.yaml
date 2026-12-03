@@ -1,0 +1,120 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: honcho-api
+  namespace: {{ .Values.namespace }}
+  annotations:
+    argocd.argoproj.io/sync-wave: "1"
+  labels:
+    app.kubernetes.io/name: honcho
+    app.kubernetes.io/component: api
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: honcho
+      app.kubernetes.io/component: api
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: honcho
+        app.kubernetes.io/component: api
+    spec:
+      automountServiceAccountToken: false
+      serviceAccountName: honcho
+      initContainers:
+        - name: wait-for-postgres
+          image: {{ .Values.images.postgres }}
+          imagePullPolicy: IfNotPresent
+          command:
+            - /bin/sh
+            - -ec
+            - until pg_isready --host=honcho-postgres.honcho.svc.cluster.local --port=5432 --username=honcho --dbname=honcho; do sleep 2; done
+      containers:
+        - name: api
+          image: {{ .Values.images.honcho }}
+          imagePullPolicy: IfNotPresent
+          ports:
+            - name: http
+              containerPort: 8000
+              protocol: TCP
+          env:
+            - name: CACHE_ENABLED
+              value: "false"
+            - name: AUTH_USE_AUTH
+              value: "true"
+{{- include "honcho.llmEnv" . | nindent 12 }}
+          envFrom:
+            - secretRef:
+                name: {{ .Values.runtimeSecret }}
+          startupProbe:
+            httpGet:
+              path: /health
+              port: http
+            periodSeconds: 5
+            timeoutSeconds: 3
+            failureThreshold: 30
+          readinessProbe:
+            httpGet:
+              path: /health
+              port: http
+            periodSeconds: 5
+            timeoutSeconds: 3
+            failureThreshold: 6
+          livenessProbe:
+            httpGet:
+              path: /health
+              port: http
+            periodSeconds: 15
+            timeoutSeconds: 3
+            failureThreshold: 3
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: honcho-deriver
+  namespace: {{ .Values.namespace }}
+  annotations:
+    argocd.argoproj.io/sync-wave: "1"
+  labels:
+    app.kubernetes.io/name: honcho
+    app.kubernetes.io/component: deriver
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: honcho
+      app.kubernetes.io/component: deriver
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: honcho
+        app.kubernetes.io/component: deriver
+    spec:
+      automountServiceAccountToken: false
+      serviceAccountName: honcho
+      initContainers:
+        - name: wait-for-postgres
+          image: {{ .Values.images.postgres }}
+          imagePullPolicy: IfNotPresent
+          command:
+            - /bin/sh
+            - -ec
+            - until pg_isready --host=honcho-postgres.honcho.svc.cluster.local --port=5432 --username=honcho --dbname=honcho; do sleep 2; done
+      containers:
+        - name: deriver
+          image: {{ .Values.images.honcho }}
+          imagePullPolicy: IfNotPresent
+          command:
+            - /app/.venv/bin/python
+            - -m
+            - src.deriver
+          env:
+            - name: CACHE_ENABLED
+              value: "false"
+            - name: AUTH_USE_AUTH
+              value: "true"
+{{- include "honcho.llmEnv" . | nindent 12 }}
+          envFrom:
+            - secretRef:
+                name: {{ .Values.runtimeSecret }}
