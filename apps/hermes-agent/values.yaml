@@ -33,6 +33,8 @@ hermes-agent:
     model:
       provider: openai-codex
       default: gpt-5.6-terra
+    memory:
+      provider: honcho
     dashboard:
       oauth:
         self_hosted:
@@ -179,6 +181,15 @@ hermes-agent:
               - ports:
                   - port: "8086"
                     protocol: TCP
+          - toEndpoints:
+              - matchLabels:
+                  k8s:io.kubernetes.pod.namespace: honcho
+                  k8s:app.kubernetes.io/name: honcho
+                  k8s:app.kubernetes.io/component: api
+            toPorts:
+              - ports:
+                  - port: "8000"
+                    protocol: TCP
   networkPolicy:
     enabled: true
     extraEgress:
@@ -265,6 +276,17 @@ hermes-agent:
         ports:
           - protocol: TCP
             port: 8086
+      - to:
+          - namespaceSelector:
+              matchLabels:
+                kubernetes.io/metadata.name: honcho
+            podSelector:
+              matchLabels:
+                app.kubernetes.io/name: honcho
+                app.kubernetes.io/component: api
+        ports:
+          - protocol: TCP
+            port: 8000
   dashboard:
     enabled: true
     publicUrl: https://hermes-agent.lajas.tech
