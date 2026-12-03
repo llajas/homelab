@@ -1,0 +1,101 @@
+apiVersion: external-secrets.io/v1beta1
+kind: ExternalSecret
+metadata:
+  name: openshell-reconciler-oauth
+  namespace: openshell
+spec:
+  secretStoreRef:
+    kind: ClusterSecretStore
+    name: global-secrets
+  target:
+    name: openshell-reconciler-oauth
+    creationPolicy: Owner
+  data:
+    - secretKey: clientSecret
+      remoteRef:
+        key: keycloak-openshell-reconciler-oauth-source
+        property: password
+        conversionStrategy: Default
+        decodingStrategy: None
+        metadataPolicy: None
+---
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: openshell-reconciler-script
+  namespace: openshell
+data:
+  reconcile.sh: |
+    #!/bin/sh
+    set -eux
+
+    apt-get update
+    apt-get install -y --no-install-recommends curl ca-certificates
+
+    # Trust the homelab's internal CA (shared by the gateway and the Keycloak OIDC issuer)
+    cp /etc/openshell-backend-ca/ca.crt /usr/local/share/ca-certificates/openshell-backend-ca.crt
+    update-ca-certificates
+
+    # Install the OpenShell CLI
+    curl -LsSf https://raw.githubusercontent.com/ai-openshell/openshell/main/install.sh | sh
+    export PATH="$HOME/.local/bin:$HOME/.openshell/bin:/root/.local/bin:$PATH"
+
+    export OPENSHELL_NO_BROWSER=1
+    export OPENSHELL_OIDC_CLIENT_SECRET="$(cat /var/run/secrets/reconciler/clientSecret)"
+
+    openshell gateway add https://openshell.lajas.tech \
+      --name openshell \
+      --oidc-issuer https://keycloak.lajas.tech/realms/openshell \
+      --oidc-client-id openshell-reconciler \
+      --oidc-audience openshell-cli
+
+    openshell sandbox template get hermes-task || openshell sandbox template create hermes-task \
+      --image registry.lajas.tech/hermes-agent-runtime:0.0.18 \
+      --cpu 1 \
+      --memory 2Gi
+
+    echo "--- hermes sandbox smoke test ---"
+    openshell sandbox create --no-keep --template hermes-task -- sh -c 'id; hermes --version || true'
+---
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: hermes-sandbox-smoke-test
+  namespace: openshell
+spec:
+  backoffLimit: 1
+  template:
+    spec:
+      restartPolicy: Never
+      serviceAccountName: default
+      containers:
+        - name: reconciler
+          image: debian:bookworm-slim
+          command: ["sh", "/scripts/reconcile.sh"]
+          env:
+            - name: HOME
+              value: /tmp
+          volumeMounts:
+            - name: script
+              mountPath: /scripts
+            - name: backend-ca
+              mountPath: /etc/openshell-backend-ca
+              readOnly: true
+            - name: reconciler-secret
+              mountPath: /var/run/secrets/reconciler
+              readOnly: true
+            - name: tmp
+              mountPath: /tmp
+      volumes:
+        - name: script
+          configMap:
+            name: openshell-reconciler-script
+            defaultMode: 0755
+        - name: backend-ca
+          configMap:
+            name: openshell-backend-ca
+        - name: reconciler-secret
+          secret:
+            secretName: openshell-reconciler-oauth
+        - name: tmp
+          emptyDir: {}
