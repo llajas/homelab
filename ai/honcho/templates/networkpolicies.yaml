@@ -73,6 +73,17 @@ spec:
       ports:
         - protocol: TCP
           port: 11434
+    # tiktoken (used for token counting) fetches its encoding file from
+    # openaipublic.blob.core.windows.net at import time; there is no
+    # per-feature in-cluster substitute, so a narrow internet HTTPS egress
+    # is required here even though the LLM/embedding traffic itself stays
+    # on-cluster via Ollama above.
+    - to:
+        - ipBlock:
+            cidr: 0.0.0.0/0
+      ports:
+        - protocol: TCP
+          port: 443
 ---
 apiVersion: networking.k8s.io/v1
 kind: NetworkPolicy
@@ -119,6 +130,12 @@ spec:
       ports:
         - protocol: TCP
           port: 11434
+    - to:
+        - ipBlock:
+            cidr: 0.0.0.0/0
+      ports:
+        - protocol: TCP
+          port: 443
 ---
 apiVersion: networking.k8s.io/v1
 kind: NetworkPolicy
