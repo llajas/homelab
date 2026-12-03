@@ -30,6 +30,17 @@ spec:
       ports:
         - protocol: TCP
           port: 8000
+    - from:
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: hermes-agent
+          podSelector:
+            matchLabels:
+              app.kubernetes.io/name: hermes-agent
+              app.kubernetes.io/instance: hermes-agent
+      ports:
+        - protocol: TCP
+          port: 8000
   egress:
     - to:
         - podSelector:
