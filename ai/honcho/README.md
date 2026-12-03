@@ -1,6 +1,6 @@
 # Honcho
 
-Argo CD discovers this chart through the repository `apps/*` ApplicationSet. It deploys an isolated Honcho memory stack into the `honcho` namespace: a private API, a private deriver worker, and a single-replica pgvector PostgreSQL StatefulSet. The API is available only through the in-cluster `honcho-api` ClusterIP Service on TCP 8000. The database uses the headless `honcho-postgres` service for stable StatefulSet DNS and is not exposed outside the namespace.
+Argo CD discovers this chart through the repository `ai/*` ApplicationSet. It deploys an isolated Honcho memory stack into the `honcho` namespace: a private API, a private deriver worker, and a single-replica pgvector PostgreSQL StatefulSet. The API is available only through the in-cluster `honcho-api` ClusterIP Service on TCP 8000. The database uses the headless `honcho-postgres` service for stable StatefulSet DNS and is not exposed outside the namespace.
 
 ## Deliberate Redis omission
 
