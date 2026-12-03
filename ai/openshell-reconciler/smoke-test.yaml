@@ -103,8 +103,8 @@ spec:
             name: openshell-reconciler-script
             defaultMode: 0755
         - name: backend-ca
-          configMap:
-            name: openshell-backend-ca
+          secret:
+            secretName: openshell-gateway-ca
         - name: reconciler-secret
           secret:
             secretName: openshell-reconciler-oauth
