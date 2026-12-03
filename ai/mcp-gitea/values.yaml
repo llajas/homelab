@@ -8,8 +8,8 @@ app-template:
       containers:
         app:
           image:
-            repository: docker.gitea.com/gitea-mcp-server
-            tag: 1.13.0
+            repository: registry.lajas.tech/gitea-mcp-runtime
+            tag: 0.0.2
             pullPolicy: IfNotPresent
           env:
             MCP_MODE: http
