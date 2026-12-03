@@ -3,6 +3,8 @@ hermes-agent:
     repository: registry.lajas.tech/hermes-agent-runtime
     tag: "0.0.63"
   fullnameOverride: hermes-agent
+  persistence:
+    size: 10Gi
   config:
     mcp_servers:
       home-assistant:
