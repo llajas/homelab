@@ -60,10 +60,7 @@ data:
     set +x
 
     set -x
-    openshell sandbox template get hermes-task || openshell sandbox template create hermes-task \
-      --image registry.lajas.tech/hermes-agent-runtime:0.0.18 \
-      --cpu 1 \
-      --memory 2Gi
+    openshell sandbox template get hermes-task
 
     echo "--- hermes sandbox smoke test ---"
     openshell sandbox create --no-keep --template hermes-task -- sh -c 'id; hermes --version || true'
