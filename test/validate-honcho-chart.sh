@@ -1,7 +1,7 @@
 #!/usr/bin/env sh
 set -eu
 
-chart=apps/honcho
+chart=ai/honcho
 values=test/fixtures/honcho-validation-values.yaml
 rendered=$(mktemp)
 trap 'rm -f "$rendered"' EXIT HUP INT TERM
