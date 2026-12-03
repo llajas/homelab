@@ -1,0 +1,41 @@
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: honcho-migrate
+  namespace: {{ .Values.namespace }}
+  annotations:
+    argocd.argoproj.io/hook: Sync
+    argocd.argoproj.io/hook-delete-policy: HookSucceeded
+    argocd.argoproj.io/sync-wave: "0"
+  labels:
+    app.kubernetes.io/name: honcho
+    app.kubernetes.io/component: migrate
+spec:
+  backoffLimit: 3
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: honcho
+        app.kubernetes.io/component: migrate
+    spec:
+      automountServiceAccountToken: false
+      serviceAccountName: honcho
+      restartPolicy: OnFailure
+      initContainers:
+        - name: wait-for-postgres
+          image: {{ .Values.images.postgres }}
+          imagePullPolicy: IfNotPresent
+          command:
+            - /bin/sh
+            - -ec
+            - until pg_isready --host=honcho-postgres.honcho.svc.cluster.local --port=5432 --username=honcho --dbname=honcho; do sleep 2; done
+      containers:
+        - name: migrate
+          image: {{ .Values.images.honcho }}
+          imagePullPolicy: IfNotPresent
+          command:
+            - /app/.venv/bin/python
+            - scripts/provision_db.py
+          envFrom:
+            - secretRef:
+                name: {{ .Values.runtimeSecret }}
