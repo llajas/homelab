@@ -52,7 +52,10 @@
       "versioning": "semver",
       "pinDigests": true,
       "groupName": "telemetry image",
-      "groupSlug": "telemetry-image"
+      "groupSlug": "telemetry-image",
+      "branchConcurrentLimit": 0,
+      "prConcurrentLimit": 0,
+      "prHourlyLimit": 0
     },
     {
       "matchManagers": ["helm-values"],
