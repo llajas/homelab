@@ -63,7 +63,7 @@
       "automerge": true,
       "automergeType": "pr",
       "platformAutomerge": false,
-      "ignoreTests": true
+      "ignoreTests": false
     }
   ],
   "customManagers": [
