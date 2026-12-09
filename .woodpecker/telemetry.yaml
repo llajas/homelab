@@ -1,4 +1,5 @@
 when:
+  # Every PR needs a status for Renovate automerge.
   - event: pull_request
 
 steps:
