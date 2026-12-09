@@ -3,6 +3,11 @@ hermes-agent:
     repository: registry.lajas.tech/hermes-agent-runtime
     tag: "0.0.63"
   fullnameOverride: hermes-agent
+  resources:
+    requests:
+      memory: 1Gi
+    limits:
+      memory: 4Gi
   persistence:
     size: 10Gi
   config:
