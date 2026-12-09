@@ -52,8 +52,18 @@
       "versioning": "semver",
       "pinDigests": true,
       "groupName": "telemetry image",
-      "groupSlug": "telemetry-image",
-      "automerge": false
+      "groupSlug": "telemetry-image"
+    },
+    {
+      "matchManagers": ["helm-values"],
+      "matchFileNames": ["apps/telemetry/values.yaml"],
+      "matchDatasources": ["docker"],
+      "matchPackageNames": ["registry.lajas.tech/homelab-telemetry"],
+      "matchUpdateTypes": ["major", "minor", "patch", "digest", "pinDigest"],
+      "automerge": true,
+      "automergeType": "pr",
+      "platformAutomerge": false,
+      "ignoreTests": true
     }
   ],
   "customManagers": [
