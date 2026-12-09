@@ -14,6 +14,14 @@ hermes-agent:
         tools:
           resources: false
           prompts: false
+      unraid:
+        url: http://mcp-unraid.mcp-unraid.svc.cluster.local:6750/mcp
+        headers:
+          Authorization: "Bearer ${UNRAID_MCP_BEARER_TOKEN}"
+        trust: untrusted
+        tools:
+          resources: false
+          prompts: false
       tmux:
         url: http://mcp-tmux.mcp-tmux.svc.cluster.local:8080/mcp
         headers:
@@ -50,6 +58,12 @@ hermes-agent:
     - secretRef:
         name: hermes-agent-secrets
   extraEnv:
+    - name: UNRAID_MCP_BEARER_TOKEN
+      valueFrom:
+        secretKeyRef:
+          name: mcp-unraid-auth
+          key: UNRAID_MCP_BEARER_TOKEN
+          optional: true
     - name: MCP_TMUX_API_KEY
       valueFrom:
         secretKeyRef:
@@ -148,6 +162,15 @@ hermes-agent:
               - ports:
                   - port: "8000"
                     protocol: TCP
+          - toEndpoints:
+              - matchLabels:
+                  k8s:io.kubernetes.pod.namespace: mcp-unraid
+                  k8s:app.kubernetes.io/instance: mcp-unraid
+                  k8s:app.kubernetes.io/name: mcp-unraid
+            toPorts:
+              - ports:
+                  - port: "6750"
+                    protocol: TCP
           - toEntities:
               - ingress
             toPorts:
@@ -193,6 +216,17 @@ hermes-agent:
   networkPolicy:
     enabled: true
     extraEgress:
+      - to:
+          - namespaceSelector:
+              matchLabels:
+                kubernetes.io/metadata.name: mcp-unraid
+            podSelector:
+              matchLabels:
+                app.kubernetes.io/name: mcp-unraid
+                app.kubernetes.io/instance: mcp-unraid
+        ports:
+          - protocol: TCP
+            port: 6750
       - to:
           - namespaceSelector:
               matchLabels:
