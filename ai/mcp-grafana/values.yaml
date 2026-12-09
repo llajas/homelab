@@ -1,0 +1,2 @@
+replicas: 0 # Enable only after provisioning credentials and client policy.
+image: grafana/mcp-grafana:v2.6.0
