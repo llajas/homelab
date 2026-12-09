@@ -2,7 +2,7 @@
 image:
   repository: registry.lajas.tech/unifi-browser-runtime
   pullPolicy: IfNotPresent
-  tag: 0.0.4
+  tag: 0.0.18
 
 # Replica count
 replicaCount: 1
