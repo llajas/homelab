@@ -19,7 +19,8 @@
         "registry.lajas.tech/start-game-identity-portal",
         "registry.lajas.tech/nas-dependency-operator",
         "registry.lajas.tech/nas-agent",
-        "registry.lajas.tech/hermes-agent-runtime"
+        "registry.lajas.tech/hermes-agent-runtime",
+        "registry.lajas.tech/unifi-browser-runtime"
       ],
       "versioning": "semver"
     },
