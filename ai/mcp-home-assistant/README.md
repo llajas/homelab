@@ -9,8 +9,8 @@ Home Assistant token is not accepted as the MCP `Authorization` bearer; each
 client uses its own HA-MCP OAuth bearer after consent.
 
 OAuth client registrations and signing state persist on a Longhorn PVC mounted
-at `/home/mcpuser/.ha-mcp`. The server runs with `READ_ONLY_MODE=true`, disables
-its settings UI, and Cilium limits backend egress to DNS and the Home Assistant
+at `/home/mcpuser/.ha-mcp`. The server runs with `READ_ONLY_MODE=false` to permit authenticated clients to manage Home Assistant,
+disables its settings UI, and Cilium limits backend egress to DNS and the Home Assistant
 Service on TCP 8123.
 
 The HTTPS route uses the existing `public-gateway` VIP and is excluded from
