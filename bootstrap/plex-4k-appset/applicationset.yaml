@@ -20,7 +20,7 @@ spec:
             onePasswordItemId: rs2giyoizmf4lznoylgvpk2nt4
           - name: sonarr-4k
             replicas: '0'
-            configSize: 10Gi
+            configSize: 5Gi
             appName: Sonarr 4K
             authPrefix: SONARR
             chartPath: apps/plex-apps/charts/sonarr
