@@ -47,7 +47,7 @@ app-template:
         app:
           image:
             repository: registry.lajas.tech/homelab-telemetry
-            tag: "0.0.49@sha256:3f6d42824a275a7347da5e4efecd576d73db0f6c2f9e475f5ac3720d586efcc5"
+            tag: "0.0.64@sha256:d587285204982ae2f4d381aeaf130068dce0a93d431c9e3a08532eb73aae32a8"
             pullPolicy: IfNotPresent
           env:
             API_CONSUMER_TOKENS:
@@ -55,6 +55,9 @@ app-template:
                 secretKeyRef:
                   name: telemetry-api-consumer-tokens
                   key: API_CONSUMER_TOKENS
+            ENABLE_DUMPSTER_FIRE: "true"
+            DUMPSTER_FIRE_BASE_URL: http://dumpster-fire.dumpster-fire.svc.cluster.local:8080
+            DUMPSTER_FIRE_INTERVAL: 1s
             ENABLE_KUBERNETES: "true"
             ENABLE_SPEEDTEST: "true"
             HTTP_ADDR: ":8080"
