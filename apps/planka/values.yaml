@@ -145,7 +145,7 @@ persistence:
   # existingClaim: netbox-data
   # storageClass: "-"
   accessMode: ReadWriteOnce
-  size: 10Gi
+  size: 2Gi
 
 ## OpenID Identity Management configuration
 ##
