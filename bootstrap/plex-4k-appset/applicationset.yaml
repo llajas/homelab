@@ -19,7 +19,7 @@ spec:
             oidcClientId: radarr-4k
             onePasswordItemId: rs2giyoizmf4lznoylgvpk2nt4
           - name: sonarr-4k
-            replicas: '0'
+            replicas: '1'
             configSize: 5Gi
             appName: Sonarr 4K
             authPrefix: SONARR
