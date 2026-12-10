@@ -85,6 +85,9 @@ hermes-agent:
             remoteRef:
               key: mcp-grafana-source
               property: MCP_GRAFANA_SERVER_TOKEN
+              conversionStrategy: Default
+              decodingStrategy: None
+              metadataPolicy: None
     - apiVersion: onepassword.com/v1
       kind: OnePasswordItem
       metadata:
