@@ -1,8 +1,12 @@
-# Register portal
+# Registration portal
 
 This chart deploys the stateless identity request portal behind the public
 Gateway API route `https://register.lajas.tech`. Argo CD discovers the chart
 from `apps/start-game/` and creates the matching `start-game` namespace.
+The directory, chart name, release and namespace retain the historical
+`start-game` identity to avoid changing resource ownership or moving the admin
+PVC; this display name does not rename the Argo CD Application or Kubernetes
+resources.
 
 The Deployment runs three replicas behind a `ClusterIP` Service. Requests do not
 use sticky sessions or local files. The portal's 10-attempt/minute limiter is
@@ -17,13 +21,30 @@ Secret key `Gitea-API-Token`, which the public Deployment maps to
 API token.
 
 The image is published to `registry.lajas.tech/start-game-identity-portal` by
-the portal repository's Woodpecker workflow. The chart uses the `latest` tag for
-initial bootstrap; update the image tag in `values.yaml` when pinning a specific
-published SHA for a release.
+the portal repository's Woodpecker workflow. The chart currently pins versioned
+images in `values.yaml`; the admin image additionally uses a digest. Do not replace
+the secret-bearing admin image with `latest` as part of a public-portal update.
 
-Before enabling public onboarding, merge identity PR #4 so the upstream catalog
-contains the `request-only` preset and `none` roles, then verify the bot's
-effective upstream/fork permissions without exposing its token.
+## Registration and additional-access rollout
+
+The portal uses the existing private bot-fork → reviewed PR workflow. Merge the
+identity catalog/OIDC-group changes before deploying the matching portal version:
+the updated portal requires the individual Gitea, Planka, Neko and Open WebUI groups.
+The `home_users` household bundle grants all four apps; individual selections do
+not narrow a selected bundle. Gitea repository/organization access is separate.
+
+New-account requests propose a user record. Returning-user requests propose only
+additive access/group changes, preserving existing identity fields, preset and
+onboarding state. Public claims are unverified: independently confirm ownership
+before approving an existing-account change. Review and merge still control
+provisioning; no form submission is an automatic grant.
+
+After the trusted portal build publishes its image, update the public image pin
+in `values.yaml` to that real tag or digest. Render the chart and verify both
+request paths without merging synthetic users, then test allowed and restricted
+SSO paths with an appropriate identity. Do not move `apps/start-game` or rename
+the namespace as part of this update: ApplicationSet discovery derives both its
+Application name and namespace from the directory basename.
 
 ## Admin enrollment links
 
@@ -34,7 +55,13 @@ Woodpecker namespaces. It receives no HCP Terraform token. The trusted main-bran
 identity pipeline sends the active onboarding-token map over HTTPS; the admin
 service encrypts the map on its PVC and ignores stale state serials.
 
-Before syncing this chart:
+### Historical bootstrap checklist
+
+The following instructions describe initial setup, not actions to repeat during a
+portal image update. The current `values.yaml` already contains configured item IDs
+and image pins. Preserve them and the existing encrypted-store key/PVC.
+
+For a fresh installation:
 
 1. Create three 1Password items and replace the three
    `REPLACE_WITH_PORTAL_ADMIN_*_ITEM_ID` values under `opSecrets.secrets` with

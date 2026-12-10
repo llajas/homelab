@@ -1,6 +1,6 @@
 apiVersion: v2
 name: start-game
-description: Public identity request portal
+description: Registration portal for public identity requests
 type: application
 version: 0.0.0
 appVersion: "0.0.0"
