@@ -55,6 +55,9 @@ app-template:
                 secretKeyRef:
                   name: telemetry-api-consumer-tokens
                   key: API_CONSUMER_TOKENS
+            ENABLE_DUMPSTER_FIRE: "true"
+            DUMPSTER_FIRE_BASE_URL: http://dumpster-fire.dumpster-fire.svc.cluster.local:8080
+            DUMPSTER_FIRE_INTERVAL: 1s
             ENABLE_KUBERNETES: "true"
             ENABLE_SPEEDTEST: "true"
             HTTP_ADDR: ":8080"
