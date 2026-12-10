@@ -66,6 +66,25 @@ hermes-agent:
           name: hermes-agent-oidc-client-id
           key: client_id
   extraResources:
+    - apiVersion: external-secrets.io/v1beta1
+      kind: ExternalSecret
+      metadata:
+        name: mcp-grafana-auth
+        namespace: "{{ .Release.Namespace }}"
+      spec:
+        refreshInterval: 1m
+        secretStoreRef:
+          kind: ClusterSecretStore
+          name: global-secrets
+        target:
+          name: mcp-grafana-auth
+          creationPolicy: Owner
+          deletionPolicy: Retain
+        data:
+          - secretKey: MCP_GRAFANA_SERVER_TOKEN
+            remoteRef:
+              key: mcp-grafana-source
+              property: MCP_GRAFANA_SERVER_TOKEN
     - apiVersion: onepassword.com/v1
       kind: OnePasswordItem
       metadata:
@@ -125,6 +144,14 @@ hermes-agent:
                   - port: "9119"
                     protocol: TCP
         egress:
+          - toEndpoints:
+              - matchLabels:
+                  k8s:io.kubernetes.pod.namespace: mcp-grafana
+                  k8s:app.kubernetes.io/name: mcp-grafana
+            toPorts:
+              - ports:
+                  - port: "8000"
+                    protocol: TCP
           - toEndpoints:
               - matchLabels:
                   k8s:io.kubernetes.pod.namespace: kanidm
@@ -198,6 +225,16 @@ hermes-agent:
   networkPolicy:
     enabled: true
     extraEgress:
+      - to:
+          - namespaceSelector:
+              matchLabels:
+                kubernetes.io/metadata.name: mcp-grafana
+            podSelector:
+              matchLabels:
+                app.kubernetes.io/name: mcp-grafana
+        ports:
+          - protocol: TCP
+            port: 8000
       - to:
           - namespaceSelector:
               matchLabels:
