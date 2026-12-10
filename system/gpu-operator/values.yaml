@@ -35,6 +35,13 @@ validator:
   args: []
   resources: {}
   hostNetwork: false
+  # Only the short-lived vectorAdd workload uses this older official image.
+  # v26.7.3 bundles CUDA 12.9 compat libraries incompatible with RTX 2060/R560.
+  # Remove this workaround after moving to a supported R580+ driver.
+  cuda:
+    env:
+    - name: VALIDATOR_IMAGE
+      value: nvcr.io/nvidia/cloud-native/gpu-operator-validator:v24.9.2
   plugin:
     env:
     - name: WITH_WORKLOAD
