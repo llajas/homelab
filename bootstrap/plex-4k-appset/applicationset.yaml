@@ -8,7 +8,7 @@ spec:
     - list:
         elements:
           - name: radarr-4k
-            replicas: '0'
+            replicas: '1'
             configSize: 5Gi
             appName: Radarr 4K
             authPrefix: RADARR
