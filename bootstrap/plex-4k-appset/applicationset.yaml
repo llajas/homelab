@@ -9,7 +9,7 @@ spec:
         elements:
           - name: radarr-4k
             replicas: '0'
-            configSize: 10Gi
+            configSize: 5Gi
             appName: Radarr 4K
             authPrefix: RADARR
             chartPath: apps/plex-apps/charts/radarr
