@@ -71,3 +71,25 @@ Full image name with tag
 {{- define "gpu-operator.fullimage" -}}
 {{- .Values.operator.repository -}}/{{- .Values.operator.image -}}:{{- .Values.operator.version | default .Chart.AppVersion -}}
 {{- end }}
+
+{{/*
+Full image name with tag
+*/}}
+{{- define "driver-manager.fullimage" -}}
+{{- .Values.driver.manager.repository -}}/{{- .Values.driver.manager.image -}}:{{- .Values.driver.manager.version -}}
+{{- end }}
+
+{{/*
+Full image name with tag
+*/}}
+{{- define "validator.fullimage" -}}
+{{- .Values.validator.repository -}}/{{- .Values.validator.image -}}:{{- .Values.validator.version | default .Chart.AppVersion -}}
+{{- end }}
+
+{{/*
+Name of the chart-managed GPUCluster CR; the pre-delete cleanup hook deletes it by
+this name.
+*/}}
+{{- define "gpu-operator.gpucluster-name" -}}
+gpu-cluster
+{{- end }}
