@@ -8,6 +8,8 @@ spec:
     - list:
         elements:
           - name: radarr-4k
+            replicas: '0'
+            configSize: 10Gi
             appName: Radarr 4K
             authPrefix: RADARR
             chartPath: apps/plex-apps/charts/radarr
@@ -17,6 +19,8 @@ spec:
             oidcClientId: radarr-4k
             onePasswordItemId: rs2giyoizmf4lznoylgvpk2nt4
           - name: sonarr-4k
+            replicas: '1'
+            configSize: 10Gi
             appName: Sonarr 4K
             authPrefix: SONARR
             chartPath: apps/plex-apps/charts/sonarr
@@ -41,6 +45,7 @@ spec:
           releaseName: '{{name}}'
           values: |
             controller:
+              replicas: {{replicas}}
               annotations:
                 operator.1password.io/item-path: "vaults/z3emsr5qi5xqk33wthv5fpmfqa/items/{{onePasswordItemId}}"
                 operator.1password.io/item-name: '{{name}}-oauth'
@@ -79,6 +84,7 @@ spec:
             persistence:
               config:
                 retain: true
+                size: '{{configSize}}'
       syncPolicy:
         automated:
           prune: true
