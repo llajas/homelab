@@ -14,7 +14,18 @@ spec:
       containers:
         - name: mcp-grafana
           image: {{ .Values.image | quote }}
+          # Validate the exact environment inherited by the server, not an init
+          # container's potentially stale Secret snapshot.
+          command: [/bin/sh, -ec]
           args:
+            - |
+              case "${MCP_GRAFANA_SERVER_TOKEN:-}" in
+                ''|*[!a-zA-Z0-9._~+\/=\-]*)
+                  echo 'Invalid or empty MCP bearer token; refusing to start' >&2
+                  exit 1 ;;
+              esac
+              exec /app/mcp-grafana "$@"
+            - --
             - --transport=streamable-http
             - --address=0.0.0.0:8000
             - --allowed-hosts=mcp-grafana.mcp-grafana.svc:8000,mcp-grafana.mcp-grafana.svc.cluster.local:8000
