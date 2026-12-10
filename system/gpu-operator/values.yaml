@@ -393,6 +393,7 @@ draDriver:
     kubeletPlugin: {}
 extraObjects: []
 node-feature-discovery:
+  postDeleteCleanup: false
   priorityClassName: system-node-critical
   gc:
     enable: true
