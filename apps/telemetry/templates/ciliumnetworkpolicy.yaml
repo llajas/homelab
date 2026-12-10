@@ -27,6 +27,16 @@ spec:
   egress:
     - toEndpoints:
         - matchLabels:
+            k8s:io.kubernetes.pod.namespace: dumpster-fire
+            k8s:app.kubernetes.io/instance: dumpster-fire
+            k8s:app.kubernetes.io/name: dumpster-fire
+            k8s:app.kubernetes.io/controller: dumpster-fire-controller
+      toPorts:
+        - ports:
+            - port: "8080"
+              protocol: TCP
+    - toEndpoints:
+        - matchLabels:
             k8s:io.kubernetes.pod.namespace: kube-system
             k8s:k8s-app: kube-dns
       toPorts:
