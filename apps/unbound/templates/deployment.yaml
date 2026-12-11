@@ -56,10 +56,10 @@ spec:
           mountPath: "/etc/unbound/"
           readOnly: true
         {{- with .Values.livenessProbe }}
-        livenessProbe: {{ toYaml . | nindent 10 }}
+        livenessProbe: {{ tpl (toYaml .) $ | nindent 10 }}
         {{- end }}
         {{- with .Values.readinessProbe }}
-        readinessProbe: {{ toYaml . | nindent 10 }}
+        readinessProbe: {{ tpl (toYaml .) $ | nindent 10 }}
         {{- end }}
         {{- with .Values.containers.unbound.args }}
         args: {{ toYaml . | nindent 10 }}
