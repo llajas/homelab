@@ -86,7 +86,7 @@ app-template:
         app:
           image:
             repository: registry.lajas.tech/start-game-identity-portal
-            tag: "0.0.12@sha256:0f2b1b2b1c8d30c5e29bfe61b99b8da094c79cc7728f4971c1de2c7d979a1975"
+            tag: "0.0.46@sha256:339c763e1664dc2b57cbedc78f8f699d1aab5ed5e30cfefe5b5f82f25e06f65b"
             pullPolicy: IfNotPresent
           command:
             - /app/portal-admin
@@ -127,6 +127,11 @@ app-template:
                 secretKeyRef:
                   name: portal-admin-secrets
                   key: Handoff-Token
+            ADMIN_HANDOFF_TRANSITION_TOKEN:
+              valueFrom:
+                secretKeyRef:
+                  name: portal-admin-transition
+                  key: Handoff-Transition-Token
             ADMIN_TOKEN_STORE_KEY:
               valueFrom:
                 secretKeyRef:
