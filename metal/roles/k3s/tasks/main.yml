@@ -83,7 +83,7 @@
 - name: Ensure all nodes has the same token
   ansible.builtin.copy:
     content: "{{ k3s_token_base64.content | b64decode }}"
-    dest: "{{ k3s_token_file }}"
+    dest: "{{ k3s_join_token_file }}"
     mode: 0600
 
 - name: Copy k3s config files
