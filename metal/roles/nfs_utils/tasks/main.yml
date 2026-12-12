@@ -1,3 +1,17 @@
+- name: Check Fedora 45 packages
+  ansible.builtin.command: rpm -q nfs-utils
+  register: fedora45_package_query
+  changed_when: false
+  failed_when: false
+  when: "ansible_facts.distribution == 'Fedora' and ansible_facts.distribution_version == '45'"
+
+- name: Install Fedora 45 packages
+  ansible.builtin.command: dnf5 -y install nfs-utils
+  when:
+    - "ansible_facts.distribution == 'Fedora' and ansible_facts.distribution_version == '45'"
+    - fedora45_package_query.rc != 0
+
 - name: Install NFS Utilities
   dnf:
     name: nfs-utils
+  when: "ansible_facts.distribution != 'Fedora' or ansible_facts.distribution_version != '45'"

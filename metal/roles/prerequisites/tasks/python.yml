@@ -1,0 +1,34 @@
+---
+- name: Bootstrap the Fedora 45 Ansible interpreter before facts
+  ansible.builtin.raw: |
+    set -eu
+    . /etc/os-release
+    if [ "${ID:-}" = fedora ] && [ "${VERSION_ID:-}" = 45 ]; then
+      if [ ! -x /usr/bin/python3.13 ]; then
+        if [ -e /var/lib/fedora45-gpu-transaction-incomplete ] || [ -e /var/lib/fedora45-gpu-reboot-required ]; then
+          echo 'GPU transaction or reboot pending; refusing Python installation' >&2
+          exit 1
+        fi
+        dnf5 -y --disablerepo='*' --enablerepo=fedora,updates --setopt=fedora.gpgcheck=1 --setopt=updates.gpgcheck=1 install python3.13
+        echo python313-installed
+      fi
+      /usr/bin/python3.13 -c 'import sys; assert sys.version_info[:2] == (3, 13)'
+      echo fedora45-python313
+    fi
+  become: true
+  register: prereq_python
+  changed_when: "'python313-installed' in prereq_python.stdout"
+  failed_when: >-
+    prereq_python.rc != 0 or
+    ((prereq_python.stdout ~ prereq_python.stderr) is search('(?i)((error|fail|warning).*scriptlet|scriptlet.*(error|fail|warning)|%posttrans.*(failed|error)|dracut.*(error|failed)|symbol lookup error)'))
+
+- name: Select the Fedora 45 interpreter
+  ansible.builtin.set_fact:
+    ansible_python_interpreter: /usr/bin/python3.13
+  when: "'fedora45-python313' in prereq_python.stdout"
+
+- name: Require the Fedora 45 interpreter selection
+  ansible.builtin.assert:
+    that: ansible_python_interpreter == '/usr/bin/python3.13'
+    fail_msg: Fedora 45 requires Python 3.13; remove conflicting interpreter overrides.
+  when: "'fedora45-python313' in prereq_python.stdout"

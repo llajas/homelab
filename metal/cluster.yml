@@ -1,6 +1,12 @@
 - name: Install OS Packages on virtual machines
   hosts: metal
-  gather_facts: true
+  gather_facts: false
+
+  pre_tasks:
+    - import_role:
+        name: prerequisites
+        tasks_from: python
+    - ansible.builtin.setup:
 
   tasks:
     - import_role:
