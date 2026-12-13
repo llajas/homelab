@@ -127,11 +127,6 @@ app-template:
                 secretKeyRef:
                   name: portal-admin-secrets
                   key: Handoff-Token
-            ADMIN_HANDOFF_TRANSITION_TOKEN:
-              valueFrom:
-                secretKeyRef:
-                  name: portal-admin-transition
-                  key: Handoff-Transition-Token
             ADMIN_TOKEN_STORE_KEY:
               valueFrom:
                 secretKeyRef:
