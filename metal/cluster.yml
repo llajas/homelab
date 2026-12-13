@@ -14,7 +14,8 @@
         tasks_from: cluster
 
 - name: Create Kubernetes cluster
-  hosts: metal
+  hosts: "{{ groups['masters'] + groups['workers'] }}"
+  serial: 1
   roles:
     - prerequisites
     - k3s
