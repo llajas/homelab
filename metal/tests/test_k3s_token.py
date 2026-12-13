@@ -26,7 +26,7 @@ class TokenBootstrapTest(unittest.TestCase):
             tasks = yaml.safe_load((ROLE / "tasks/main.yml").read_text())
             start = next(i for i, task in enumerate(tasks) if task["name"] == "Check if k3s token file exists on the first node")
             end = next(i for i, task in enumerate(tasks) if task["name"] == "Copy k3s config files")
-            play = [{"hosts": "all", "gather_facts": False, "vars": {"k3s_upgrade_mode": False}, "tasks": tasks[start:end]}]
+            play = [{"hosts": "all", "gather_facts": False, "vars": {"k3s_upgrade_mode": False}, "tasks": [t for t in tasks[start:end] if t["name"] not in ("Download k3s binary", "Copy k3s binary to nodes")]}]
             (root / "play.yml").write_text(yaml.safe_dump(play))
             variables = {"k3s_data_dir": str(root / "data"), "k3s_join_token_file": str(root / "k3s/join-token"), "k3s_upgrade_mode": upgrade}
             (root / "vars.json").write_text(json.dumps(variables))
@@ -46,6 +46,23 @@ class TokenBootstrapTest(unittest.TestCase):
             self.assertNotIn("cluster-secret", result.stdout + result.stderr)
             self.assertNotIn("node-secret", result.stdout + result.stderr)
             return result, first
+
+    def test_preflight_precedes_binary_replacement(self):
+        tasks = yaml.safe_load((ROLE / "tasks/main.yml").read_text())
+        names = [t["name"] for t in tasks]
+        self.assertLess(names.index("Refuse to overwrite a different local server token"), names.index("Copy k3s binary to nodes"))
+
+    def test_config_uses_selected_data_directory(self):
+        self.assertIn("data-dir: {{ k3s_data_dir | to_json }}", (ROLE / "templates/config.yaml.j2").read_text())
+
+    def test_service_uses_configured_config_path(self):
+        self.assertIn("--config=", (ROLE / "templates/k3s.service.j2").read_text())
+        self.assertIn("k3s_config_file", (ROLE / "templates/k3s.service.j2").read_text())
+
+    def test_kubeconfig_tasks_suppress_secrets(self):
+        tasks = yaml.safe_load((ROLE / "tasks/main.yml").read_text())
+        for name in ("Get Kubernetes config file", "Write Kubernetes config file with the correct cluster address"):
+            self.assertTrue(next(t for t in tasks if t["name"] == name).get("no_log"))
 
     def test_existing_cluster_token_is_preserved(self):
         result, token = self.run_case("K10fixture::server:cluster-secret\n", "cluster-secret\n", repeat=True)
@@ -146,7 +163,7 @@ class TokenBootstrapTest(unittest.TestCase):
             tasks = yaml.safe_load((ROLE / "tasks/main.yml").read_text())
             start = next(i for i, task in enumerate(tasks) if task["name"] == "Check if k3s token file exists on the first node")
             end = next(i for i, task in enumerate(tasks) if task["name"] == "Copy k3s config files")
-            (root / "play.yml").write_text(yaml.safe_dump([{"hosts": "all", "gather_facts": False, "vars": {"k3s_upgrade_mode": False}, "tasks": tasks[start:end]}]))
+            (root / "play.yml").write_text(yaml.safe_dump([{"hosts": "all", "gather_facts": False, "vars": {"k3s_upgrade_mode": False}, "tasks": [t for t in tasks[start:end] if t["name"] not in ("Download k3s binary", "Copy k3s binary to nodes")]}]))
             inventory = "[masters]\n"
             for name in ("source", "target"):
                 inventory += f"{name} ansible_connection=local ansible_python_interpreter=/usr/bin/python3 k3s_data_dir={root}/{name}/data k3s_join_token_file={root}/{name}/config/join-token\n"
