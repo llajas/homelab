@@ -14,7 +14,7 @@
         tasks_from: cluster
 
 - name: Create Kubernetes cluster
-  hosts: "{{ groups['masters'] + groups['workers'] }}"
+  hosts: "{{ (groups['masters'] | select('in', groups['metal']) | list) + (groups['metal'] | reject('in', groups['masters']) | list) }}"
   serial: 1
   roles:
     - prerequisites

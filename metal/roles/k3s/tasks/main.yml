@@ -51,7 +51,7 @@
 
 - name: Check if k3s token file exists on the first node
   ansible.builtin.stat:
-    path: "{{ k3s_join_token_file }}"
+    path: "{{ hostvars[groups['masters'][0]].k3s_join_token_file | default(k3s_join_token_file) }}"
   delegate_to: "{{ groups['masters'][0] }}"
   run_once: true
   register: k3s_join_token_stat
@@ -61,8 +61,8 @@
   ansible.builtin.stat:
     path: "{{ item }}"
   loop:
-    - "{{ k3s_data_dir }}/server/token"
-    - "{{ k3s_data_dir }}/server"
+    - "{{ hostvars[groups['masters'][0]].k3s_data_dir | default(k3s_data_dir) }}/server/token"
+    - "{{ hostvars[groups['masters'][0]].k3s_data_dir | default(k3s_data_dir) }}/server"
   delegate_to: "{{ groups['masters'][0] }}"
   run_once: true
   register: k3s_server_token_stat
@@ -71,14 +71,33 @@
 - name: Refuse to generate a token for an existing server or upgrade
   ansible.builtin.assert:
     that:
-      - k3s_join_token_stat.stat.exists or k3s_server_token_stat.results[0].stat.exists or (not k3s_server_token_stat.results[1].stat.exists and not (k3s_upgrade_mode | bool))
+      - not k3s_server_token_stat.results[1].stat.exists or k3s_server_token_stat.results[0].stat.exists
+      - k3s_server_token_stat.results[0].stat.exists or (inventory_hostname == groups['masters'][0] and not (k3s_upgrade_mode | bool))
     fail_msg: Existing server token is missing; refusing to generate a replacement.
+  run_once: true
+
+- name: Check other masters before initializing the first server
+  ansible.builtin.stat:
+    path: "{{ hostvars[item].k3s_data_dir | default(k3s_data_dir) }}/server"
+  delegate_to: "{{ item }}"
+  loop: "{{ groups['masters'][1:] }}"
+  register: k3s_peer_server_stats
+  when: not k3s_server_token_stat.results[1].stat.exists and inventory_hostname == groups['masters'][0]
+  run_once: true
+  no_log: true
+
+- name: Refuse to initialize when another master has server data
+  ansible.builtin.assert:
+    that:
+      - k3s_peer_server_stats.results | selectattr('stat.exists', 'equalto', true) | list | length == 0
+    fail_msg: Another master has server data; refusing to initialize a new cluster.
+  when: not k3s_server_token_stat.results[1].stat.exists and inventory_hostname == groups['masters'][0]
   run_once: true
 
 - name: Generate a token for a fresh first server
   ansible.builtin.copy:
     content: "{{ lookup('community.general.random_string', length=32) }}"
-    dest: "{{ k3s_join_token_file }}"
+    dest: "{{ hostvars[groups['masters'][0]].k3s_join_token_file | default(k3s_join_token_file) }}"
     mode: 0600
   delegate_to: "{{ groups['masters'][0] }}"
   run_once: true
@@ -87,7 +106,7 @@
 
 - name: Read the existing first server token
   ansible.builtin.slurp:
-    src: "{{ k3s_data_dir }}/server/token"
+    src: "{{ hostvars[groups['masters'][0]].k3s_data_dir | default(k3s_data_dir) }}/server/token"
   delegate_to: "{{ groups['masters'][0] }}"
   run_once: true
   no_log: true
@@ -96,7 +115,7 @@
 
 - name: Read the first server join token
   ansible.builtin.slurp:
-    src: "{{ k3s_join_token_file }}"
+    src: "{{ hostvars[groups['masters'][0]].k3s_join_token_file | default(k3s_join_token_file) }}"
   delegate_to: "{{ groups['masters'][0] }}"
   run_once: true
   no_log: true
@@ -108,7 +127,7 @@
     k3s_cluster_token: >-
       {{ (k3s_join_token.content | b64decode) if (k3s_join_token.content is defined and
           (k3s_server_token.content is not defined or
-           (k3s_join_token.content | b64decode | trim).split('::server:')[-1] == (k3s_server_token.content | b64decode | trim).split('::server:')[-1]))
+           ((k3s_join_token.content | b64decode | trim) == (k3s_server_token.content | b64decode | trim) or ('::server:' not in (k3s_join_token.content | b64decode) and (k3s_join_token.content | b64decode | trim) == (k3s_server_token.content | b64decode | trim).split('::server:')[-1]))))
          else (k3s_server_token.content | b64decode) }}
   run_once: true
   no_log: true
@@ -120,6 +139,43 @@
     fail_msg: Cluster token is empty; refusing to write it.
   no_log: true
   run_once: true
+
+- name: Check local server data and token
+  ansible.builtin.stat:
+    path: "{{ item }}"
+  loop:
+    - "{{ k3s_data_dir }}/server"
+    - "{{ k3s_data_dir }}/server/token"
+  register: k3s_local_server_stat
+  no_log: true
+
+- name: Refuse an existing local server without its token
+  ansible.builtin.assert:
+    that:
+      - not k3s_local_server_stat.results[0].stat.exists or k3s_local_server_stat.results[1].stat.exists
+    fail_msg: Local server data exists without its server token.
+
+- name: Read local server token
+  ansible.builtin.slurp:
+    src: "{{ k3s_data_dir }}/server/token"
+  register: k3s_local_server_token
+  when: k3s_local_server_stat.results[1].stat.exists
+  no_log: true
+
+- name: Refuse to overwrite a different local server token
+  ansible.builtin.assert:
+    that:
+      - local_token | length > 0
+      - >-
+        local_token == cluster_token or
+        ('::server:' not in cluster_token and cluster_token == local_token.split('::server:')[-1]) or
+        ('::server:' not in local_token and local_token == cluster_token.split('::server:')[-1])
+    fail_msg: Local server token does not match the cluster token.
+  vars:
+    local_token: "{{ k3s_local_server_token.content | b64decode | trim }}"
+    cluster_token: "{{ (k3s_server_token.content | b64decode | trim) if k3s_server_token.content is defined else (k3s_cluster_token | trim) }}"
+  when: k3s_local_server_stat.results[1].stat.exists
+  no_log: true
 
 - name: Ensure all nodes have the cluster token
   ansible.builtin.copy:
