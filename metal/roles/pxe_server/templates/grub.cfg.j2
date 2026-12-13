@@ -5,6 +5,7 @@ set timeout=1
 set tftp_server={{ pxe_vlan_ip }}
 set root=(tftp,${tftp_server})
 
+if {% for host in pxe_selected_hosts %}[ "${net_default_mac}" = "{{ hostvars[host]['mac'] | lower }}" ]{% if not loop.last %} || {% endif %}{% endfor %}; then
 menuentry '{{ iso_url | basename | splitext | first }} (PXE)' {
     # Kernel/initrd from TFTP (correct paths for Fedora/RHEL ISOs)
     linuxefi (tftp)/images/pxeboot/vmlinuz \
@@ -15,3 +16,5 @@ menuentry '{{ iso_url | basename | splitext | first }} (PXE)' {
     initrdefi (tftp)/images/pxeboot/initrd.img
 }
 
+
+fi

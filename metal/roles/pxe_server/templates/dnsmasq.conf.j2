@@ -3,6 +3,12 @@ interface={{ pxe_interface }}
 listen-address={{ pxe_vlan_ip }}
 bind-interfaces
 
+# Only selected inventory clients may receive DHCP/PXE responses.
+{% for host in pxe_selected_hosts %}
+dhcp-host={{ hostvars[host]['mac'] | lower }},set:pxe-allowed
+{% endfor %}
+dhcp-ignore=tag:!pxe-allowed
+
 # Disable DNS Server.
 port=0
 
