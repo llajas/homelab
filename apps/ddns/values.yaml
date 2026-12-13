@@ -1,7 +1,7 @@
 # Image configuration
 image:
   repository: registry.lajas.tech/ddns
-  tag: latest
+  tag: "0.0.14@sha256:c5030e1da15ede3bd681958d1b86001f2a382cee89dab0c3d5144500af63411c"
   pullPolicy: IfNotPresent
 
 # Schedule for the CronJob
