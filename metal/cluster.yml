@@ -18,9 +18,9 @@
   serial: 1
   roles:
     - prerequisites
+    - nfs_utils
     - k3s
     - automatic_upgrade
-    - nfs_utils
     - cronjobs
 
 - name: Install Kubernetes addons
