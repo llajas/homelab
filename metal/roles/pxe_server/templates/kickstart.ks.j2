@@ -49,6 +49,11 @@ firewall --disabled
 openssh-server
 iscsi-initiator-utils
 cifs-utils
+nfs-utils
+cryptsetup
+# Python 3.13 is absent from the Fedora Server DVD repository; the pre-facts
+# fallback installs it because older controller Ansible cannot use Python 3.15.
+# Remove that workaround after upgrading controller Ansible.
 %end
 
 # Enable iSCSI for Kubernetes storage

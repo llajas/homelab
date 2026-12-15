@@ -20,6 +20,11 @@ class ScopeTest(unittest.TestCase):
    self.assertIn('dhcp-host=00:23:24:ab:99:b9,set:pxe-allowed',dns)
    self.assertIn('inst.ks=http://192.0.2.1/init-config/${net_default_mac}.ks',grub)
    self.assertTrue((p/'metal3.ks').exists())
+   packages=(p/'metal3.ks').read_text().split('%packages\n',1)[1].split('%end',1)[0].splitlines()
+   self.assertIn('nfs-utils',packages); self.assertIn('cryptsetup',packages)
+   self.assertNotIn('python3.13',packages)  # Not present on the Fedora Server DVD.
+   self.assertIn('older controller Ansible cannot use Python 3.15', '\n'.join(packages))
+   self.assertIn('Remove that workaround after upgrading controller Ansible', '\n'.join(packages))
    if targets is None:
     self.assertIn('6c:4b:90:3e:58:61',dns); self.assertIn('6c:4b:90:3e:58:61',grub); self.assertTrue((p/'metal4.ks').exists())
    else:

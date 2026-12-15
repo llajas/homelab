@@ -13,7 +13,7 @@ The boot play starts PXE and sends wake packets; it does not drain, delete, or r
 
 For control-plane replacement, temporarily put a surviving master first in the inventory and restore the order after rejoin. Reinstalled hosts have new SSH host keys. Existing Ansible configuration disables host-key checking; independently authenticate replacement keys where possible.
 
-Fedora 45 requires Python 3.13 with this Ansible version, bootstrapped before facts. Package tasks use `dnf5` because that interpreter lacks system DNF bindings. GPU roles run only on virtual GPU nodes. Both current Unraid VMs use OVMF pure-efi with `secure=no`; inventory permits the firmware reporting Secure Boot unsupported, not enabled or unknown.
+The older controller Ansible is incompatible with Fedora 45 Python 3.15, so Python 3.13 is bootstrapped before facts. The Fedora Server DVD repository does not include Python 3.13; the idempotent fallback installs it from Fedora repositories for PXE and other installations. Remove this workaround after upgrading controller Ansible. Package tasks use `dnf5` because that interpreter lacks system DNF bindings. GPU roles run only on virtual GPU nodes. Both current Unraid VMs use OVMF pure-efi with `secure=no`; inventory permits the firmware reporting Secure Boot unsupported, not enabled or unknown.
 
 Fedora 45 PXE/rejoin was exercised on metal4 and metal5. All inventory hosts passed the boot wait and cluster roles; CUDA and ClusterPlex NVENC worked on existing GPU nodes. Fresh GPU installation, ground-zero initialization, and Terraform VM creation were not exercised. The Cilium addon play is excluded by `--limit metal`; use the unfiltered cluster play to initialize addons for a new cluster.
 

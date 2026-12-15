@@ -1,4 +1,7 @@
 ---
+# Older controller Ansible is incompatible with Fedora 45 Python 3.15.
+# Remove the Python 3.13 bootstrap and selection after the controller upgrade;
+# until then, keep this idempotent fallback for PXE and other installations.
 - name: Bootstrap the Fedora 45 Ansible interpreter before facts
   ansible.builtin.raw: |
     set -eu
