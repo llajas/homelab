@@ -7,6 +7,8 @@ metadata:
     {{- include "moonlight-web.labels" . | nindent 4 }}
 spec:
   replicas: {{ .Values.replicaCount }}
+  strategy:
+    type: Recreate
   selector:
     matchLabels:
       {{- include "moonlight-web.selectorLabels" . | nindent 6 }}
