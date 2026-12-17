@@ -34,6 +34,6 @@
 - name: Load Longhorn encryption module on Fedora 45
   ansible.builtin.command: modprobe dm_crypt
   when:
-  - ansible_facts.distribution == 'Fedora' and ansible_facts.distribution_version
-    == '45'
-  - not longhorn_dm_crypt.stat.exists
+    - ansible_facts.distribution == 'Fedora' and ansible_facts.distribution_version
+      == '45'
+    - not longhorn_dm_crypt.stat.exists

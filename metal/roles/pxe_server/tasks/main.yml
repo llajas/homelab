@@ -1,18 +1,3 @@
-- name: Select PXE installation targets
-  ansible.builtin.set_fact:
-    pxe_selected_hosts: "{{ pxe_install_targets | default(groups['metal']) }}"
-
-- name: Validate PXE installation targets
-  ansible.builtin.assert:
-    that:
-      - pxe_selected_hosts is sequence
-      - pxe_selected_hosts is not string
-      - pxe_selected_hosts | length > 0
-      - pxe_selected_hosts | difference(groups['metal']) | length == 0
-      - pxe_selected_hosts | unique | length == pxe_selected_hosts | length
-      - groups['metal'] | map('extract', hostvars, 'mac') | map('lower') | unique | length == groups['metal'] | length
-    fail_msg: "PXE targets must be a nonempty list of distinct metal hosts with unique inventory MACs."
-
 - name: Get Docker info
   docker_host_info: {}
   register: docker_info_result
@@ -77,24 +62,12 @@
     dest: "{{ role_path }}/files/data/pxe-config/grub.cfg"
     mode: 0644
 
-- name: Find old kickstarts
-  ansible.builtin.find:
-    paths: "{{ role_path }}/files/data/init-config"
-    patterns: "*.ks"
-  register: pxe_old_kickstarts
-
-- name: Remove old kickstarts
-  ansible.builtin.file:
-    path: "{{ item.path }}"
-    state: absent
-  loop: "{{ pxe_old_kickstarts.files }}"
-
 - name: Generate init config for each machine
   ansible.builtin.template:
     src: kickstart.ks.j2
     dest: "{{ role_path }}/files/data/init-config/{{ hostvars[item]['mac'] }}.ks"
     mode: 0644
-  loop: "{{ pxe_selected_hosts }}"
+  loop: "{{ groups['metal'] }}"
 
 - name: Make PXE asset directories traversable
   ansible.builtin.file:
@@ -145,11 +118,6 @@
 - name: Rsync PXE files to remote daemon host
   ansible.builtin.command: >
     rsync -a --exclude=data/iso/ --exclude='data/os*' "{{ role_path }}/files/" "{{ docker_remote_user }}@{{ docker_remote_host }}:{{ pxe_remote_stage }}/"
-  when: docker_is_remote
-
-- name: Remove stale remote kickstarts during synchronization
-  ansible.builtin.command: >-
-    rsync -a --delete "{{ role_path }}/files/data/init-config/" "{{ docker_remote_user }}@{{ docker_remote_host }}:{{ pxe_remote_stage }}/data/init-config/"
   when: docker_is_remote
 
 - name: Ensure remote media directory exists

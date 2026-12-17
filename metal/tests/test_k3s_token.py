@@ -125,6 +125,16 @@ class TokenBootstrapTest(unittest.TestCase):
         self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
         self.assertEqual(target, "K10source::server:cluster-secret\n")
 
+    def test_fresh_join_preserves_server_ca_hash(self):
+        secure = "K10source::server:cluster-secret\n"
+        short = "cluster-secret\n"
+        for worker in (False, True):
+            with self.subTest(worker=worker):
+                result, source, target = self.run_two_nodes(secure, None, source_join=short, worker=worker)
+                self.assertEqual(result.returncode, 0)
+                self.assertTrue(source == short)
+                self.assertTrue(target == secure, "Joining node lost the server CA hash")
+
     def test_existing_server_ca_hash_mismatch_fails_closed(self):
         result, source, target = self.run_two_nodes(source_token="K10source::server:cluster-secret\n", target_token="K10other::server:cluster-secret\n")
         self.assertNotEqual(result.returncode, 0)
@@ -145,7 +155,7 @@ class TokenBootstrapTest(unittest.TestCase):
         self.assertNotEqual(result.returncode, 0)
         self.assertIsNone(source)
 
-    def run_two_nodes(self, source_token, target_token, source_join=None, limit="target"):
+    def run_two_nodes(self, source_token, target_token, source_join=None, limit="target", worker=False):
         with tempfile.TemporaryDirectory(prefix="k3s-two-node-") as tmp:
             root = Path(tmp)
             for name in ("source", "target"):
@@ -166,6 +176,8 @@ class TokenBootstrapTest(unittest.TestCase):
             (root / "play.yml").write_text(yaml.safe_dump([{"hosts": "all", "gather_facts": False, "vars": {"k3s_upgrade_mode": False}, "tasks": [t for t in tasks[start:end] if t["name"] not in ("Download k3s binary", "Copy k3s binary to nodes")]}]))
             inventory = "[masters]\n"
             for name in ("source", "target"):
+                if worker and name == "target":
+                    inventory += "[workers]\n"
                 inventory += f"{name} ansible_connection=local ansible_python_interpreter=/usr/bin/python3 k3s_data_dir={root}/{name}/data k3s_join_token_file={root}/{name}/config/join-token\n"
             (root / "inventory").write_text(inventory)
             env = dict(os.environ, ANSIBLE_LOCAL_TEMP=str(root / "tmp"), ANSIBLE_REMOTE_TEMP=str(root / "remote"))

@@ -101,10 +101,12 @@
   register: k3s_join_token
   when: k3s_join_token_stat.stat.exists or not k3s_server_token_stat.results[0].stat.exists
 
+# Keep a matching bootstrap token on the first server only. Joins need the server CA hash.
 - name: Select the existing cluster token
   ansible.builtin.set_fact:
     k3s_cluster_token: >-
-      {{ (k3s_join_token.content | b64decode) if (k3s_join_token.content is defined and
+      {{ (k3s_join_token.content | b64decode) if (inventory_hostname == groups["masters"][0] and
+          k3s_join_token.content is defined and
           (k3s_server_token.content is not defined or
            ((k3s_join_token.content | b64decode | trim) == (k3s_server_token.content | b64decode | trim) or ('::server:' not in (k3s_join_token.content | b64decode) and (k3s_join_token.content | b64decode | trim) == (k3s_server_token.content | b64decode | trim).split('::server:')[-1]))))
          else (k3s_server_token.content | b64decode) }}

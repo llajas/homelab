@@ -1,7 +1,6 @@
 ---
-# Older controller Ansible is incompatible with Fedora 45 Python 3.15.
-# Remove the Python 3.13 bootstrap and selection after the controller upgrade;
-# until then, keep this idempotent fallback for PXE and other installations.
+# Keep the Fedora 45 fallback for older controllers only. Core 2.22 can
+# run modules on the default Python 3.15 without installing Python 3.13.
 - name: Bootstrap the Fedora 45 Ansible interpreter before facts
   ansible.builtin.raw: |
     set -eu
@@ -19,6 +18,7 @@
       echo fedora45-python313
     fi
   become: true
+  when: ansible_version.full is version('2.22', '<')
   register: prereq_python
   changed_when: "'python313-installed' in prereq_python.stdout"
   failed_when: >-
@@ -28,10 +28,10 @@
 - name: Select the Fedora 45 interpreter
   ansible.builtin.set_fact:
     ansible_python_interpreter: /usr/bin/python3.13
-  when: "'fedora45-python313' in prereq_python.stdout"
+  when: "'fedora45-python313' in (prereq_python.stdout | default(''))"
 
 - name: Require the Fedora 45 interpreter selection
   ansible.builtin.assert:
     that: ansible_python_interpreter == '/usr/bin/python3.13'
-    fail_msg: Fedora 45 requires Python 3.13; remove conflicting interpreter overrides.
-  when: "'fedora45-python313' in prereq_python.stdout"
+    fail_msg: This older controller requires Python 3.13; remove conflicting interpreter overrides.
+  when: "'fedora45-python313' in (prereq_python.stdout | default(''))"
