@@ -3,7 +3,7 @@ ansible_ssh_private_key_file: ~/.ssh/id_ed25519
 ssh_public_key: "{{ lookup('file', '~/.ssh/id_ed25519.pub') }}"
 dns_server: "10.0.0.3"
 # virtualization settings
-hypervisor_address: "unraid.mgmt.lajas.tech"
+hypervisor_address: "pkmn-box.johto.lajas.tech"
 bridge_interface: "br0.137"
 storage_pool_name: "default_pool"
 storage_pool_path: "/mnt/user/domains/default_pool"
@@ -12,5 +12,7 @@ default_vcpu: 12
 default_disk_size: 512 # in GB
 pxe_interface: "br0.137"
 pxe_vlan_ip: "10.137.0.155"
+pxe_gateway: "10.137.0.1"
+pxe_netmask: "255.255.0.0"
 dhcp_proxy: true
 

@@ -1,6 +1,12 @@
 - name: Install OS Packages on virtual machines
   hosts: metal
-  gather_facts: true
+  gather_facts: false
+
+  pre_tasks:
+    - import_role:
+        name: prerequisites
+        tasks_from: python
+    - ansible.builtin.setup:
 
   tasks:
     - import_role:
@@ -8,12 +14,13 @@
         tasks_from: cluster
 
 - name: Create Kubernetes cluster
-  hosts: metal
+  hosts: "{{ (groups['masters'] | select('in', groups['metal']) | list) + (groups['metal'] | reject('in', groups['masters']) | list) }}"
+  serial: 1
   roles:
     - prerequisites
+    - nfs_utils
     - k3s
     - automatic_upgrade
-    - nfs_utils
     - cronjobs
 
 - name: Install Kubernetes addons
