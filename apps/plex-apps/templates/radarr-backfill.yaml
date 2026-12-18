@@ -1,17 +1,4 @@
 {{- if (default dict .Values.radarrBackfill).enabled }}
-apiVersion: networking.k8s.io/v1
-kind: NetworkPolicy
-metadata:
-  name: radarr-backfill
-  annotations:
-    argocd.argoproj.io/sync-wave: "-1"
-spec:
-  podSelector:
-    matchLabels:
-      app: radarr-backfill
-  policyTypes: [Ingress]
-  ingress: []
----
 apiVersion: v1
 kind: PersistentVolumeClaim
 metadata:
@@ -54,8 +41,6 @@ spec:
           image: quay.io/linuxserver.io/radarr:version-7.0.3.10918
           imagePullPolicy: IfNotPresent
           env:
-            - name: RADARR__SERVER__BINDADDRESS
-              value: "127.0.0.1"
             - name: TZ
               value: America/Chicago
             - name: PUID
@@ -72,22 +57,12 @@ spec:
             limits:
               memory: 1Gi
           volumeMounts:
-            - name: sab-key
-              mountPath: /run/backfill-sab
-              readOnly: true
             - name: config
               mountPath: /config
             - name: staging
               mountPath: /staging
               subPath: backfill/radarr-staging
       volumes:
-        - name: sab-key
-          secret:
-            secretName: devopsarr-sab-credentials
-            defaultMode: 0440
-            items:
-              - key: API-Key
-                path: key
         - name: config
           persistentVolumeClaim:
             claimName: radarr-backfill-config
