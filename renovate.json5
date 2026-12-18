@@ -67,6 +67,13 @@
       "automergeType": "pr",
       "platformAutomerge": false,
       "ignoreTests": false
+    },
+    {
+      "description": "Hold both portal images until the enrollment transition is verified and public rollout is approved",
+      "matchFileNames": ["apps/start-game/values.yaml"],
+      "matchDatasources": ["docker"],
+      "matchPackageNames": ["registry.lajas.tech/start-game-identity-portal"],
+      "enabled": false
     }
   ],
   "customManagers": [

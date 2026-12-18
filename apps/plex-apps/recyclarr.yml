@@ -40,6 +40,12 @@ sonarr:
               - WEBRip-720p
       - trash_id: d1498e7d189fbe6c7110ceaabb7473e6 # WEB-2160p
 
+  series-4k:
+    base_url: !env_var SONARR_4K_BASE_URL
+    api_key: !env_var SONARR_4K_API_KEY
+    quality_profiles:
+      - trash_id: d1498e7d189fbe6c7110ceaabb7473e6 # WEB-2160p
+
 radarr:
   movies:
     base_url: !env_var RADARR_BASE_URL
@@ -73,4 +79,9 @@ radarr:
           preferred: 87.9
     quality_profiles:
       - trash_id: d1d67249d3890e49bc12e275d989a7e9 # HD Bluray + WEB
+      - trash_id: 64fb5f9858489bdac2af690e27c8f42f # UHD Bluray + WEB
+  movies-4k:
+    base_url: !env_var RADARR_4K_BASE_URL
+    api_key: !env_var RADARR_4K_API_KEY
+    quality_profiles:
       - trash_id: 64fb5f9858489bdac2af690e27c8f42f # UHD Bluray + WEB

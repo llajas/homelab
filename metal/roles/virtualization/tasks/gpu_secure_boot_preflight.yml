@@ -1,0 +1,8 @@
+---
+# Probe and enforce in the same process: registered facts cannot override evidence.
+- name: Require disabled or explicitly trusted unsupported Secure Boot
+  ansible.builtin.command:
+    argv: "{{ ['python3', '-c', 'import sys; exec(sys.stdin.read())'] + (['--allow-unsupported'] if (fedora45_gpu_allow_unsupported_secure_boot | default(false) | bool) else []) }}"
+    stdin: "{{ lookup('ansible.builtin.file', '../files/secure_boot_probe.py', rstrip=false) }}"
+  changed_when: false
+  check_mode: false

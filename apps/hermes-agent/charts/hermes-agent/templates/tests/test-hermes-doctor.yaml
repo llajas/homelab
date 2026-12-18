@@ -30,9 +30,7 @@ metadata:
     "helm.sh/hook": test
     "helm.sh/hook-weight": "1"
     "helm.sh/hook-delete-policy": before-hook-creation
-    # ArgoCD PostSync hook: also run automatically after every ArgoCD sync.
-    "argocd.argoproj.io/hook": PostSync
-    "argocd.argoproj.io/hook-delete-policy": BeforeHookCreation
+    # Helm test only: Argo CD ignores Helm test hooks during sync.
 spec:
   backoffLimit: 0
   template:

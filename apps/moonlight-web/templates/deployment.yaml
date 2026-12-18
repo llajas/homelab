@@ -3,10 +3,15 @@ kind: Deployment
 metadata:
   name: {{ include "moonlight-web.fullname" . }}
   namespace: {{ include "moonlight-web.namespace" . }}
+  annotations:
+    argocd.argoproj.io/sync-options: Replace=true
   labels:
     {{- include "moonlight-web.labels" . | nindent 4 }}
 spec:
   replicas: {{ .Values.replicaCount }}
+  strategy:
+    type: Recreate
+    rollingUpdate: null
   selector:
     matchLabels:
       {{- include "moonlight-web.selectorLabels" . | nindent 6 }}

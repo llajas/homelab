@@ -10,7 +10,8 @@ renovate:
         "platform": "gitea",
         "endpoint": "https://git.lajas.tech/api/v1",
         "gitAuthor": "Renovate Bot <bot@renovateapp.com>",
-        "autodiscover": true
+        "autodiscover": true,
+        "autodiscoverFilter": ["ops/*", "llajas/*"]
       }
   existingSecret: renovate-secret
 
