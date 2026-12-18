@@ -3,7 +3,7 @@ name: mcp-unraid
 description: Private read-only Unraid MCP server
 type: application
 version: 0.0.0
-appVersion: 0.14.0
+appVersion: 0.15.0
 home: https://github.com/tarakanof/Unraid-MCP
 sources:
   - https://github.com/tarakanof/Unraid-MCP

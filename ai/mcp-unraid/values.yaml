@@ -13,7 +13,7 @@ app-template:
         app:
           image:
             repository: docker.io/dtarakanov/unraid-mcp
-            tag: 0.14.0@sha256:8d3b0a8855381a2963cc03821c041e0e1e455a056b7a063c2abee2719d18cca6
+            tag: 0.15.0@sha256:f38162eefbcada6d0499bfb38c934694524ea827885515fc5f25315c84663e4c
             pullPolicy: IfNotPresent
           env:
             UNRAID_MCP_TRANSPORT: streamable-http
