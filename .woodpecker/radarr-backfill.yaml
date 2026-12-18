@@ -1,0 +1,8 @@
+when:
+  - event: pull_request
+
+steps:
+  - name: radarr-backfill-helm
+    image: alpine/helm:3.16.3@sha256:ed9dfc49d43d034df3f9880eb777caf0183e5156508672478b80412c63f3db4f
+    commands:
+      - sh test/validate-radarr-backfill.sh

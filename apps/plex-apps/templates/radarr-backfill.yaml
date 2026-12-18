@@ -1,0 +1,72 @@
+{{- if (default dict .Values.radarrBackfill).enabled }}
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: radarr-backfill-config
+  annotations:
+    argocd.argoproj.io/sync-options: Prune=false,Delete=false
+spec:
+  accessModes: [ReadWriteOnce]
+  storageClassName: longhorn
+  resources:
+    requests:
+      storage: 10Gi
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: radarr-backfill
+  labels:
+    smb-dependent: "true"
+spec:
+  replicas: {{ if .Values.radarrBackfill.run }}1{{ else }}0{{ end }}
+  strategy:
+    type: Recreate
+  selector:
+    matchLabels:
+      app: radarr-backfill
+  template:
+    metadata:
+      labels:
+        app: radarr-backfill
+    spec:
+      automountServiceAccountToken: false
+      securityContext:
+        runAsUser: 1000
+        runAsGroup: 1000
+        fsGroup: 1000
+        fsGroupChangePolicy: OnRootMismatch
+      containers:
+        - name: radarr
+          image: quay.io/linuxserver.io/radarr:version-7.0.3.10918
+          imagePullPolicy: IfNotPresent
+          env:
+            - name: TZ
+              value: America/Chicago
+            - name: PUID
+              value: "1000"
+            - name: PGID
+              value: "1000"
+          ports:
+            - name: http
+              containerPort: 7878
+          resources:
+            requests:
+              cpu: 100m
+              memory: 256Mi
+            limits:
+              memory: 1Gi
+          volumeMounts:
+            - name: config
+              mountPath: /config
+            - name: staging
+              mountPath: /staging
+              subPath: backfill/radarr-staging
+      volumes:
+        - name: config
+          persistentVolumeClaim:
+            claimName: radarr-backfill-config
+        - name: staging
+          persistentVolumeClaim:
+            claimName: plex-apps-cifs-plex-media
+{{- end }}
