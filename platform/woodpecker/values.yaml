@@ -21,8 +21,8 @@ agent:
     repository: woodpeckerci/woodpecker-agent
     # -- The pull policy for the image
     pullPolicy: IfNotPresent
-    # -- Overrides the image tag whose default is the chart appVersion.
-    tag: ''
+    # Keep agent and server on one explicit version. Drain the queue before changing it.
+    tag: &woodpeckerRuntime "v3.15.0"
 
   env:
     # -- Add the environment variables for the agent component
@@ -199,8 +199,8 @@ server:
     repository: woodpeckerci/woodpecker-server
     # -- The image pull policy
     pullPolicy: IfNotPresent
-    # -- Overrides the image tag whose default is the chart appVersion.
-    tag: ''
+    # Keep agent and server on one explicit version. Drain the queue before changing it.
+    tag: *woodpeckerRuntime
 
   # -- Add environment variables for the server component
   env:

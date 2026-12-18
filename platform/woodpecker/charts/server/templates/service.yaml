@@ -2,6 +2,7 @@ apiVersion: v1
 kind: Service
 metadata:
   name: {{ include "woodpecker-server.fullname" . }}
+  namespace: {{ .Release.Namespace }}
   labels:
     {{- include "woodpecker-server.labels" . | nindent 4 }}
   {{- with .Values.service.annotations }}
@@ -25,6 +26,7 @@ spec:
       name: grpc
       port: 9000
       targetPort: grpc
+      appProtocol: kubernetes.io/h2c
     {{- if .Values.metrics.enabled }}
     - protocol: TCP
       name: metrics
