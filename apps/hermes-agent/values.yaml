@@ -80,9 +80,9 @@ hermes-agent:
         secretName: mcp-unraid-client
         defaultMode: 0444
         items:
-          - {key: server-ca.crt, path: server-ca.crt}
-          - {key: client.crt, path: client.crt}
-          - {key: client.key, path: client.key}
+          - {key: SERVER_CA, path: server-ca.crt}
+          - {key: CLIENT_CERT, path: client.crt}
+          - {key: CLIENT_KEY, path: client.key}
   extraVolumeMounts:
     - name: unraid-client
       mountPath: /run/unraid
@@ -109,6 +109,13 @@ hermes-agent:
           name: hermes-agent-oidc-client-id
           key: client_id
   extraResources:
+    - apiVersion: onepassword.com/v1
+      kind: OnePasswordItem
+      metadata:
+        name: mcp-unraid-client
+        namespace: "{{ .Release.Namespace }}"
+      spec:
+        itemPath: vaults/z3emsr5qi5xqk33wthv5fpmfqa/items/yykpwzadiyylrspd2yrtuo6a5i
     - apiVersion: external-secrets.io/v1beta1
       kind: ExternalSecret
       metadata:
