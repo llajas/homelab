@@ -1,4 +1,4 @@
-#{{ if (default dict .Values.radarrBackfill).enabled }}
+{{- if (default dict .Values.radarrBackfill).enabled }}
 apiVersion: v1
 kind: PersistentVolumeClaim
 metadata:
@@ -19,7 +19,7 @@ metadata:
   labels:
     smb-dependent: "true"
 spec:
-  replicas: 0
+  replicas: {{ if .Values.radarrBackfill.run }}1{{ else }}0{{ end }}
   strategy:
     type: Recreate
   selector:
@@ -69,4 +69,4 @@ spec:
         - name: staging
           persistentVolumeClaim:
             claimName: plex-apps-cifs-plex-media
-#{{ end }}
+{{- end }}
