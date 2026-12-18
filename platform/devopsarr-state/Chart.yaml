@@ -1,0 +1,5 @@
+apiVersion: v2
+name: devopsarr-state
+description: Encrypted OpenTofu state access for devopsarr
+type: application
+version: 0.0.0
