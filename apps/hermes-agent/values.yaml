@@ -27,6 +27,18 @@ hermes-agent:
         tools:
           resources: false
           prompts: false
+      unraid:
+        url: https://unraid.mgmt.lajas.tech:6750/mcp
+        ssl_verify: /run/unraid/server-ca.crt
+        client_cert: /run/unraid/client.crt
+        client_key: /run/unraid/client.key
+        strict_redirect_headers: true
+        headers:
+          Authorization: "Bearer ${UNRAID_MCP_BEARER_TOKEN}"
+        trust: untrusted
+        tools:
+          resources: false
+          prompts: false
       tmux:
         url: http://mcp-tmux.mcp-tmux.svc.cluster.local:8080/mcp
         headers:
@@ -62,7 +74,25 @@ hermes-agent:
   extraEnvFrom:
     - secretRef:
         name: hermes-agent-secrets
+  extraVolumes:
+    - name: unraid-client
+      secret:
+        secretName: mcp-unraid-client
+        defaultMode: 0444
+        items:
+          - {key: server-ca.crt, path: server-ca.crt}
+          - {key: client.crt, path: client.crt}
+          - {key: client.key, path: client.key}
+  extraVolumeMounts:
+    - name: unraid-client
+      mountPath: /run/unraid
+      readOnly: true
   extraEnv:
+    - name: UNRAID_MCP_BEARER_TOKEN
+      valueFrom:
+        secretKeyRef:
+          name: mcp-unraid-client
+          key: UNRAID_MCP_BEARER_TOKEN
     - name: MCP_GRAFANA_SERVER_TOKEN
       valueFrom:
         secretKeyRef:
@@ -160,6 +190,12 @@ hermes-agent:
                   - port: "9119"
                     protocol: TCP
         egress:
+          - toCIDR:
+              - 10.33.0.5/32
+            toPorts:
+              - ports:
+                  - port: "6750"
+                    protocol: TCP
           - toEndpoints:
               - matchLabels:
                   k8s:io.kubernetes.pod.namespace: mcp-grafana
@@ -241,6 +277,12 @@ hermes-agent:
   networkPolicy:
     enabled: true
     extraEgress:
+      - to:
+          - ipBlock:
+              cidr: 10.33.0.5/32
+        ports:
+          - protocol: TCP
+            port: 6750
       - to:
           - namespaceSelector:
               matchLabels:
