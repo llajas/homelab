@@ -52,8 +52,6 @@ ingress:
     # ingressClassName: nginx  # Migrated to Gateway API HTTPRoute
     annotations:
       cert-manager.io/cluster-issuer: letsencrypt-prod
-      hajimari.io/appName: node-RED
-      hajimari.io/icon: resistor-nodes
     hosts:
       - host: &host node-red.lajas.tech
         paths:

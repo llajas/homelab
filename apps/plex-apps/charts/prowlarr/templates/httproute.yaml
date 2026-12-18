@@ -5,8 +5,6 @@ metadata:
   namespace: plex-apps
   annotations:
     cert-manager.io/cluster-issuer: letsencrypt-prod
-    hajimari.io/appName: Prowlarr
-    hajimari.io/icon: paw
 spec:
   parentRefs:
   - name: public-gateway

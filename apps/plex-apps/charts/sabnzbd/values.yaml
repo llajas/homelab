@@ -54,8 +54,6 @@ ingress:
     # ingressClassName: nginx  # Migrated to Gateway API HTTPRoute
     annotations:
       cert-manager.io/cluster-issuer: letsencrypt-prod
-      hajimari.io/appName: SABnzbd
-      hajimari.io/icon: file-arrow-up-down-outline
     hosts:
       - host: &host sabnzbd.lajas.tech
         paths:

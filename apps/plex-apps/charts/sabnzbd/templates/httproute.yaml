@@ -5,8 +5,6 @@ metadata:
   namespace: plex-apps
   annotations:
     cert-manager.io/cluster-issuer: letsencrypt-prod
-    hajimari.io/appName: SABnzbd
-    hajimari.io/icon: file-arrow-up-down-outline
 spec:
   parentRefs:
   - name: public-gateway

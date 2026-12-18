@@ -5,8 +5,6 @@ metadata:
   namespace: plex-apps
   annotations:
     cert-manager.io/cluster-issuer: letsencrypt-prod
-    hajimari.io/appName: Tautulli
-    hajimari.io/icon: movie-cog
 spec:
   parentRefs:
   - name: public-gateway

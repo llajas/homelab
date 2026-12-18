@@ -5,8 +5,6 @@ metadata:
   namespace: thanos
   annotations:
     cert-manager.io/cluster-issuer: letsencrypt-prod
-    hajimari.io/appName: Thanos
-    hajimari.io/icon: database-search
 spec:
   parentRefs:
   - name: public-gateway

@@ -45,8 +45,6 @@ httpRoute:
   labels: {}
   annotations:
     cert-manager.io/cluster-issuer: letsencrypt-prod
-    hajimari.io/appName: Home-Assistant
-    hajimari.io/icon: home-assistant
   parentRefs:
     - name: public-gateway
       namespace: kube-system

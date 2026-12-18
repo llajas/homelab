@@ -5,8 +5,6 @@ metadata:
   namespace: argocd
   annotations:
     cert-manager.io/cluster-issuer: letsencrypt-prod
-    hajimari.io/appName: ArgoCD
-    hajimari.io/icon: robot
 spec:
   parentRefs:
   - name: public-gateway

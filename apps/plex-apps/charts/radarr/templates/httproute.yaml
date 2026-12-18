@@ -6,8 +6,6 @@ metadata:
   namespace: {{ .Release.Namespace }}
   annotations:
     cert-manager.io/cluster-issuer: letsencrypt-prod
-    hajimari.io/appName: {{ .Values.httpRoute.appName }}
-    hajimari.io/icon: radar
 spec:
   parentRefs:
   - name: public-gateway

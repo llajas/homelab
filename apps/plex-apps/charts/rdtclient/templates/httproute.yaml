@@ -5,8 +5,6 @@ metadata:
   namespace: plex-apps
   annotations:
     cert-manager.io/cluster-issuer: letsencrypt-prod
-    hajimari.io/appName: RDT-Client
-    hajimari.io/icon: cloud-download
 spec:
   parentRefs:
   - name: public-gateway

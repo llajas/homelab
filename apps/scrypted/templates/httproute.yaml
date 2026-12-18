@@ -5,8 +5,6 @@ metadata:
   namespace: scrypted
   annotations:
     cert-manager.io/cluster-issuer: letsencrypt-prod
-    hajimari.io/appName: Scrypted
-    hajimari.io/icon: camera
 spec:
   parentRefs:
   - name: public-gateway

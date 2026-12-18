@@ -102,8 +102,6 @@ loki:
       annotations:
         cert-manager.io/cluster-issuer: letsencrypt-prod
         nginx.ingress.kubernetes.io/proxy-body-size: "50m"
-        hajimari.io/appName: Loki
-        hajimari.io/icon: file-document-multiple
       hosts:
         - host: loki.lajas.tech
           paths:

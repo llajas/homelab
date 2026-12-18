@@ -67,7 +67,6 @@ spec:
             httpRoute:
               enabled: true
               name: '{{name}}'
-              appName: '{{appName}}'
               hostname: '{{hostname}}'
             image:
               tag: '{{imageTag}}'

@@ -53,8 +53,6 @@ ingress:
   # className: nginx  # Migrated to Gateway API
   annotations:
     cert-manager.io/cluster-issuer: letsencrypt-prod
-    hajimari.io/appName: Scrypted
-    hajimari.io/icon: camera
     nginx.ingress.kubernetes.io/backend-protocol: "HTTPS"
   hosts:
     - host: scrypted.lajas.tech

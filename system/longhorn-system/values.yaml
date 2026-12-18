@@ -21,8 +21,6 @@ longhorn:
     tlsSecret: longhorn-tls-certificate
     annotations:
       cert-manager.io/cluster-issuer: letsencrypt-prod
-      hajimari.io/appName: Longhorn-UI
-      hajimari.io/icon: harddisk
   # Recurring jobs for snapshots and backups (IaC replacement for UI-created jobs)
   extraObjects:
     - apiVersion: longhorn.io/v1beta2

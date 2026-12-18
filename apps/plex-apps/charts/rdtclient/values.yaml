@@ -32,8 +32,6 @@ ingress:
     ingressclassName: nginx
     annotations:
       certManagerClusterIssuer: letsencrypt-prod
-      hajimariAppName: RDT-Client
-      hajimariIcon: cloud-download
     host: rdclient.lajas.tech
     path: /
     pathType: Prefix

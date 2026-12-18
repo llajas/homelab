@@ -25,8 +25,6 @@ gitea:
     # className: nginx  # Migrated to Gateway API
     annotations:
       cert-manager.io/cluster-issuer: letsencrypt-prod
-      hajimari.io/appName: Gitea
-      hajimari.io/icon: git
     hosts:
       - host: &host git.lajas.tech
         paths:

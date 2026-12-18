@@ -70,8 +70,6 @@ ingress:
     # ingressClassName: nginx  # Migrated to Gateway API HTTPRoute
     annotations:
       cert-manager.io/cluster-issuer: letsencrypt-prod
-      hajimari.io/appName: Radarr
-      hajimari.io/icon: radar
     hosts:
       - host: &host radarr.lajas.tech
         paths:
@@ -85,7 +83,6 @@ ingress:
 httpRoute:
   enabled: true
   name: radarr
-  appName: Radarr
   hostname: radarr.lajas.tech
 
 # -- Configures the probes for the main Pod.
