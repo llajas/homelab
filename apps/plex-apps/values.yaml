@@ -4,6 +4,10 @@ prowlarr: {}
 
 radarr: {}
 
+radarrBackfill:
+  enabled: true
+  run: true
+
 rdtclient: {}
 
 sabnzbd: {}

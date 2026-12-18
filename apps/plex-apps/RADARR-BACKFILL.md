@@ -1,4 +1,10 @@
-# Temporary Radarr backfill (disabled by default)
+# Temporary Radarr backfill
+
+## Active pilot override
+
+`values.yaml` explicitly enables one staging replica. A deny-ingress policy precedes the pod; bind only to loopback and administer via authorized pod exec. Only the SAB API key is projected for setup. Configure forms authentication, the dedicated category and root, RSS interval zero and no indexers before adding an unmonitored pilot. A running pod is not permission to acquire media. Set `run: false` to stop while keeping isolation and storage. Retain the config PVC as sensitive; it contains client credentials.
+
+## Original disabled design and qualification notes (before activation)
 
 This is an intentionally disabled, zero-replica-by-default candidate for a separate Radarr 7.0.3.10918 database. It must not control either existing movie library. The template adds no Service, route, indexer, downloader, scheduler, production credentials, or automatic search. Its separate Longhorn config PVC is retained by Argo on prune/deletion; retention is not a backup. The writable SMB mount is restricted to one subdirectory, not the legacy or 4K roots. The image tag matches the running legacy Radarr, not an immutable digest.
 
