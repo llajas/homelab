@@ -17,4 +17,14 @@ setting Certificate "$dir/host.crt"
 setting CertificateKey "$dir/host.key"
 setting SystemUserEnabled true
 setting Autostart true
-systemctl --user enable --now app-org.kde.krdpserver.service
+# Native capture avoids a portal prompt behind the lock screen. Keep screen locking enabled.
+unit=app-org.kde.krdpserver.service
+dir="$HOME/.config/systemd/user/$unit.d"
+mkdir -p "$dir"
+printf "%s\n" "[Service]" "ExecStart=" "ExecStart=/usr/bin/krdpserver --plasma --mode SharedAccess" > "$dir/50-plasma-capture.conf"
+kwriteconfig6 --file powerdevilrc --group AC --group Display --key TurnOffDisplayWhenIdle --type bool false
+busctl --user call org.kde.Solid.PowerManagement /org/kde/Solid/PowerManagement org.kde.Solid.PowerManagement reparseConfiguration
+kscreen-doctor --dpms on
+systemctl --user daemon-reload
+systemctl --user enable "$unit"
+systemctl --user restart "$unit"
