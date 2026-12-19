@@ -69,4 +69,4 @@ observability:
       name: pg-lab
       instances: 3
       # Enable with the Barman WAL archiver and daily backup schedule, not the plugin install.
-      backups: false
+      backups: true
