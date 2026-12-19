@@ -53,6 +53,27 @@ and `openshell sandbox provider list oc-local`. Ask for a one-line file in
 `/sandbox/project`; verify the file and `ALLOWED POST` in `openshell logs oc-local --source sandbox`.
 A direct curl to the same URL must be denied, as must Git and Kubernetes.
 
+## Mac certificate login for the 1Password beta
+
+Keep `homelab-private` for OIDC. The existing ingress terminates TLS; 1Password
+needs a separate local registration with end-to-end TLS to the same gateway.
+Use an SSH loopback forward to a loopback-only `kubectl -n openshell port-forward
+--address=127.0.0.1 svc/openshell 17671:8080` on the bastion, not a public listener.
+
+Keep the key on the Mac. Verify the request fingerprint, signature, exact subject
+(CN `oc-mac-1password`, single OU `openshell_users@auth.lajas.tech`) and absence
+of requested extensions before issuing a short-lived client-auth CertificateRequest
+from `openshell/openshell-mac-client`. Signing is privileged: CN identifies the
+user and OU conveys roles. Never grant agents issuance rights or use an operator
+certificate. The gateway mounts only the public client CA, not its signing key.
+
+Register `https://127.0.0.1:17671` as `homelab-mtls` using the verified server CA
+from ConfigMap `openshell-backend-ca` (not the client CA), `tls.crt` and `tls.key`.
+Verify `whoami`, grant the user access only to `oc-private` from the OIDC admin
+session, and check access to `default` is denied. Confirm the desktop app can see
+`gitea-check` before granting provider management or approving anything. Remove
+workspace access after testing; deleting a CertificateRequest does not revoke a leaf.
+
 ## First 1Password check (not enabled on the pilot)
 
 Do **not** put credentials in `default`: the reconciler can use providers there.
