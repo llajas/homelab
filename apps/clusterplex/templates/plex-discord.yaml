@@ -19,7 +19,7 @@ spec:
         value: clusterplex
       - name: alertname
         matchType: '=~'
-        value: '^(ClusterPlexNoWorkers|ClusterPlexJobFailures|PlexSustainedBuffering|PlexConnectivityLost|TautulliCollectorFailed|TautulliLibraryStale|ClusterPlexWorkerStatsStale|PlexDeliveryTest64147198)$'
+        value: '^(ClusterPlexNoWorkers|ClusterPlexJobFailures|PlexSustainedBuffering|PlexConnectivityLost|TautulliCollectorFailed|TautulliLibraryStale|ClusterPlexWorkerStatsStale)$'
   receivers:
     - name: discord-infrastructure
       discordConfigs:
