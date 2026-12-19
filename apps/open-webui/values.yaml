@@ -12,16 +12,11 @@ ollama:
   ollama:
     models:
       pull:
-        - deepseek-coder:6.7b
         - deepseek-r1:14b
         - deepseek-r1:8b
-        - gemma2:9b
         - gemma3:12b
-        - granite-code:8b
-        - hermes3:8b
-        - llama3.2-vision:11b
         - llama3.2:3b
-        - llava:13b
+        - qwen3.5:9b-q4_K_M
         - phi4:14b
         - qwen2.5-coder:14b
         - qwen2.5-coder:7b
