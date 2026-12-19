@@ -92,15 +92,11 @@ app-template:
               ximagesrc display-name={display} show-pointer=true use-damage=false
                 ! video/x-raw,framerate=25/1
                 ! videoconvert
-                ! video/x-raw,format=NV12
-                ! nvautogpuh264enc
-                  name=encoder
-                  gop-size=25
-                  bitrate=4096
-                ! h264parse config-interval=-1
-                ! video/x-h264,stream-format=byte-stream,profile=constrained-baseline,alignment=au
+                ! video/x-raw,format=I420
+                ! vp8enc name=encoder deadline=1 cpu-used=8 threads=3
+                  lag-in-frames=0 keyframe-max-dist=25 target-bitrate=4096000
                 ! appsink name=appsink
-            NEKO_CAPTURE_VIDEO_CODEC: "h264"
+            NEKO_CAPTURE_VIDEO_CODEC: "vp8"
 
             # --- webrtc (correct keys) ---
             NEKO_WEBRTC_EPR: "0-0"                    # disable ephemeral port range
