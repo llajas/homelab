@@ -16,3 +16,15 @@
   ansible.builtin.command: "test -c {{ item }}"
   changed_when: false
   loop: [/dev/kvm, /dev/net/tun, /dev/vhost-net]
+
+- name: Prepare K3s configuration drop-ins
+  ansible.builtin.file:
+    path: /etc/rancher/k3s/config.yaml.d
+    state: directory
+    mode: "0755"
+
+- name: Give non-root CDI and launcher pods ownership of assigned block devices
+  ansible.builtin.copy:
+    dest: /etc/rancher/k3s/config.yaml.d/60-kubevirt.yaml
+    content: "nonroot-devices: true\n"
+    mode: "0644"

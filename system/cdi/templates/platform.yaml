@@ -7,5 +7,9 @@ metadata:
     argocd.argoproj.io/sync-options: Prune=false,Delete=false
 spec:
   config:
+    scratchSpaceStorageClass: longhorn
     featureGates: [HonorWaitForFirstConsumer]
   imagePullPolicy: IfNotPresent
+  workload:
+    nodeSelector:
+      kubevirt.io/schedulable: "true"
