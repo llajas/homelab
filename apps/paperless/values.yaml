@@ -157,12 +157,15 @@ redis:
   master:
     persistence:
       enabled: true
+      size: 2Gi
     resources:
       limits:
         memory: 1Gi
       requests:
         memory: 512Mi
   replica:
+    persistence:
+      size: 2Gi
     replicaCount: 3
     resources:
       limits:
