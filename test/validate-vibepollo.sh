@@ -16,6 +16,14 @@ out=$(render)
 contains() { printf '%s\n' "$out" | grep -Fq -- "$1"; }
 contains 'type: LoadBalancer'
 contains 'externalTrafficPolicy: Local'
+# Home and VLAN 925 must pass both ingress filters.
+contains 'loadBalancerSourceRanges: ["10.13.33.0/24","172.16.1.0/29"]' || {
+  echo 'Expected only Home and VLAN 925 (172.16.1.0/29) on the LoadBalancer' >&2
+  exit 1
+}
+contains '- ipBlock: {cidr: "10.13.33.0/24"}'
+contains '- ipBlock: {cidr: "172.16.1.0/29"}'
+if render --set-json 'clientCIDRs=[]' >/dev/null 2>&1; then exit 1; fi
 contains 'external-dns.alpha.kubernetes.io/exclude: "true"'
 contains 'external-dns.alpha.kubernetes.io/hostname: "aku.lajas.tech,sector-nu.lajas.tech"'
 contains 'kind: NetworkPolicy'

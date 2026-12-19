@@ -1,4 +1,8 @@
 {{- if .Values.enabled }}
+{{- $clients := .Values.clientCIDRs }}
+{{- if or (not (kindIs "slice" $clients)) (empty $clients) }}
+{{- fail "clientCIDRs must be a non-empty list" }}
+{{- end }}
 {{- $hosts := list }}
 {{- range $name, $_ := .Values.instances }}
 {{- $hosts = append $hosts (printf "%s.lajas.tech" $name) }}
@@ -23,7 +27,9 @@ spec:
   policyTypes: [Ingress, Egress]
   ingress:
     - from:
-        - ipBlock: {cidr: {{ required "set clientCIDR" .Values.clientCIDR | quote }}}
+        {{- range $clients }}
+        - ipBlock: {cidr: {{ required "empty client CIDR" . | quote }}}
+        {{- end }}
       ports: [{protocol: TCP, port: 8443}]
   egress:
     {{- range .Values.instances }}
@@ -95,7 +101,7 @@ spec:
   type: LoadBalancer
   allocateLoadBalancerNodePorts: false
   externalTrafficPolicy: Local
-  loadBalancerSourceRanges: [{{ .Values.clientCIDR | quote }}]
+  loadBalancerSourceRanges: {{ $clients | toJson }}
   selector: {app: vibepollo-access}
   ports:
     - {name: https, port: 443, targetPort: https, protocol: TCP}
