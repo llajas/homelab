@@ -67,6 +67,7 @@ app-template:
             NEKO_MEMBER_PROVIDER: "oauth"
             NEKO_MEMBER_OAUTH_ENABLED: "true"
             NEKO_MEMBER_OAUTH_AUTO_REDIRECT: "true"
+            NEKO_MEMBER_OAUTH_SUBJECT_FIELD: "jti"
             NEKO_MEMBER_OAUTH_NAME: "Lajas.tech SSO"
             NEKO_MEMBER_OAUTH_ADMIN_EMAILS: "lauren@lajas.tech"
             NEKO_MEMBER_OAUTH_CLIENT_ID: "neko"
