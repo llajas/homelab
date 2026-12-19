@@ -74,9 +74,41 @@
       "matchDatasources": ["docker"],
       "matchPackageNames": ["registry.lajas.tech/start-game-identity-portal"],
       "enabled": false
+    },
+    {
+      "description": "Qualify Plex in a non-deploying file before promoting the shared PMS/worker pin",
+      "matchFileNames": ["apps/clusterplex/values.yaml"],
+      "matchPackageNames": ["linuxserver/plex"],
+      "enabled": false
+    },
+    {
+      "matchFileNames": ["ci/plex/candidate.txt"],
+      "matchPackageNames": ["linuxserver/plex"],
+      "pinDigests": true,
+      "groupName": "Plex candidate",
+      "groupSlug": "plex-candidate",
+      "separateMajorMinor": false,
+      "automerge": false,
+      "platformAutomerge": false
+    },
+    {
+      "matchFileNames": ["apps/clusterplex/values.yaml"],
+      "matchPackageNames": ["registry.lajas.tech/clusterplex-orchestrator"],
+      "groupName": "ClusterPlex fork",
+      "groupSlug": "clusterplex-fork",
+      "automerge": false,
+      "platformAutomerge": false
     }
   ],
   "customManagers": [
+    {
+      "customType": "regex",
+      "managerFilePatterns": ["/^ci/plex/candidate\\.txt$/"],
+      "matchStrings": ["linuxserver/plex:(?<currentValue>[^@\\s]+)@(?<currentDigest>sha256:[a-f0-9]{64})"],
+      "depNameTemplate": "linuxserver/plex",
+      "datasourceTemplate": "docker",
+      "versioningTemplate": "regex:^(?<major>\\d+)\\.(?<minor>\\d+)\\.(?<patch>\\d+)\\.(?<build>\\d+)-[a-f0-9]+-ls(?<revision>\\d+)$"
+    },
     {
       "customType": "regex",
       "managerFilePatterns": [
