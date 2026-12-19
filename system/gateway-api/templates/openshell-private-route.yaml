@@ -30,11 +30,16 @@ spec:
   hostnames:
     - openshell.lajas.tech
   rules:
-    - backendRefs:
+    - matches:
+        - path:
+            type: PathPrefix
+            value: /
+      backendRefs:
         - group: ""
           kind: Service
           name: openshell-http2
           port: 8080
+          weight: 1
       timeouts:
         request: "0s"
 ---

@@ -6,11 +6,20 @@ metadata:
 spec:
   parentRefs:
     - name: openshell-private-gateway
+      group: gateway.networking.k8s.io
+      kind: Gateway
       namespace: openshell
       sectionName: https-keycloak
   hostnames:
     - keycloak.lajas.tech
   rules:
-    - backendRefs:
+    - matches:
+        - path:
+            type: PathPrefix
+            value: /
+      backendRefs:
         - name: keycloak
+          group: ""
+          kind: Service
+          weight: 1
           port: 8080

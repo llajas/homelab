@@ -36,6 +36,8 @@ metadata:
 spec:
   parentRefs:
   - name: public-gateway
+    group: gateway.networking.k8s.io
+    kind: Gateway
     namespace: kube-system
     sectionName: https
   hostnames:
@@ -47,6 +49,9 @@ spec:
         value: /
     backendRefs:
     - name: {{ .Values.unraidHttp.name }}
+      group: ""
+      kind: Service
+      weight: 1
       port: {{ .Values.unraidHttp.service.port }}
 {{- end }}
 {{- end }}

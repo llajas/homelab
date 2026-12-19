@@ -34,6 +34,9 @@ spec:
         {{- end }}
       backendRefs:
         - name: {{ $fullName }}
+          group: ""
+          kind: Service
+          weight: 1
           port: {{ $svcPort }}
 ---
 apiVersion: gateway.networking.k8s.io/v1
