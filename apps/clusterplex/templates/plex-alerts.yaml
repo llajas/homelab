@@ -72,4 +72,13 @@ spec:
           labels: {severity: warning, service: clusterplex, namespace: grafana}
           annotations:
             summary: Fewer fresh ClusterPlex heartbeats than registered workers
+        - alert: ClusterPlexReleaseStalled
+          expr: |
+            max(argocd_app_info{name="clusterplex",sync_status!="Synced"}) > 0
+            or max(argocd_app_info{name="clusterplex",health_status="Degraded"}) > 0
+            or max(kube_job_status_failed{namespace="clusterplex",job_name="plex-release-gate"}) > 0
+          for: 30m
+          labels: {severity: warning, service: clusterplex, namespace: grafana}
+          annotations:
+            summary: Check ClusterPlex Argo sync, playback deferral and release operator before retrying
 {{- end }}
