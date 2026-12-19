@@ -16,7 +16,7 @@ Ready means the domain is up, not that SSH or Plasma has finished starting. Wait
 From your workstation with cluster credentials and a VNC viewer, run `virtctl -n virtual-machines vnc arch-desktop`. Alternatively run this from the workstation and connect a viewer to 127.0.0.1 TCP port 5905 (TigerVNC: `127.0.0.1::5905`):
 
 ```sh
-ssh -T -o ExitOnForwardFailure=yes -L 127.0.0.1:5905:127.0.0.1:5905 red@mt-silver.lajas.tech "~/.local/bin/virtctl -n virtual-machines vnc --proxy-only --port=5905 arch-desktop"
+ssh -T -o ExitOnForwardFailure=yes -L 127.0.0.1:5905:127.0.0.1:5905 red@mt-silver.lajas.tech "~/.local/bin/virtctl --kubeconfig=/home/red/.kube/kubeconfig.yaml -n virtual-machines vnc --proxy-only --port=5905 arch-desktop"
 ```
 
 Close the tunnel when finished. The proxy has no VNC password: only use on trusted hosts. Console access gives an automatic local Plasma session as `desktop` (no sudo). Limit the VNC subresource via RBAC. Set a screen-unlock password with `sudo passwd desktop` from the interactive `arch` SSH session. SSH password login is disabled. Graphics are software-rendered, not GPU passthrough.
@@ -35,3 +35,13 @@ ssh -T -i ~/.ssh/id_ed25519 -o IdentitiesOnly=yes -o "ProxyCommand=virtctl -n vi
 
 5. For a planned move check LiveMigratable, then `virtctl -n virtual-machines migrate arch-desktop`. Watch `kubectl -n virtual-machines get vmim,vmi -o wide`. Reconnect pod-specific tunnels. Confirm boot ID, guest agent and healthy Longhorn attachment on the target before stopping. See Grafana dashboard `kubevirt-homelab`; short migrations can fall between scrapes.
 6. Treat the import source as immutable. Before replacement, stop the guest and verify a completed off-node backup. Restore to a separate Longhorn volume from the backup URL, wait for restore completion, and test with the original stopped and an isolated VM definition pointing at the new claim. Never attach both copies to the same guest. Removing a VM from Git does not prune its protected DataVolume. Retained volumes and seeds require deliberate cleanup; replication is not backup.
+
+## Private VM access
+
+Pin a unique locally administered unicast macAddress before first boot. Arch networkd matches it even after VM recreation. Changing it without updating the guest can strand SSH. Use the VNC console for recovery.
+
+Optional access settings allocate a dedicated Service VIP. Specify hostname, unused Cilium pool ip, clients (explicit CIDRs), and ssh and/or rdp. No ports are published unless enabled. ExternalDNS updates both Pi-holes; the Cloudflare controller filters the exclude annotation. Pi-hole uses upsert-only: remove stale records at retirement before reusing an IP. Never forward the VM suffix back to UniFi from Pi-hole.
+
+External traffic uses Local policy. The BGP peer should receive the VIP /32 from the worker with the ready endpoint. The route can change or disappear during migration or shutdown. The DNS record remains. UniFi sees a routed service, not a DHCP client. Permit only trusted sources to the VIP and matching established replies above inter-zone drops. Source ranges do not isolate cluster-internal traffic.
+
+For Arch, enroll a verified workstation public key in the arch account and set the non-admin desktop password interactively with `sudo passwd desktop`. Keep SSH password authentication disabled. With the Plasma session running, install krdp, then run `bash rdp.sh arch.vm.lajas.tech` as desktop in that session. This uses the local account via PAM, not a password in Git. Verify the displayed certificate fingerprint before accepting it in mstsc. Renew the self-signed certificate before expiry and restart the user service after changes. With system user authentication use `mstsc /prompt /v:arch.vm.lajas.tech` and supply desktop credentials up front.
