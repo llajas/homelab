@@ -1,0 +1,35 @@
+{{- range $name, $vm := .Values.machines }}
+{{- with $vm.access }}
+{{- if or .ssh .rdp }}
+{{- $host := required "internal hostname required" .hostname }}
+{{- if not (regexMatch "^[a-z0-9][a-z0-9-]*[.]vm[.]lajas[.]tech$" $host) }}{{ fail "expected a vm.lajas.tech name" }}{{ end }}
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: {{ $name }}
+  namespace: {{ $.Release.Namespace }}
+  labels:
+    io.cilium/bgp-announce: "true"
+  annotations:
+    lbipam.cilium.io/ips: {{ required "stable VIP required" .ip | quote }}
+    external-dns.alpha.kubernetes.io/hostname: {{ $host | quote }}
+    external-dns.alpha.kubernetes.io/exclude: "true"
+spec:
+  type: LoadBalancer
+  allocateLoadBalancerNodePorts: false
+  externalTrafficPolicy: Local
+  loadBalancerSourceRanges: {{ required "explicit client CIDRs required" .clients | toJson }}
+  selector:
+    guest: {{ $name }}
+    kubevirt.io: virt-launcher
+  ports:
+    {{- if .ssh }}
+    - {name: ssh, port: 22, targetPort: 22, protocol: TCP}
+    {{- end }}
+    {{- if .rdp }}
+    - {name: rdp, port: 3389, targetPort: 3389, protocol: TCP}
+    {{- end }}
+{{- end }}
+{{- end }}
+{{- end }}

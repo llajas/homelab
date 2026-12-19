@@ -7,3 +7,9 @@ machines:
     image: https://geo.mirror.pkgbuild.com/images/v20261215.640028/Arch-Linux-x86_64-cloudimg-20261215.640028.qcow2
     checksum: sha256:3de1de012f79d1a1f7b06be245563f37074f02502361016419e3dcb35e64cb29
     macAddress: "1e:07:47:f6:16:1b"
+    access:
+      hostname: arch.vm.lajas.tech
+      ip: 10.138.0.235
+      clients: ["10.13.33.129/32"] # sector-nu
+      ssh: true
+      rdp: true
