@@ -59,3 +59,13 @@ plugin-barman-cloud:
         - labelSelector:
             matchLabels: {app.kubernetes.io/name: plugin-barman-cloud}
           topologyKey: kubernetes.io/hostname
+
+# Inventory is independent of scrape discovery so a missing cluster still alerts.
+# Use a PodMonitor named after the Cluster, in the same namespace.
+observability:
+  clusters:
+    - namespace: cnpg-pilot
+      name: pg-lab
+      instances: 3
+      # Enable with the Barman WAL archiver and daily backup schedule, not the plugin install.
+      backups: false
