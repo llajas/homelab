@@ -53,7 +53,7 @@ app-template:
         app:
           image:
             repository: registry.lajas.tech/homelab-telemetry
-            tag: "0.0.80@sha256:9063b2f9576a19956272d3683be8810324c211fcff54dec40dfaae35f22c7ea7"
+            tag: "0.0.85@sha256:f4b35fffb64beda0e6c496f241b1dacc3fff09927614dbdc2c5f95a585fcf89a"
             pullPolicy: IfNotPresent
           env:
             API_CONSUMER_TOKENS:
@@ -69,6 +69,12 @@ app-template:
             HTTP_ADDR: ":8080"
             KUBERNETES_INTERVAL: 30s
             PROMETHEUS_URL: http://monitoring-system-kube-pro-prometheus.monitoring-system.svc.cluster.local:9090
+            TAUTULLI_BASE_URL: http://plex-apps-tautulli.plex-apps.svc.cluster.local:8181
+            TAUTULLI_API_KEY:
+              valueFrom:
+                secretKeyRef:
+                  name: telemetry-tautulli
+                  key: apiKey
             UNIFI_BASE_URL: https://unifi-atx.lajas.tech
             UNIFI_INTERVAL: 5m
             UNIFI_LOOKBACK_DAYS: "30"
@@ -127,6 +133,8 @@ app-template:
 opSecrets:
   vault: z3emsr5qi5xqk33wthv5fpmfqa
   secrets:
+    - item: mbvi72of2jyoxcg6pll662dpwe
+      secretName: telemetry-tautulli
     - item: xllogkl2fokq5bmxr47lv4xtnu
       secretName: telemetry-unifi
     - item: a44hgf64tehkhb5rwsb4u7i2za
