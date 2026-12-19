@@ -5,12 +5,14 @@ hermes-agent:
   fullnameOverride: hermes-agent
   resources:
     requests:
-      memory: 1Gi
+      memory: 3Gi
     limits:
-      memory: 4Gi
+      memory: 6Gi
   persistence:
     size: 20Gi
   config:
+    kanban:
+      max_in_progress: 3
     mcp_servers:
       grafana:
         url: http://mcp-grafana.mcp-grafana.svc:8000/mcp
