@@ -1,10 +1,13 @@
+{{- range $host, $_ := .Values.credentials.api }}
+---
 apiVersion: v1
 kind: ConfigMap
 metadata:
-  name: grafana-vibepollo-sector-nu
+  name: grafana-vibepollo-{{ $host }}
   namespace: monitoring-system
   labels:
     grafana_dashboard: "1"
 data:
-  vibepollo-sector-nu.json: |-
-    {{- .Files.Get "files/dashboard.json" | nindent 4 }}
+  vibepollo-{{ $host }}.json: |-
+    {{- $.Files.Get "files/dashboard.json" | replace "__VIBE_HOST__" $host | replace "__VIBE_TITLE__" (title (replace "-" " " $host)) | nindent 4 }}
+{{- end }}

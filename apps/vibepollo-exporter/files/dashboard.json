@@ -1,7 +1,7 @@
 {
-  "uid": "vibepollo-sector-nu",
-  "title": "Vibepollo · Sector Nu / 01",
-  "description": "Private streaming on Sector Nu. Live quality appears only while streaming; gaps mean unavailable samples.",
+  "uid": "vibepollo-__VIBE_HOST__",
+  "title": "Vibepollo · __VIBE_TITLE__ / 01",
+  "description": "Private streaming on __VIBE_TITLE__. Live quality appears only while streaming; gaps mean unavailable samples.",
   "schemaVersion": 39,
   "version": 1,
   "timezone": "browser",
@@ -38,7 +38,7 @@
             "type": "prometheus",
             "uid": "P5DCFC7561CCDE821"
           },
-          "expr": "vibepollo_api_up{host=\"sector-nu\",vibepollo_instance=\"01\"}",
+          "expr": "vibepollo_api_up{host=\"__VIBE_HOST__\",vibepollo_instance=\"01\"}",
           "legendFormat": "Vibepollo API",
           "instant": true,
           "range": false
@@ -118,7 +118,7 @@
             "type": "prometheus",
             "uid": "P5DCFC7561CCDE821"
           },
-          "expr": "vibepollo_history_up{host=\"sector-nu\",vibepollo_instance=\"01\"}",
+          "expr": "vibepollo_history_up{host=\"__VIBE_HOST__\",vibepollo_instance=\"01\"}",
           "legendFormat": "History sync",
           "instant": true,
           "range": false
@@ -198,7 +198,7 @@
             "type": "prometheus",
             "uid": "P5DCFC7561CCDE821"
           },
-          "expr": "vibepollo_active_sessions{host=\"sector-nu\",vibepollo_instance=\"01\"}",
+          "expr": "vibepollo_active_sessions{host=\"__VIBE_HOST__\",vibepollo_instance=\"01\"}",
           "legendFormat": "Live sessions",
           "instant": true,
           "range": false
@@ -251,7 +251,7 @@
             "type": "prometheus",
             "uid": "P5DCFC7561CCDE821"
           },
-          "expr": "vibepollo_history_sessions{host=\"sector-nu\",vibepollo_instance=\"01\"}",
+          "expr": "vibepollo_history_sessions{host=\"__VIBE_HOST__\",vibepollo_instance=\"01\"}",
           "legendFormat": "Completed sessions",
           "instant": true,
           "range": false
@@ -304,7 +304,7 @@
             "type": "prometheus",
             "uid": "P5DCFC7561CCDE821"
           },
-          "expr": "vibepollo_history_duration_seconds{host=\"sector-nu\",vibepollo_instance=\"01\"}",
+          "expr": "vibepollo_history_duration_seconds{host=\"__VIBE_HOST__\",vibepollo_instance=\"01\"}",
           "legendFormat": "Stream time",
           "instant": true,
           "range": false
@@ -357,7 +357,7 @@
             "type": "prometheus",
             "uid": "P5DCFC7561CCDE821"
           },
-          "expr": "vibepollo_stream_fps{host=\"sector-nu\",vibepollo_instance=\"01\"}",
+          "expr": "vibepollo_stream_fps{host=\"__VIBE_HOST__\",vibepollo_instance=\"01\"}",
           "legendFormat": "Actual",
           "instant": false,
           "range": true
@@ -368,7 +368,7 @@
             "type": "prometheus",
             "uid": "P5DCFC7561CCDE821"
           },
-          "expr": "vibepollo_stream_target_fps{host=\"sector-nu\",vibepollo_instance=\"01\"}",
+          "expr": "vibepollo_stream_target_fps{host=\"__VIBE_HOST__\",vibepollo_instance=\"01\"}",
           "legendFormat": "Target",
           "instant": false,
           "range": true
@@ -430,7 +430,7 @@
             "type": "prometheus",
             "uid": "P5DCFC7561CCDE821"
           },
-          "expr": "vibepollo_stream_bitrate_bits_per_second{host=\"sector-nu\",vibepollo_instance=\"01\"}",
+          "expr": "vibepollo_stream_bitrate_bits_per_second{host=\"__VIBE_HOST__\",vibepollo_instance=\"01\"}",
           "legendFormat": "Actual",
           "instant": false,
           "range": true
@@ -492,7 +492,7 @@
             "type": "prometheus",
             "uid": "P5DCFC7561CCDE821"
           },
-          "expr": "vibepollo_stream_encode_latency_seconds{host=\"sector-nu\",vibepollo_instance=\"01\"}",
+          "expr": "vibepollo_stream_encode_latency_seconds{host=\"__VIBE_HOST__\",vibepollo_instance=\"01\"}",
           "legendFormat": "Encode latency",
           "instant": false,
           "range": true
@@ -503,7 +503,7 @@
             "type": "prometheus",
             "uid": "P5DCFC7561CCDE821"
           },
-          "expr": "vibepollo_stream_frame_jitter_seconds{host=\"sector-nu\",vibepollo_instance=\"01\"}",
+          "expr": "vibepollo_stream_frame_jitter_seconds{host=\"__VIBE_HOST__\",vibepollo_instance=\"01\"}",
           "legendFormat": "Frame interval jitter",
           "instant": false,
           "range": true
@@ -565,7 +565,7 @@
             "type": "prometheus",
             "uid": "P5DCFC7561CCDE821"
           },
-          "expr": "vibepollo_stream_client_reported_losses{host=\"sector-nu\",vibepollo_instance=\"01\"}",
+          "expr": "vibepollo_stream_client_reported_losses{host=\"__VIBE_HOST__\",vibepollo_instance=\"01\"}",
           "legendFormat": "Losses",
           "instant": false,
           "range": true
@@ -627,7 +627,7 @@
             "type": "prometheus",
             "uid": "P5DCFC7561CCDE821"
           },
-          "expr": "vibepollo_cpu_utilization_ratio{host=\"sector-nu\",vibepollo_instance=\"01\"}",
+          "expr": "vibepollo_cpu_utilization_ratio{host=\"__VIBE_HOST__\",vibepollo_instance=\"01\"}",
           "legendFormat": "CPU",
           "instant": false,
           "range": true
@@ -638,7 +638,7 @@
             "type": "prometheus",
             "uid": "P5DCFC7561CCDE821"
           },
-          "expr": "vibepollo_gpu_utilization_ratio{host=\"sector-nu\",vibepollo_instance=\"01\"}",
+          "expr": "vibepollo_gpu_utilization_ratio{host=\"__VIBE_HOST__\",vibepollo_instance=\"01\"}",
           "legendFormat": "GPU",
           "instant": false,
           "range": true
@@ -649,7 +649,7 @@
             "type": "prometheus",
             "uid": "P5DCFC7561CCDE821"
           },
-          "expr": "vibepollo_encoder_utilization_ratio{host=\"sector-nu\",vibepollo_instance=\"01\"}",
+          "expr": "vibepollo_encoder_utilization_ratio{host=\"__VIBE_HOST__\",vibepollo_instance=\"01\"}",
           "legendFormat": "Encoder",
           "instant": false,
           "range": true
@@ -711,7 +711,7 @@
             "type": "prometheus",
             "uid": "P5DCFC7561CCDE821"
           },
-          "expr": "vibepollo_ram_used_bytes{host=\"sector-nu\",vibepollo_instance=\"01\"}",
+          "expr": "vibepollo_ram_used_bytes{host=\"__VIBE_HOST__\",vibepollo_instance=\"01\"}",
           "legendFormat": "RAM",
           "instant": false,
           "range": true
@@ -722,7 +722,7 @@
             "type": "prometheus",
             "uid": "P5DCFC7561CCDE821"
           },
-          "expr": "vibepollo_vram_used_bytes{host=\"sector-nu\",vibepollo_instance=\"01\"}",
+          "expr": "vibepollo_vram_used_bytes{host=\"__VIBE_HOST__\",vibepollo_instance=\"01\"}",
           "legendFormat": "VRAM",
           "instant": false,
           "range": true
@@ -784,7 +784,7 @@
             "type": "prometheus",
             "uid": "P5DCFC7561CCDE821"
           },
-          "expr": "vibepollo_gpu_temperature_celsius{host=\"sector-nu\",vibepollo_instance=\"01\"}",
+          "expr": "vibepollo_gpu_temperature_celsius{host=\"__VIBE_HOST__\",vibepollo_instance=\"01\"}",
           "legendFormat": "GPU",
           "instant": false,
           "range": true
@@ -846,7 +846,7 @@
             "type": "prometheus",
             "uid": "P5DCFC7561CCDE821"
           },
-          "expr": "vibepollo_active_sessions{host=\"sector-nu\",vibepollo_instance=\"01\"}",
+          "expr": "vibepollo_active_sessions{host=\"__VIBE_HOST__\",vibepollo_instance=\"01\"}",
           "legendFormat": "Streams",
           "instant": false,
           "range": true
@@ -857,7 +857,7 @@
             "type": "prometheus",
             "uid": "P5DCFC7561CCDE821"
           },
-          "expr": "vibepollo_session_paused{host=\"sector-nu\",vibepollo_instance=\"01\"}",
+          "expr": "vibepollo_session_paused{host=\"__VIBE_HOST__\",vibepollo_instance=\"01\"}",
           "legendFormat": "Paused",
           "instant": false,
           "range": true
@@ -868,7 +868,7 @@
             "type": "prometheus",
             "uid": "P5DCFC7561CCDE821"
           },
-          "expr": "vibepollo_app_running{host=\"sector-nu\",vibepollo_instance=\"01\"}",
+          "expr": "vibepollo_app_running{host=\"__VIBE_HOST__\",vibepollo_instance=\"01\"}",
           "legendFormat": "App running",
           "instant": false,
           "range": true
@@ -930,7 +930,7 @@
             "type": "prometheus",
             "uid": "P5DCFC7561CCDE821"
           },
-          "expr": "vibepollo_api_up{host=\"sector-nu\",vibepollo_instance=\"01\"}",
+          "expr": "vibepollo_api_up{host=\"__VIBE_HOST__\",vibepollo_instance=\"01\"}",
           "legendFormat": "API",
           "instant": false,
           "range": true
@@ -941,7 +941,7 @@
             "type": "prometheus",
             "uid": "P5DCFC7561CCDE821"
           },
-          "expr": "vibepollo_history_up{host=\"sector-nu\",vibepollo_instance=\"01\"}",
+          "expr": "vibepollo_history_up{host=\"__VIBE_HOST__\",vibepollo_instance=\"01\"}",
           "legendFormat": "History",
           "instant": false,
           "range": true
@@ -952,7 +952,7 @@
             "type": "prometheus",
             "uid": "P5DCFC7561CCDE821"
           },
-          "expr": "vibepollo_quality_available{host=\"sector-nu\",vibepollo_instance=\"01\"}",
+          "expr": "vibepollo_quality_available{host=\"__VIBE_HOST__\",vibepollo_instance=\"01\"}",
           "legendFormat": "Live quality available",
           "instant": false,
           "range": true
@@ -963,7 +963,7 @@
             "type": "prometheus",
             "uid": "P5DCFC7561CCDE821"
           },
-          "expr": "vibepollo_encoder_probe_failed{host=\"sector-nu\",vibepollo_instance=\"01\"}",
+          "expr": "vibepollo_encoder_probe_failed{host=\"__VIBE_HOST__\",vibepollo_instance=\"01\"}",
           "legendFormat": "Encoder probe failed",
           "instant": false,
           "range": true
@@ -1025,7 +1025,7 @@
             "type": "loki",
             "uid": "P8E80F9AEF21F6940"
           },
-          "expr": "{namespace=\"vibepollo-exporter\",container=\"exporter\"} | json | vibepollo_instance=\"01\"",
+          "expr": "{namespace=\"vibepollo-exporter\",container=\"exporter\"} | json | vibepollo_instance=\"01\" | host=\"__VIBE_HOST__\"",
           "queryType": "range"
         }
       ],

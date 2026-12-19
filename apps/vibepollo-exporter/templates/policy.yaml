@@ -1,12 +1,15 @@
+{{- range $host, $_ := .Values.credentials.api }}
+{{- $name := printf "vibepollo-exporter%s" (include "vibepollo.suffix" $host) }}
+---
 apiVersion: networking.k8s.io/v1
 kind: NetworkPolicy
 metadata:
-  name: vibepollo-exporter
-  namespace: {{ .Release.Namespace }}
+  name: {{ $name }}
+  namespace: {{ $.Release.Namespace }}
   annotations: {argocd.argoproj.io/sync-wave: "-1"}
 spec:
   podSelector:
-    matchLabels: {app: vibepollo-exporter}
+    matchLabels: {app: {{ $name }}}
   policyTypes: [Ingress, Egress]
   ingress:
     - from:
@@ -36,7 +39,7 @@ spec:
 apiVersion: networking.k8s.io/v1
 kind: NetworkPolicy
 metadata:
-  name: allow-vibepollo-exporter
+  name: allow-{{ $name }}
   namespace: vibepollo-access
   annotations: {argocd.argoproj.io/sync-wave: "-1"}
 spec:
@@ -46,7 +49,8 @@ spec:
   ingress:
     - from:
         - namespaceSelector:
-            matchLabels: {kubernetes.io/metadata.name: {{ .Release.Namespace }}}
+            matchLabels: {kubernetes.io/metadata.name: {{ $.Release.Namespace }}}
           podSelector:
-            matchLabels: {app: vibepollo-exporter}
+            matchLabels: {app: {{ $name }}}
       ports: [{port: 8443, protocol: TCP}]
+{{- end }}

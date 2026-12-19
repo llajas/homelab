@@ -3,5 +3,7 @@ image:
   tag: "0.0.1@sha256:cfddf72d5b32076f7e282a6b8450ba48de1aea678b25cfb7327ba5e708943331"
 credentials:
   vault: z3emsr5qi5xqk33wthv5fpmfqa
-  api: botljyaxedytpvoexgj6myel3m
+  api:
+    sector-nu: botljyaxedytpvoexgj6myel3m
+    aku: svzzprtpqi6p4zjdo6k7wqxhpy
   archive: uefmc3aj7dw6n3ppn4f2dwuyda
