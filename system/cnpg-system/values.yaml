@@ -1,0 +1,32 @@
+cloudnative-pg:
+  fullnameOverride: cnpg-operator
+  replicaCount: 2
+  image:
+    tag: 1.31.0@sha256:6ed63fb1eabc68487e1abdc5ca70973ccb8caced885f887a8953f0260ca9293e
+  crds:
+    create: false # Render once with Argo retention in templates/crds.yaml.
+  config:
+    clusterWide: false
+    data:
+      WATCH_NAMESPACE: cnpg-pilot
+  resources:
+    requests: {cpu: 100m, memory: 256Mi}
+  podDisruptionBudget:
+    enabled: true
+    minAvailable: 1
+  monitoring:
+    podMonitorEnabled: true
+  affinity:
+    nodeAffinity:
+      requiredDuringSchedulingIgnoredDuringExecution:
+        nodeSelectorTerms:
+          - matchExpressions:
+              - key: kubernetes.io/hostname
+                operator: In
+                values: [metal3, metal4, metal5]
+    podAntiAffinity:
+      requiredDuringSchedulingIgnoredDuringExecution:
+        - labelSelector:
+            matchLabels:
+              app.kubernetes.io/name: cloudnative-pg
+          topologyKey: kubernetes.io/hostname

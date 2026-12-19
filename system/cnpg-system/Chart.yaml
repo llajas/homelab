@@ -1,0 +1,7 @@
+apiVersion: v2
+name: cnpg-system
+version: 0.0.0
+dependencies:
+  - name: cloudnative-pg
+    version: 0.30.0
+    repository: https://cloudnative-pg.github.io/charts
