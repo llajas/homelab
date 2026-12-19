@@ -1,8 +1,8 @@
 # From repo root, render the rule spec in a temporary directory:
- # d=$(mktemp -d) && cp test/clusterplex-playback.test.yml "$d/"
- # helm template clusterplex apps/clusterplex -n clusterplex -s templates/plex-alerts.yaml | yq .spec > "$d/rules.yml"
- # (cd "$d" && promtool test rules clusterplex-playback.test.yml)
- rule_files:
+# d=$(mktemp -d) && cp test/clusterplex-playback.test.yml "$d/"
+# helm template clusterplex apps/clusterplex -n clusterplex -s templates/plex-alerts.yaml | yq .spec > "$d/rules.yml"
+# (cd "$d" && promtool test rules clusterplex-playback.test.yml)
+rule_files:
 - rules.yml
 evaluation_interval: 1m
 tests:
@@ -51,7 +51,7 @@ tests:
   - expr: ALERTS{alertstate="firing"}
     eval_time: 15m
     exp_samples:
-    - labels: ALERTS{alertname="TautulliCollectorFailed",alertstate="firing",severity="warning"}
+    - labels: ALERTS{alertname="TautulliCollectorFailed",alertstate="firing",severity="warning",service="clusterplex",namespace="grafana"}
       value: 1
   - expr: ALERTS{alertstate="firing"}
     eval_time: 16m
@@ -80,7 +80,7 @@ tests:
   - expr: ALERTS{alertstate="firing"}
     eval_time: 15m
     exp_samples:
-    - labels: ALERTS{alertname="TautulliCollectorFailed",alertstate="firing",severity="warning"}
+    - labels: ALERTS{alertname="TautulliCollectorFailed",alertstate="firing",severity="warning",service="clusterplex",namespace="grafana"}
       value: 1
   - expr: ALERTS{alertstate="firing"}
     eval_time: 16m
@@ -109,7 +109,7 @@ tests:
   - expr: ALERTS{alertstate="firing"}
     eval_time: 15m
     exp_samples:
-    - labels: ALERTS{alertname="TautulliCollectorFailed",alertstate="firing",severity="warning"}
+    - labels: ALERTS{alertname="TautulliCollectorFailed",alertstate="firing",severity="warning",service="clusterplex",namespace="grafana"}
       value: 1
   - expr: ALERTS{alertstate="firing"}
     eval_time: 16m
@@ -138,7 +138,7 @@ tests:
   - expr: ALERTS{alertstate="firing"}
     eval_time: 15m
     exp_samples:
-    - labels: ALERTS{alertname="TautulliCollectorFailed",alertstate="firing",severity="warning"}
+    - labels: ALERTS{alertname="TautulliCollectorFailed",alertstate="firing",severity="warning",service="clusterplex",namespace="grafana"}
       value: 1
   - expr: ALERTS{alertstate="firing"}
     eval_time: 16m
@@ -167,7 +167,7 @@ tests:
   - expr: ALERTS{alertstate="firing"}
     eval_time: 15m
     exp_samples:
-    - labels: ALERTS{alertname="TautulliCollectorFailed",alertstate="firing",severity="warning"}
+    - labels: ALERTS{alertname="TautulliCollectorFailed",alertstate="firing",severity="warning",service="clusterplex",namespace="grafana"}
       value: 1
   - expr: ALERTS{alertstate="firing"}
     eval_time: 16m
@@ -186,12 +186,12 @@ tests:
   - expr: ALERTS{alertstate="firing"}
     eval_time: 15m
     exp_samples:
-    - labels: ALERTS{alertname="TautulliCollectorFailed",alertstate="firing",severity="warning"}
+    - labels: ALERTS{alertname="TautulliCollectorFailed",alertstate="firing",severity="warning",service="clusterplex",namespace="grafana"}
       value: 1
   - expr: ALERTS{alertstate="firing"}
     eval_time: 35m
     exp_samples:
-    - labels: ALERTS{alertname="TautulliCollectorFailed",alertstate="firing",severity="warning"}
+    - labels: ALERTS{alertname="TautulliCollectorFailed",alertstate="firing",severity="warning",service="clusterplex",namespace="grafana"}
       value: 1
 - name: identity only
   interval: 1m
@@ -214,7 +214,7 @@ tests:
   - expr: ALERTS{alertstate="firing"}
     eval_time: 5m
     exp_samples:
-    - labels: ALERTS{alertname="PlexConnectivityLost",alertstate="firing",severity="warning"}
+    - labels: ALERTS{alertname="PlexConnectivityLost",alertstate="firing",severity="warning",service="clusterplex",namespace="grafana"}
       value: 1
   - expr: ALERTS{alertstate="firing"}
     eval_time: 6m
@@ -243,7 +243,7 @@ tests:
   - expr: ALERTS{alertstate="firing"}
     eval_time: 31m
     exp_samples:
-    - labels: ALERTS{alertname="TautulliLibraryStale",alertstate="firing",severity="warning"}
+    - labels: ALERTS{alertname="TautulliLibraryStale",alertstate="firing",severity="warning",service="clusterplex",namespace="grafana"}
       value: 1
   - expr: ALERTS{alertstate="firing"}
     eval_time: 32m
@@ -272,12 +272,12 @@ tests:
   - expr: ALERTS{alertstate="firing"}
     eval_time: 15m
     exp_samples:
-    - labels: ALERTS{alertname="TautulliCollectorFailed",alertstate="firing",severity="warning"}
+    - labels: ALERTS{alertname="TautulliCollectorFailed",alertstate="firing",severity="warning",service="clusterplex",namespace="grafana"}
       value: 1
   - expr: ALERTS{alertstate="firing"}
     eval_time: 31m
     exp_samples:
-    - labels: ALERTS{alertname="TautulliCollectorFailed",alertstate="firing",severity="warning"}
+    - labels: ALERTS{alertname="TautulliCollectorFailed",alertstate="firing",severity="warning",service="clusterplex",namespace="grafana"}
       value: 1
   - expr: ALERTS{alertstate="firing"}
     eval_time: 32m
@@ -303,7 +303,7 @@ tests:
   - expr: ALERTS{alertstate="firing"}
     eval_time: 31m
     exp_samples:
-    - labels: ALERTS{alertname="TautulliCollectorFailed",alertstate="firing",severity="warning"}
+    - labels: ALERTS{alertname="TautulliCollectorFailed",alertstate="firing",severity="warning",service="clusterplex",namespace="grafana"}
       value: 1
   - expr: ALERTS{alertstate="firing"}
     eval_time: 32m
@@ -334,7 +334,7 @@ tests:
   - expr: ALERTS{alertstate="firing"}
     eval_time: 4m
     exp_samples:
-    - labels: ALERTS{alertname="ClusterPlexWorkerStatsStale",alertstate="firing",severity="warning"}
+    - labels: ALERTS{alertname="ClusterPlexWorkerStatsStale",alertstate="firing",severity="warning",service="clusterplex",namespace="grafana"}
       value: 1
   - expr: ALERTS{alertstate="firing"}
     eval_time: 5m
@@ -363,7 +363,7 @@ tests:
   - expr: ALERTS{alertstate="firing"}
     eval_time: 2m
     exp_samples:
-    - labels: ALERTS{alertname="ClusterPlexWorkerStatsStale",alertstate="firing",severity="warning"}
+    - labels: ALERTS{alertname="ClusterPlexWorkerStatsStale",alertstate="firing",severity="warning",service="clusterplex",namespace="grafana"}
       value: 1
   - expr: ALERTS{alertstate="firing"}
     eval_time: 3m
@@ -389,7 +389,7 @@ tests:
   - expr: ALERTS{alertstate="firing"}
     eval_time: 6m
     exp_samples:
-    - labels: ALERTS{alertname="ClusterPlexNoWorkers",alertstate="firing",severity="warning"}
+    - labels: ALERTS{alertname="ClusterPlexNoWorkers",alertstate="firing",severity="warning",service="clusterplex",namespace="grafana"}
       value: 1
 - name: removed worker
   interval: 1m

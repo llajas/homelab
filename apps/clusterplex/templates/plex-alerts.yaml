@@ -9,11 +9,13 @@ metadata:
 spec:
   groups:
     - name: clusterplex.playback
+      # These cross-namespace aggregates have no source namespace. Use the
+      # receiver namespace for AlertmanagerConfig routing, service for ownership.
       rules:
         - alert: ClusterPlexNoWorkers
           expr: (max(workers_active{job="clusterplex-orchestrator"}) or vector(0)) < 1
           for: 5m
-          labels: {severity: warning}
+          labels: {severity: warning, service: clusterplex, namespace: grafana}
           annotations:
             summary: No ClusterPlex worker registered or orchestrator metrics missing
         - alert: ClusterPlexJobFailures
@@ -22,13 +24,13 @@ spec:
             and sum(increase(jobs_failed{job="clusterplex-orchestrator"}[15m]))
               > 0.2 * sum(increase(jobs_posted{job="clusterplex-orchestrator"}[15m]))
           for: 2m
-          labels: {severity: warning}
+          labels: {severity: warning, service: clusterplex, namespace: grafana}
           annotations:
             summary: At least three ClusterPlex failures and over 20% of posted volume in 15 minutes
         - alert: PlexSustainedBuffering
           expr: sum(tautulli_sessions{job="telemetry",dimension="state",value="buffering"}) > 0
           for: 5m
-          labels: {severity: warning}
+          labels: {severity: warning, service: clusterplex, namespace: grafana}
           annotations:
             summary: Plex has reported buffering continuously for five minutes
         # Count successful probe types, not pods; a rollout can overlap two targets.
@@ -42,7 +44,7 @@ spec:
             max(tautulli_plex_up{job="telemetry"}) == 0
             and on() plex:tautulli_probes_ok:sum == 3
           for: 5m
-          labels: {severity: warning}
+          labels: {severity: warning, service: clusterplex, namespace: grafana}
           annotations:
             summary: Tautulli cannot confirm Plex identity but other probes are healthy
         - alert: TautulliCollectorFailed
@@ -50,7 +52,7 @@ spec:
             plex:tautulli_probes_ok:sum < 3
             or on() (count(tautulli_plex_up{job="telemetry"}) or vector(0)) == 0
           for: 15m
-          labels: {severity: warning}
+          labels: {severity: warning, service: clusterplex, namespace: grafana}
           annotations:
             summary: Tautulli collection failed or a required probe is missing for 15 minutes
         # Zero means no successful fetch yet; failed initial polls use the collector alert.
@@ -58,7 +60,7 @@ spec:
           expr: |
             time() - max(tautulli_libraries_last_success_timestamp_seconds{job="telemetry"} > 0) >= 1800
             unless on() ALERTS{alertname="TautulliCollectorFailed",alertstate="firing"}
-          labels: {severity: warning}
+          labels: {severity: warning, service: clusterplex, namespace: grafana}
           annotations:
             summary: No successful Tautulli library refresh in 30 minutes
         # 10s stats, 30s scrape. Compare fresh workers with registrations to ignore removed ordinals.
@@ -67,7 +69,7 @@ spec:
             max(workers_active{job="clusterplex-orchestrator"}) >
             (count(max by (worker_name) (worker_last_stats_timestamp_seconds{job="clusterplex-orchestrator"}) > time() - 90) or vector(0))
           for: 2m
-          labels: {severity: warning}
+          labels: {severity: warning, service: clusterplex, namespace: grafana}
           annotations:
             summary: Fewer fresh ClusterPlex heartbeats than registered workers
 {{- end }}
