@@ -98,7 +98,7 @@ spec:
       {{- if .Values.persistence.data.enabled }}
         - name: {{ include "paperless-ai.fullname" . }}-volume-data
           persistentVolumeClaim:
-            claimName: {{ include "paperless-ai.fullname" . }}-pvc-data
+            claimName: {{ include "paperless-ai.fullname" . }}-recovered
       {{- end }}
       {{- with .Values.nodeSelector }}
       nodeSelector:
