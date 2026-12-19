@@ -33,3 +33,7 @@ spec:
             cnpg.io/cluster: pg-lab
       toPorts:
         - ports: [{port: "8000", protocol: TCP}, {port: "5432", protocol: TCP}]
+    - toEndpoints:
+        - matchLabels: {app.kubernetes.io/name: plugin-barman-cloud}
+      toPorts:
+        - ports: [{port: "9090", protocol: TCP}]

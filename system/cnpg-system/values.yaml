@@ -30,3 +30,32 @@ cloudnative-pg:
             matchLabels:
               app.kubernetes.io/name: cloudnative-pg
           topologyKey: kubernetes.io/hostname
+
+plugin-barman-cloud:
+  fullnameOverride: cnpg-barman
+  replicaCount: 2
+  image:
+    tag: v0.16.0@sha256:6404a416718bd7aad943c67a25a7bb20d0558b43edfeab0bf167f013ca435882
+  sidecarImage:
+    tag: v0.16.0@sha256:c669259e20ed1e11fad821f735c396c19d929985aa05b9544b13ecc8b5a386d0
+  crds:
+    create: false # Retain the upstream schema in templates/barman-crd.yaml.
+  rbac:
+    create: false # Use a pilot Role instead of the default ClusterRole.
+  additionalEnv:
+    - {name: WATCH_NAMESPACE, value: cnpg-pilot}
+  resources:
+    requests: {cpu: 50m, memory: 128Mi}
+  affinity:
+    nodeAffinity:
+      requiredDuringSchedulingIgnoredDuringExecution:
+        nodeSelectorTerms:
+          - matchExpressions:
+              - key: kubernetes.io/hostname
+                operator: In
+                values: [metal3, metal4, metal5]
+    podAntiAffinity:
+      requiredDuringSchedulingIgnoredDuringExecution:
+        - labelSelector:
+            matchLabels: {app.kubernetes.io/name: plugin-barman-cloud}
+          topologyKey: kubernetes.io/hostname
