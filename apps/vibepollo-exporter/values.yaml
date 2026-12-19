@@ -1,0 +1,7 @@
+image:
+  repository: registry.lajas.tech/vibepollo-exporter
+  tag: "0.0.1@sha256:cfddf72d5b32076f7e282a6b8450ba48de1aea678b25cfb7327ba5e708943331"
+credentials:
+  vault: z3emsr5qi5xqk33wthv5fpmfqa
+  api: botljyaxedytpvoexgj6myel3m
+  archive: uefmc3aj7dw6n3ppn4f2dwuyda

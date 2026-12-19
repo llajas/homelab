@@ -1,0 +1,10 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: grafana-vibepollo-sector-nu
+  namespace: monitoring-system
+  labels:
+    grafana_dashboard: "1"
+data:
+  vibepollo-sector-nu.json: |-
+    {{- .Files.Get "files/dashboard.json" | nindent 4 }}

@@ -1,0 +1,5 @@
+apiVersion: v2
+name: vibepollo-exporter
+description: Private streaming telemetry and history for Sector Nu
+version: 0.0.0
+type: application
