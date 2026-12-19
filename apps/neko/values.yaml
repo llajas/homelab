@@ -93,9 +93,12 @@ app-template:
                 ! video/x-raw,framerate=25/1
                 ! videoconvert
                 ! video/x-raw,format=NV12
-                ! nvautogpuh264enc
+                ! x264enc
                   name=encoder
-                  gop-size=25
+                  tune=zerolatency
+                  speed-preset=ultrafast
+                  threads=2
+                  key-int-max=25
                   bitrate=4096
                 ! h264parse config-interval=-1
                 ! video/x-h264,stream-format=byte-stream,profile=constrained-baseline,alignment=au
