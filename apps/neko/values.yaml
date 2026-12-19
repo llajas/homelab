@@ -108,7 +108,7 @@ app-template:
             NEKO_WEBRTC_TCPMUX: "52100"
             NEKO_WEBRTC_ICELITE: "true"
             NEKO_WEBRTC_ICETRICKLE: "true"
-            NEKO_WEBRTC_ICESERVERS_FRONTEND: '[{"urls":["stun:stun.l.google.com:19302"]}]'
+            NEKO_WEBRTC_ICESERVERS_FRONTEND: '[]' # Keep backend nonempty: ICE Lite ignores it and Neko 3.2 otherwise defaults to Google STUN.
             NEKO_WEBRTC_ICESERVERS_BACKEND: '[{"urls":["stun:stun.l.google.com:19302"]}]'
             NEKO_WEBRTC_NAT1TO1: "10.138.0.231"
 
