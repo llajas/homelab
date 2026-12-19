@@ -1,0 +1,65 @@
+{{- range $name, $vm := .Values.machines }}
+---
+apiVersion: cdi.kubevirt.io/v1beta1
+kind: DataVolume
+metadata:
+  name: {{ $name }}-root
+  namespace: {{ $.Release.Namespace }}
+  annotations:
+    argocd.argoproj.io/sync-options: Prune=false,Delete=false
+spec:
+  source:
+    http:
+      url: {{ required "image is required" $vm.image | quote }}
+      checksum: {{ required "checksum is required" $vm.checksum | quote }}
+  storage:
+    storageClassName: longhorn-virtual-machine
+    accessModes: [ReadWriteMany]
+    volumeMode: Block
+    resources:
+      requests:
+        storage: {{ $vm.disk }}
+---
+apiVersion: kubevirt.io/v1
+kind: VirtualMachine
+metadata:
+  name: {{ $name }}
+  namespace: {{ $.Release.Namespace }}
+spec:
+  runStrategy: Manual
+  template:
+    metadata:
+      labels:
+        guest: {{ $name }}
+    spec:
+      evictionStrategy: LiveMigrate
+      domain:
+        cpu:
+          cores: {{ $vm.cores }}
+        memory:
+          guest: {{ $vm.memory }}
+        resources:
+          requests:
+            cpu: {{ default "500m" $vm.cpuRequest | quote }}
+            memory: {{ $vm.memory }}
+        devices:
+          interfaces:
+            - name: default
+              masquerade: {}
+          disks:
+            - name: root
+              disk: {bus: virtio}
+            - name: seed
+              disk: {bus: virtio}
+      networks:
+        - name: default
+          pod: {}
+      volumes:
+        - name: root
+          dataVolume:
+            name: {{ $name }}-root
+        - name: seed
+          cloudInitNoCloud:
+            secretRef:
+              name: {{ required "seedSecret is required" $vm.seedSecret }}
+{{- end }}
