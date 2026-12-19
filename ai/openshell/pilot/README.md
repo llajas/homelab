@@ -69,23 +69,29 @@ certificate. The gateway mounts only the public client CA, not its signing key.
 
 Register `https://127.0.0.1:17671` as `homelab-mtls` using the verified server CA
 from ConfigMap `openshell-backend-ca` (not the client CA), `tls.crt` and `tls.key`.
-Verify `whoami`, grant the user access only to `oc-private` from the OIDC admin
-session, and check access to `default` is denied. Confirm the desktop app can see
-`gitea-check` before granting provider management or approving anything. Remove
-workspace access after testing; deleting a CertificateRequest does not revoke a leaf.
+Check `openshell whoami -g homelab-mtls` for the expected user. The Mac beta
+requests profiles in `default` even when the shell selects `oc-private`. A
+membership denial can look like a gateway timeout. Do not grant access to a
+shared workspace. Complete the isolation checks below first.
 
 ## First 1Password check (not enabled on the pilot)
 
-Do **not** put credentials in `default`: the reconciler can use providers there.
-Workspace isolation is not a boundary against cluster admins. Reduce the existing
-agents' Kubernetes privileges before trusting the cluster with production secrets.
+**No credentials until the split is verified.** Changing the Job's workspace does
+not revoke access. Workspace isolation is not a boundary against cluster or gateway
+admins. Reduce existing agents' Kubernetes privileges before using production secrets.
 
-1. From the trusted Mac or Linux desktop, target this private gateway and verify
-   `openshell whoami`. As a platform admin, create a separate workspace with
-   `openshell workspace create --name oc-private`. Set `export OPENSHELL_WORKSPACE=oc-private`.
-   Check `openshell workspace member list --workspace oc-private`; exclude automation.
-   Run the create block above in that workspace. Do not reuse the pilot volume.
-2. Run `openshell profile lint -f gitea.yaml` then `openshell profile import -f gitea.yaml --workspace oc-private`.
+1. With the OIDC admin, inventory memberships, providers and sandboxes first. Create
+   `automation` if missing and reproduce the reviewed, credential-free `hermes-task`
+   template there. Grant the reconciler's verified OIDC subject `user` there only;
+   remove its `default` membership. Verify both member lists, then as the reconciler
+   confirm template access in `automation` and explicit non-membership in `default`.
+   Stop on unexpected principals, providers or workloads. Leave old volumes intact.
+2. Reserve `default` for the 1Password pilot only after those checks. Remove any
+   old Mac membership in `oc-private`. Use the OIDC admin to lint and import the
+   profile: `openshell profile lint -f gitea.yaml --workspace default` then
+   `openshell profile import -f gitea.yaml --workspace default`. For provisioning,
+   grant `oc-mac-1password` temporary **workspace** admin in `default` only; verify
+   its profile access and denial in `automation`. Never grant platform admin.
    The profile admits only curl and GET `/api/v1/user` on `git.lajas.tech:443`.
 3. In [1Password](https://www.1password.dev/environments/nvidia-openshell), enable
    **Provision OpenShell providers**. Use a dedicated Environment containing only
@@ -93,26 +99,27 @@ agents' Kubernetes privileges before trusting the cluster with production secret
    `gitea-check`, provider `oc-check`, shortest practical TTL, no writes. Confirm
    the gateway, workspace, secret and endpoint before approving. The desktop
    app may not inherit shell variables: if you cannot verify the target or see
-   the private profile, stop. Never fall back to default, paste a key, or use `--env`.
+   the scoped profile, stop. Never paste a key or use `--env`.
 4. Verify and attach for a new process. The single quotes keep expansion inside
    the sandbox; print only the HTTP status, never headers or the response body.
 
 ```sh
-openshell provider list --workspace oc-private
-openshell sandbox provider attach --workspace oc-private --wait oc-local oc-check
-openshell policy get --workspace oc-private oc-local --full
+openshell provider list --workspace default
+openshell sandbox provider attach --workspace default --wait oc-local oc-check
+openshell policy get --workspace default oc-local --full
 ```
 
 Check the effective policy before using the placeholder:
 
 ```sh
-openshell sandbox exec --workspace oc-private --no-login-shell oc-local -- sh -ec '
+openshell sandbox exec --workspace default --no-login-shell oc-local -- sh -ec '
   test -n "${GITEA_TOKEN:-}"
   curl -sS -o /dev/null -w "%{http_code}\\n" -H "Authorization: token $GITEA_TOKEN" https://git.lajas.tech/api/v1/user'
 ```
 
 Expect 200, then no authenticated response after expiry. Check that a different
-path is denied. Detach with `openshell sandbox provider detach --workspace oc-private --wait oc-local oc-check`
-and revoke the disposable token. Existing processes do not acquire new environment
+path is denied. Detach with `openshell sandbox provider detach --workspace default --wait oc-local oc-check`
+and revoke the disposable token. Remove temporary Mac membership and verify denial;
+deleting a CertificateRequest does not revoke the leaf. Existing processes do not acquire new environment
 variables on attach. For real integrations, attach at creation with `--provider`
 or restart the server and verify. Human TTL approval is not unattended renewal.
