@@ -1,15 +1,15 @@
-{{- define "woodpecker.ci8Match" -}}
+{{- define "woodpecker.tokenMatch" -}}
 matchConstraints:
   namespaceSelector:
     matchLabels:
       kubernetes.io/metadata.name: woodpecker
   objectSelector:
     matchLabels:
-      woodpecker-ci.org/org-id: "1"
-      woodpecker-ci.org/repo-id: "8"
-      woodpecker-ci.org/repo-forge-id: "36"
+      woodpecker-ci.org/org-id: {{ .org | quote }}
+      woodpecker-ci.org/repo-id: {{ .repo | quote }}
+      woodpecker-ci.org/repo-forge-id: {{ .remote | quote }}
       woodpecker-ci.org/forge-id: gitea
-      woodpecker-ci.org/step: validate
+      woodpecker-ci.org/step: {{ .step }}
   resourceRules:
     - apiGroups: [""]
       apiVersions: ["v1"]
@@ -21,16 +21,16 @@ matchConditions:
     expression: request.userInfo.username == 'system:serviceaccount:woodpecker:woodpecker-agent'
 failurePolicy: Fail
 {{- end -}}
-{{- if and (eq .Release.Namespace "woodpecker") (eq .Release.Name "woodpecker") }}
+{{- define "woodpecker.noToken" -}}
 # Woodpecker 3.21 stamps the reserved numeric labels; keep label and SA overrides off.
 # ServiceAccount admission has already appended a projection. Cancel its specification
 # before the pod is persisted or a kubelet can request a token. Never touch the PVC.
 apiVersion: admissionregistration.k8s.io/v1
 kind: MutatingAdmissionPolicy
 metadata:
-  name: ci-8-no-token
+  name: {{ .name }}
 spec:
-  {{- include "woodpecker.ci8Match" . | nindent 2 }}
+  {{- include "woodpecker.tokenMatch" . | nindent 2 }}
   reinvocationPolicy: Never
   mutations:
     - patchType: JSONPatch
@@ -57,18 +57,18 @@ spec:
 apiVersion: admissionregistration.k8s.io/v1
 kind: MutatingAdmissionPolicyBinding
 metadata:
-  name: ci-8-no-token
+  name: {{ .name }}
 spec:
-  policyName: ci-8-no-token
+  policyName: {{ .name }}
 ---
 apiVersion: admissionregistration.k8s.io/v1
 kind: ValidatingAdmissionPolicy
 metadata:
-  name: ci-8-no-token
+  name: {{ .name }}
   annotations:
     argocd.argoproj.io/sync-wave: "-1"
 spec:
-  {{- include "woodpecker.ci8Match" . | nindent 2 }}
+  {{- include "woodpecker.tokenMatch" . | nindent 2 }}
   validations:
     - expression: >-
         object.spec.serviceAccountName == 'default' &&
@@ -79,15 +79,21 @@ spec:
         has(object.spec.containers[0].volumeMounts) && size(object.spec.containers[0].volumeMounts) == 1 &&
         object.spec.containers[0].volumeMounts[0].name == object.spec.volumes[0].name &&
         object.spec.containers[0].volumeMounts[0].mountPath == '/woodpecker'
-      message: ci-8-no-token requires only the workspace PVC and no API token
+      message: {{ .name }} requires only the workspace PVC and no API token
 ---
 apiVersion: admissionregistration.k8s.io/v1
 kind: ValidatingAdmissionPolicyBinding
 metadata:
-  name: ci-8-no-token
+  name: {{ .name }}
   annotations:
     argocd.argoproj.io/sync-wave: "-1"
 spec:
-  policyName: ci-8-no-token
+  policyName: {{ .name }}
   validationActions: [Deny]
+{{- end }}
+
+{{- if and (eq .Release.Namespace "woodpecker") (eq .Release.Name "woodpecker") }}
+{{ include "woodpecker.noToken" (dict "name" "ci-8-no-token" "org" "1" "repo" "8" "remote" "36" "step" "validate") }}
+---
+{{ include "woodpecker.noToken" (dict "name" "plex-compat-no-token" "org" "4" "repo" "21" "remote" "1" "step" "plex-compat") }}
 {{- end }}
