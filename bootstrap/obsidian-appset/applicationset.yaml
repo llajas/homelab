@@ -12,7 +12,7 @@ spec:
           - instance: obsidian
             plugin: 'true'
             # obsidian.lajas.tech: publish only after the private client and owner are applied.
-            browser: 'false'
+            browser: 'true'
   template:
     metadata:
       name: '{{.instance}}'
