@@ -6,7 +6,6 @@ onepassword:
   oidcItemTitle: "homelab-kanidm-grafana-oidc-client-secret"
 
 grafana:
-  replicas: 0
   deploymentStrategy:
     type: Recreate
   ingress:
