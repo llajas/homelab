@@ -8,7 +8,8 @@ cloudnative-pg:
   config:
     clusterWide: false
     data:
-      WATCH_NAMESPACE: cnpg-pilot
+      # Discover CNPG-I plugin Services in the operator namespace as well.
+      WATCH_NAMESPACE: cnpg-pilot,cnpg-system
   resources:
     requests: {cpu: 100m, memory: 256Mi}
   podDisruptionBudget:
