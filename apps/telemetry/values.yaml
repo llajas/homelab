@@ -29,6 +29,12 @@ app-template:
               - pods
             verbs:
               - list
+          - apiGroups:
+              - metrics.k8s.io
+            resources:
+              - nodes
+            verbs:
+              - list
     bindings:
       telemetry-reader:
         type: ClusterRoleBinding
