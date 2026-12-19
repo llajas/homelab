@@ -1,5 +1,6 @@
 {{- define "woodpecker.tokenMatch" -}}
 matchConstraints:
+  matchPolicy: Equivalent
   namespaceSelector:
     matchLabels:
       kubernetes.io/metadata.name: woodpecker
