@@ -1,0 +1,87 @@
+{{- if .Values.enabled }}
+{{- $instances := required "configure at least one instance" .Values.instances }}
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: vibepollo-access
+data:
+  # File SDS watches the Secret volume's atomic ..data symlink swap on renewal.
+  certificate.yaml: |
+    resources:
+      - "@type": type.googleapis.com/envoy.extensions.transport_sockets.tls.v3.Secret
+        name: frontend
+        tls_certificate:
+          certificate_chain: {filename: /tls/tls.crt}
+          private_key: {filename: /tls/tls.key}
+          watched_directory: {path: /tls}
+  envoy.yaml: |
+    node: {id: console, cluster: vibepollo}
+    static_resources:
+      listeners:
+        - name: https
+          address:
+            socket_address: {address: 0.0.0.0, port_value: 8443}
+          filter_chains:
+            - transport_socket:
+                name: envoy.transport_sockets.tls
+                typed_config:
+                  "@type": type.googleapis.com/envoy.extensions.transport_sockets.tls.v3.DownstreamTlsContext
+                  common_tls_context:
+                    alpn_protocols: [h2, http/1.1]
+                    tls_certificate_sds_secret_configs:
+                      - name: frontend
+                        sds_config:
+                          resource_api_version: V3
+                          path_config_source: {path: /config/certificate.yaml}
+              filters:
+                - name: envoy.filters.network.http_connection_manager
+                  typed_config:
+                    "@type": type.googleapis.com/envoy.extensions.filters.network.http_connection_manager.v3.HttpConnectionManager
+                    stat_prefix: vibepollo
+                    use_remote_address: true
+                    upgrade_configs: [{upgrade_type: websocket}]
+                    route_config:
+                      name: consoles
+                      ignore_port_in_host_matching: true
+                      virtual_hosts:
+                      {{- range $name, $_ := $instances }}
+                        - name: {{ $name | quote }}
+                          domains: ["{{ $name }}.lajas.tech"]
+                          routes:
+                            - match: {prefix: /}
+                              route: {cluster: {{ $name | quote }}, timeout: 0s}
+                      {{- end }}
+                    http_filters:
+                      - name: envoy.filters.http.router
+                        typed_config:
+                          "@type": type.googleapis.com/envoy.extensions.filters.http.router.v3.Router
+      clusters:
+      {{- range $name, $instance := $instances }}
+      {{- if or (gt (len $name) 63) (not (regexMatch "^[a-z0-9]([-a-z0-9]*[a-z0-9])?$" $name)) }}
+      {{- fail (printf "invalid DNS label: %s" $name) }}
+      {{- end }}
+      {{- if not (regexMatch "^[A-Za-z0-9+/]{43}=$" ($instance.spki | default "")) }}
+      {{- fail (printf "invalid SHA-256 SPKI pin for %s" $name) }}
+      {{- end }}
+        - name: {{ $name | quote }}
+          type: STATIC
+          connect_timeout: 5s
+          load_assignment:
+            cluster_name: {{ $name | quote }}
+            endpoints:
+              - lb_endpoints:
+                  - endpoint:
+                      address:
+                        socket_address:
+                          address: {{ required "missing instance IP" $instance.ip | quote }}
+                          port_value: {{ required "missing instance port" $instance.port }}
+          transport_socket:
+            name: envoy.transport_sockets.tls
+            typed_config:
+              "@type": type.googleapis.com/envoy.extensions.transport_sockets.tls.v3.UpstreamTlsContext
+              sni: {{ $name }}.lajas.tech
+              common_tls_context:
+                validation_context:
+                  verify_certificate_spki: [{{ $instance.spki | quote }}]
+      {{- end }}
+{{- end }}

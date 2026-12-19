@@ -1,8 +1,8 @@
-vibePollo:
-  baseDomain: lajas.tech
-  serviceProtocol: TCP
-  gateway:
-    enabled: true
-    sectionName: https
-
-  hosts: []
+# Only the shared Argo release enables the listener, not the old per-PC releases.
+enabled: false
+image:
+  repository: envoyproxy/envoy
+  tag: v1.40.2@sha256:8de97e654644827d62afdbf7e1d3dc9fee01a8690d410dd1c63a30dc6b6cecbb
+loadBalancerIP: 10.138.0.234
+clientCIDR: 10.13.33.0/24
+instances: {}

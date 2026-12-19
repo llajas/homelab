@@ -1,10 +1,5 @@
-vibePollo:
-  hosts:
-    - enabled: false
-      name: wife-pc
-      dnsLabel: aku
-      ip: 10.13.33.130
-      instanceCount: 1
-      # Enable this host and adjust ports as you bring instances online.
-      ports:
-        - 11001
+instances:
+  aku:
+    ip: 10.13.33.239
+    port: 11001
+    spki: "eJmadfvT2+t+ixYKz/AjoOxgizHdvdHnGd6HfFYm1OM="

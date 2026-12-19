@@ -1,0 +1,102 @@
+{{- if .Values.enabled }}
+{{- $hosts := list }}
+{{- range $name, $_ := .Values.instances }}
+{{- $hosts = append $hosts (printf "%s.lajas.tech" $name) }}
+{{- end }}
+apiVersion: cert-manager.io/v1
+kind: Certificate
+metadata:
+  name: vibepollo-access
+spec:
+  secretName: vibepollo-access-tls
+  issuerRef: {kind: ClusterIssuer, name: letsencrypt-prod}
+  privateKey: {algorithm: ECDSA, size: 256, rotationPolicy: Always}
+  dnsNames: {{ $hosts | toJson }}
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: vibepollo-access
+spec:
+  podSelector:
+    matchLabels: {app: vibepollo-access}
+  policyTypes: [Ingress, Egress]
+  ingress:
+    - from:
+        - ipBlock: {cidr: {{ required "set clientCIDR" .Values.clientCIDR | quote }}}
+      ports: [{protocol: TCP, port: 8443}]
+  egress:
+    {{- range .Values.instances }}
+    - to:
+        - ipBlock: {cidr: "{{ .ip }}/32"}
+      ports: [{protocol: TCP, port: {{ .port }}}]
+    {{- end }}
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: vibepollo-access
+spec:
+  replicas: 1
+  selector:
+    matchLabels: {app: vibepollo-access}
+  template:
+    metadata:
+      labels: {app: vibepollo-access}
+      annotations:
+        checksum/config: {{ include (print $.Template.BasePath "/configmap.yaml") . | sha256sum }}
+    spec:
+      automountServiceAccountToken: false
+      enableServiceLinks: false
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 10001
+        runAsGroup: 10001
+        fsGroup: 10001
+        seccompProfile: {type: RuntimeDefault}
+      containers:
+        - name: envoy
+          image: "{{ .Values.image.repository }}:{{ .Values.image.tag }}"
+          command: [/usr/local/bin/envoy]
+          args: ["--disable-hot-restart", "--concurrency", "1", "-c", /config/envoy.yaml]
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities: {drop: [ALL]}
+          ports:
+            - {name: https, containerPort: 8443}
+          readinessProbe:
+            tcpSocket: {port: https}
+            periodSeconds: 5
+          resources:
+            requests: {cpu: 20m, memory: 32Mi}
+            limits: {cpu: 500m, memory: 192Mi}
+          volumeMounts:
+            - {name: config, mountPath: /config, readOnly: true}
+            - {name: tls, mountPath: /tls, readOnly: true}
+      volumes:
+        - name: config
+          configMap: {name: vibepollo-access}
+        - name: tls
+          secret: {secretName: vibepollo-access-tls, defaultMode: 0440}
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: vibepollo-access
+  labels:
+    io.cilium/bgp-announce: "true"
+  annotations:
+    lbipam.cilium.io/ips: {{ .Values.loadBalancerIP | quote }}
+    # Pi-hole watches Services; the Cloudflare controller excludes this one.
+    external-dns.alpha.kubernetes.io/exclude: "true"
+    external-dns.alpha.kubernetes.io/hostname: {{ join "," $hosts | quote }}
+spec:
+  type: LoadBalancer
+  allocateLoadBalancerNodePorts: false
+  externalTrafficPolicy: Local
+  loadBalancerSourceRanges: [{{ .Values.clientCIDR | quote }}]
+  selector: {app: vibepollo-access}
+  ports:
+    - {name: https, port: 443, targetPort: https, protocol: TCP}
+{{- end }}

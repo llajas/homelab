@@ -1,6 +1,6 @@
 apiVersion: v2
 name: vibepollo-access
-description: External services and routes for VibePollo hosts
+description: Private HTTPS proxy for Vibepollo admin consoles
 type: application
 version: 0.0.0
-appVersion: "1.0.0"
+appVersion: "1.40.2"
