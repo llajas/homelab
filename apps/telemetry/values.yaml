@@ -53,7 +53,7 @@ app-template:
         app:
           image:
             repository: registry.lajas.tech/homelab-telemetry
-            tag: "0.0.92@sha256:02ca6ca2399543426b1fe60c81906dd19d3f17f70cbb37d18e81912f6297c4b8"
+            tag: "0.0.96@sha256:fe2bb43fa6e46557f28450b3d4ce4dc8b2445f35b699949e82015afaa5605034"
             pullPolicy: IfNotPresent
           env:
             API_CONSUMER_TOKENS:
