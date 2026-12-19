@@ -19,7 +19,7 @@ cleanuparr: {}
 recyclarr:
   image:
     repository: ghcr.io/recyclarr/recyclarr
-    tag: 8.8.1
+    tag: 9.2.0
   schedule: "@daily"
   sonarrUrl: http://plex-apps-sonarr.plex-apps.svc.cluster.local:8989
   radarrUrl: http://plex-apps-radarr.plex-apps.svc.cluster.local:7878
