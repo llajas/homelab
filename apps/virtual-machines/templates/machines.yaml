@@ -46,6 +46,7 @@ spec:
           interfaces:
             - name: default
               masquerade: {}
+              macAddress: {{ required "pin a unique MAC for guest network persistence" $vm.macAddress | quote }}
           disks:
             - name: root
               disk: {bus: virtio}
