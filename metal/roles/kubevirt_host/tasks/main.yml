@@ -1,0 +1,18 @@
+- name: Load virtual networking drivers on boot
+  ansible.builtin.copy:
+    dest: /etc/modules-load.d/kubevirt.conf
+    mode: "0644"
+    content: |
+      tun
+      vhost_net
+
+- name: Load virtual networking drivers now
+  ansible.builtin.command: "modprobe {{ item }}"
+  args:
+    creates: "/sys/module/{{ item }}"
+  loop: [tun, vhost_net]
+
+- name: Verify virtualization devices
+  ansible.builtin.command: "test -c {{ item }}"
+  changed_when: false
+  loop: [/dev/kvm, /dev/net/tun, /dev/vhost-net]

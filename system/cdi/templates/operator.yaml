@@ -1,0 +1,1 @@
+{{ .Files.Get "operator.yaml" | replace "kind: CustomResourceDefinition\nmetadata:\n  annotations:" "kind: CustomResourceDefinition\nmetadata:\n  annotations:\n    argocd.argoproj.io/sync-options: Prune=false,Delete=false" }}

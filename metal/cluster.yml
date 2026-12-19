@@ -19,6 +19,9 @@
   roles:
     - prerequisites
     - nfs_utils
+    - role: kubevirt_host
+      when: inventory_hostname in groups.get("workers", []) and not (virtual | default(false) | bool)
+      tags: [kubevirt_host]
     - k3s
     - automatic_upgrade
     - cronjobs
