@@ -122,7 +122,7 @@ openAi:
 
 ollama:
   apiUrl: "http://open-webui-ollama.open-webui.svc.cluster.local:11434"
-  model: "llama3.2-vision:11b"
+  model: "qwen3.5:9b-q4_K_M"
 
 # External API configuration (for enriching prompts with external data)
 externalApi:
