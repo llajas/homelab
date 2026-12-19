@@ -1,4 +1,6 @@
-overseerr: {}
+overseerr:
+  controller:
+    replicas: 0
 
 prowlarr: {}
 
