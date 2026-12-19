@@ -42,3 +42,6 @@ spec:
         - matchLabels: {cnpg.io/cluster: pg-lab}
       toPorts:
         - ports: [{port: "5432", protocol: TCP}, {port: "8000", protocol: TCP}]
+    - toCIDR: ["10.8.0.8/32"]
+      toPorts:
+        - ports: [{port: "9443", protocol: TCP}]

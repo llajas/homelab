@@ -37,3 +37,8 @@ spec:
       number: 1
       dataDurability: required
       failoverQuorum: true
+  plugins:
+    - name: barman-cloud.cloudnative-pg.io
+      isWALArchiver: true
+      parameters:
+        barmanObjectName: pg-lab-archive
