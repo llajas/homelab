@@ -1,0 +1,93 @@
+{{- define "woodpecker.ci8Match" -}}
+matchConstraints:
+  namespaceSelector:
+    matchLabels:
+      kubernetes.io/metadata.name: woodpecker
+  objectSelector:
+    matchLabels:
+      woodpecker-ci.org/org-id: "1"
+      woodpecker-ci.org/repo-id: "8"
+      woodpecker-ci.org/repo-forge-id: "36"
+      woodpecker-ci.org/forge-id: gitea
+      woodpecker-ci.org/step: validate
+  resourceRules:
+    - apiGroups: [""]
+      apiVersions: ["v1"]
+      operations: ["CREATE"]
+      resources: ["pods"]
+      scope: Namespaced
+matchConditions:
+  - name: agent
+    expression: request.userInfo.username == 'system:serviceaccount:woodpecker:woodpecker-agent'
+failurePolicy: Fail
+{{- end -}}
+{{- if and (eq .Release.Namespace "woodpecker") (eq .Release.Name "woodpecker") }}
+# Woodpecker 3.21 stamps the reserved numeric labels; keep label and SA overrides off.
+# ServiceAccount admission has already appended a projection. Cancel its specification
+# before the pod is persisted or a kubelet can request a token. Never touch the PVC.
+apiVersion: admissionregistration.k8s.io/v1
+kind: MutatingAdmissionPolicy
+metadata:
+  name: ci-8-no-token
+spec:
+  {{- include "woodpecker.ci8Match" . | nindent 2 }}
+  reinvocationPolicy: Never
+  mutations:
+    - patchType: JSONPatch
+      jsonPatch:
+        expression: >-
+          [JSONPatch{op: 'add', path: '/spec/automountServiceAccountToken', value: false}]
+    - patchType: JSONPatch
+      jsonPatch:
+        expression: >-
+          has(object.spec.volumes) && size(object.spec.volumes) == 2 &&
+          has(object.spec.volumes[0].persistentVolumeClaim) &&
+          object.spec.volumes[1].name.startsWith('kube-api-access-') &&
+          has(object.spec.volumes[1].projected) &&
+          object.spec.volumes[1].projected.sources.exists(s, has(s.serviceAccountToken)) &&
+          !has(object.spec.initContainers) && size(object.spec.containers) == 1 &&
+          has(object.spec.containers[0].volumeMounts) &&
+          size(object.spec.containers[0].volumeMounts) == 2 &&
+          object.spec.containers[0].volumeMounts[1].name == object.spec.volumes[1].name &&
+          object.spec.containers[0].volumeMounts[1].mountPath == '/var/run/secrets/kubernetes.io/serviceaccount'
+          ? [JSONPatch{op: 'remove', path: '/spec/containers/0/volumeMounts/1'},
+             JSONPatch{op: 'remove', path: '/spec/volumes/1'}]
+          : []
+---
+apiVersion: admissionregistration.k8s.io/v1
+kind: MutatingAdmissionPolicyBinding
+metadata:
+  name: ci-8-no-token
+spec:
+  policyName: ci-8-no-token
+---
+apiVersion: admissionregistration.k8s.io/v1
+kind: ValidatingAdmissionPolicy
+metadata:
+  name: ci-8-no-token
+  annotations:
+    argocd.argoproj.io/sync-wave: "-1"
+spec:
+  {{- include "woodpecker.ci8Match" . | nindent 2 }}
+  validations:
+    - expression: >-
+        object.spec.serviceAccountName == 'default' &&
+        has(object.spec.automountServiceAccountToken) && !object.spec.automountServiceAccountToken &&
+        !has(object.spec.initContainers) && size(object.spec.containers) == 1 &&
+        has(object.spec.volumes) && size(object.spec.volumes) == 1 &&
+        has(object.spec.volumes[0].persistentVolumeClaim) &&
+        has(object.spec.containers[0].volumeMounts) && size(object.spec.containers[0].volumeMounts) == 1 &&
+        object.spec.containers[0].volumeMounts[0].name == object.spec.volumes[0].name &&
+        object.spec.containers[0].volumeMounts[0].mountPath == '/woodpecker'
+      message: ci-8-no-token requires only the workspace PVC and no API token
+---
+apiVersion: admissionregistration.k8s.io/v1
+kind: ValidatingAdmissionPolicyBinding
+metadata:
+  name: ci-8-no-token
+  annotations:
+    argocd.argoproj.io/sync-wave: "-1"
+spec:
+  policyName: ci-8-no-token
+  validationActions: [Deny]
+{{- end }}
