@@ -47,6 +47,7 @@ grafana:
       allow_assign_grafana_admin: true
   persistence:
     enabled: true
+    size: 2Gi
     annotations:
       argocd.argoproj.io/sync-options: Replace=false
 
