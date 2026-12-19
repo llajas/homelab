@@ -1,6 +1,9 @@
 overseerr:
   controller:
     replicas: 0
+  persistence:
+    config:
+      size: 1Gi
 
 prowlarr: {}
 
