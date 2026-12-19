@@ -15,7 +15,7 @@ spec:
             chartPath: apps/plex-apps/charts/radarr
             hostname: radarr-4k.lajas.tech
             imageTag: version-7.0.3.10918
-            mediaDirectory: movies-4k
+            mediaDirectory: media/movies-4k
             oidcClientId: radarr-4k
             onePasswordItemId: rs2giyoizmf4lznoylgvpk2nt4
           - name: sonarr-4k
@@ -26,7 +26,7 @@ spec:
             chartPath: apps/plex-apps/charts/sonarr
             hostname: sonarr-4k.lajas.tech
             imageTag: develop-version-5.0.0.2997
-            mediaDirectory: tv-4k
+            mediaDirectory: media/tv-4k
             oidcClientId: sonarr-4k
             onePasswordItemId: 7gnbh36fyeo5c7z4ibhut7jlli
   template:
