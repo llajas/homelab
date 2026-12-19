@@ -53,7 +53,7 @@ app-template:
         app:
           image:
             repository: registry.lajas.tech/homelab-telemetry
-            tag: "0.0.70@sha256:e939cc34863605a9d99a3731f720038d2fa8d74a0bc36df8a35c88df7e41aa44"
+            tag: "0.0.74@sha256:2f5c7956d47fac205dedb1b1a0a295910b23cb140fa76c589de64ccfd2b23be6"
             pullPolicy: IfNotPresent
           env:
             API_CONSUMER_TOKENS:
@@ -68,6 +68,7 @@ app-template:
             ENABLE_SPEEDTEST: "true"
             HTTP_ADDR: ":8080"
             KUBERNETES_INTERVAL: 30s
+            PROMETHEUS_URL: http://monitoring-system-kube-pro-prometheus.monitoring-system.svc.cluster.local:9090
             UNIFI_BASE_URL: https://unifi-atx.lajas.tech
             UNIFI_INTERVAL: 5m
             UNIFI_LOOKBACK_DAYS: "30"

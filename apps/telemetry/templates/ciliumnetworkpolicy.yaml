@@ -27,6 +27,15 @@ spec:
   egress:
     - toEndpoints:
         - matchLabels:
+            k8s:io.kubernetes.pod.namespace: monitoring-system
+            k8s:app.kubernetes.io/name: prometheus
+            k8s:operator.prometheus.io/name: monitoring-system-kube-pro-prometheus
+      toPorts:
+        - ports:
+            - port: "9090"
+              protocol: TCP
+    - toEndpoints:
+        - matchLabels:
             k8s:io.kubernetes.pod.namespace: dumpster-fire
             k8s:app.kubernetes.io/instance: dumpster-fire
             k8s:app.kubernetes.io/name: dumpster-fire
