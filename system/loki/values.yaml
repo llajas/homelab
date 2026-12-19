@@ -1,6 +1,17 @@
 loki:
   # Deployment mode: SingleBinary for homelab (small scale, up to a few tens of GB/day)
   deploymentMode: SingleBinary
+  # Reserve the GPU node for inference; bound the disposable chunk cache on metal.
+  chunksCache:
+    allocatedMemory: 3072
+    affinity:
+      nodeAffinity:
+        requiredDuringSchedulingIgnoredDuringExecution:
+          nodeSelectorTerms:
+            - matchExpressions:
+                - key: kubernetes.io/hostname
+                  operator: NotIn
+                  values: [virtual0]
 
   # Loki configuration
   loki:

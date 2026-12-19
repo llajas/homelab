@@ -23,6 +23,11 @@ ollama:
         - gpt-oss:20b
         - qwen3.6:35b-a3b
         - nomic-embed-text
+  resources:
+    requests:
+      memory: 6Gi
+    limits:
+      memory: 7Gi
   runtimeClassName: nvidia
   ingress:
     enabled: false
@@ -39,6 +44,10 @@ ollama:
         hosts:
           - *ollamahost
   extraEnv:
+    - name: OLLAMA_NUM_PARALLEL
+      value: "1"
+    - name: OLLAMA_MAX_LOADED_MODELS
+      value: "2"
     - name: NVIDIA_VISIBLE_DEVICES
       value: "all"
     - name: NVIDIA_DRIVER_CAPABILITIES
