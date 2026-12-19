@@ -1,0 +1,40 @@
+{{- if and .Values.orchestrator.enabled .Values.orchestrator.prometheusServiceMonitor.enabled }}
+apiVersion: monitoring.coreos.com/v1
+kind: PrometheusRule
+metadata:
+  name: {{ .Release.Name }}-playback
+  namespace: {{ .Release.Namespace }}
+  labels:
+    release: monitoring-system
+spec:
+  groups:
+    - name: clusterplex.playback
+      rules:
+        - alert: ClusterPlexNoWorkers
+          expr: (max(workers_active{job="clusterplex-orchestrator"}) or vector(0)) < 1
+          for: 5m
+          labels: {severity: warning}
+          annotations:
+            summary: No ClusterPlex worker registered or orchestrator metrics missing
+        - alert: ClusterPlexJobFailures
+          expr: |
+            sum(increase(jobs_failed{job="clusterplex-orchestrator"}[15m])) >= 3
+            and sum(increase(jobs_failed{job="clusterplex-orchestrator"}[15m]))
+              > 0.2 * sum(increase(jobs_posted{job="clusterplex-orchestrator"}[15m]))
+          for: 2m
+          labels: {severity: warning}
+          annotations:
+            summary: At least three ClusterPlex failures and over 20% of posted volume in 15 minutes
+        - alert: PlexSustainedBuffering
+          expr: sum(tautulli_sessions{job="telemetry",dimension="state",value="buffering"}) > 0
+          for: 5m
+          labels: {severity: warning}
+          annotations:
+            summary: Plex has reported buffering continuously for five minutes
+        - alert: PlexConnectivityLost
+          expr: (max(tautulli_plex_up{job="telemetry"}) or vector(0)) < 1
+          for: 5m
+          labels: {severity: warning}
+          annotations:
+            summary: Tautulli cannot confirm Plex identity or telemetry is missing
+{{- end }}
