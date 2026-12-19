@@ -31,10 +31,43 @@ spec:
           labels: {severity: warning}
           annotations:
             summary: Plex has reported buffering continuously for five minutes
+        # Count successful probe types, not pods; a rollout can overlap two targets.
+        - record: plex:tautulli_probes_ok:sum
+          expr: |
+            (max(tautulli_activity_up{job="telemetry"}) or vector(0))
+            + (max(tautulli_history_up{job="telemetry"}) or vector(0))
+            + (max(tautulli_libraries_up{job="telemetry"}) or vector(0))
         - alert: PlexConnectivityLost
-          expr: (max(tautulli_plex_up{job="telemetry"}) or vector(0)) < 1
+          expr: |
+            max(tautulli_plex_up{job="telemetry"}) == 0
+            and on() plex:tautulli_probes_ok:sum == 3
           for: 5m
           labels: {severity: warning}
           annotations:
-            summary: Tautulli cannot confirm Plex identity or telemetry is missing
+            summary: Tautulli cannot confirm Plex identity but other probes are healthy
+        - alert: TautulliCollectorFailed
+          expr: |
+            plex:tautulli_probes_ok:sum < 3
+            or on() (count(tautulli_plex_up{job="telemetry"}) or vector(0)) == 0
+          for: 15m
+          labels: {severity: warning}
+          annotations:
+            summary: Tautulli collection failed or a required probe is missing for 15 minutes
+        # Zero means no successful fetch yet; failed initial polls use the collector alert.
+        - alert: TautulliLibraryStale
+          expr: |
+            time() - max(tautulli_libraries_last_success_timestamp_seconds{job="telemetry"} > 0) >= 1800
+            unless on() ALERTS{alertname="TautulliCollectorFailed",alertstate="firing"}
+          labels: {severity: warning}
+          annotations:
+            summary: No successful Tautulli library refresh in 30 minutes
+        # 10s stats, 30s scrape. Compare fresh workers with registrations to ignore removed ordinals.
+        - alert: ClusterPlexWorkerStatsStale
+          expr: |
+            max(workers_active{job="clusterplex-orchestrator"}) >
+            (count(max by (worker_name) (worker_last_stats_timestamp_seconds{job="clusterplex-orchestrator"}) > time() - 90) or vector(0))
+          for: 2m
+          labels: {severity: warning}
+          annotations:
+            summary: Fewer fresh ClusterPlex heartbeats than registered workers
 {{- end }}
