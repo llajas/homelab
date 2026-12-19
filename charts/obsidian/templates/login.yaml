@@ -105,8 +105,13 @@ kind: HTTPRoute
 metadata: {name: browser}
 spec:
   parentRefs:
-    - {name: public-gateway, namespace: kube-system, sectionName: https}
+    - group: gateway.networking.k8s.io
+      kind: Gateway
+      name: public-gateway
+      namespace: kube-system
+      sectionName: https
   hostnames: [{{ $host | quote }}]
   rules:
-    - backendRefs: [{name: login, port: 4180}]
+    - matches: [{path: {type: PathPrefix, value: /}}]
+      backendRefs: [{group: '', kind: Service, name: login, port: 4180, weight: 1}]
 {{- end }}

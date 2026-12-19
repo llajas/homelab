@@ -31,7 +31,26 @@ class Chart(unittest.TestCase):
             self.assertEqual(len(resources),len(objs))
             route = resources['HTTPRoute','browser']['spec']
             self.assertEqual(route['hostnames'],[name+'.lajas.tech'])
-            self.assertEqual(route['rules'],[{'backendRefs':[{'name':'login','port':4180}]}])
+            # Match admitted lists exactly: omitted defaults trigger continuous Argo self-heal.
+            self.assertEqual(route['parentRefs'], [{
+                'group': 'gateway.networking.k8s.io', 'kind': 'Gateway', 'name': 'public-gateway',
+                'namespace': 'kube-system', 'sectionName': 'https',
+            }])
+            self.assertEqual(route['rules'], [{
+                'matches': [{'path': {'type': 'PathPrefix', 'value': '/'}}],
+                'backendRefs': [{'group': '', 'kind': 'Service', 'name': 'login', 'port': 4180, 'weight': 1}],
+            }])
+            identity = resources['ExternalSecret', 'browser-identity']['spec']
+            self.assertEqual(identity['refreshInterval'], '1h')
+            self.assertEqual(identity['target'], {
+                'name': 'browser-identity', 'creationPolicy': 'Owner', 'deletionPolicy': 'Retain',
+            })
+            self.assertEqual(identity['data'], [
+                {'secretKey': field, 'remoteRef': {
+                    'key': name + '-' + suffix, 'property': 'password', 'conversionStrategy': 'Default',
+                    'decodingStrategy': 'None', 'metadataPolicy': 'None',
+                }} for field, suffix in [('client', 'oidc-client-secret'), ('owner', 'owner')]
+            ])
             proxy = resources['Deployment','login']['spec']['template']['spec']
             args = proxy['containers'][0]['args']
             for arg in ['--oidc-email-claim=sub','--authenticated-emails-file=/session/owner','--code-challenge-method=S256','--redirect-url=https://'+name+'.lajas.tech/oauth2/callback','--insecure-oidc-skip-nonce=false']:
