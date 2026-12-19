@@ -63,6 +63,8 @@ Neither CA is stored in Git, and no Cloudflare certificate or route is used.
 
 ## Connect the CLI
 
+See the [isolated OpenCode pilot](pilot/README.md) for attach, local inference and the 1Password check.
+
 The CLI binary is installed from the dotfiles `.chezmoiexternal.yaml`. For the
 private hostname, Pi-hole DNS, and headless CloudKey/Mac browser setup, see the
 [OpenShell CLI access how-to](../../docs/how-to-guides/openshell-cli-access.md)

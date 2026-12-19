@@ -1,0 +1,19 @@
+id: gitea-check
+display_name: Gitea identity check
+description: Verify provider substitution without repository access
+category: source_control
+credentials:
+  - name: api_token
+    description: Gitea read-only user token
+    env_vars: [GITEA_TOKEN]
+    required: true
+    auth_style: header
+    header_name: authorization
+endpoints:
+  - host: git.lajas.tech
+    port: 443
+    protocol: rest
+    enforcement: enforce
+    rules:
+      - allow: {method: GET, path: /api/v1/user}
+binaries: [/usr/bin/curl]
