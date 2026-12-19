@@ -16,10 +16,10 @@ class Chart(unittest.TestCase):
         names = [row['instance'] for row in instances]
         self.assertEqual(len(set(names)), len(names))
         self.assertIn('obsidian', names)
-        for row in instances + [{'instance': 'obsidian-test', 'plugin': 'false'}]:
+        for row in instances + [{'instance': 'obsidian-test', 'plugin': 'false', 'clientNamespace': ''}]:
             name = row['instance']
             params = spec['template']['spec']['source']['helm']['parameters']
-            opts = [arg for x in params for arg in ('--set', x['name'] + '=' + x['value'].replace('{{.plugin}}', row['plugin']).replace('{{.browser}}', row.get('browser','false')))]
+            opts = [arg for x in params for arg in ('--set', x['name'] + '=' + x['value'].replace('{{.clientNamespace}}', row['clientNamespace']).replace('{{.plugin}}', row['plugin']).replace('{{.browser}}', row.get('browser','false')))]
             if row.get('browser') != 'true':
                 pilot = list(yaml.safe_load_all(sp.check_output(['helm','template',name,str(chart),'-n',name,*opts])))
                 self.assertFalse(any(o['kind'] in ('HTTPRoute','ExternalSecret') for o in pilot))
@@ -67,6 +67,16 @@ class Chart(unittest.TestCase):
                 for c in s['containers']+s['initContainers']:
                     self.assertRegex(c['image'],r'@sha256:[0-9a-f]{64}$')
             active = row['plugin']=='true'
+            caller = name == 'obsidian'
+            self.assertEqual(row['clientNamespace'], 'hermes-agent' if caller else '')
+            self.assertEqual(('OnePasswordItem','mcp-caller') in resources, caller)
+            if caller:
+                mcp = next(c for c in pod['containers'] if c['name']=='mcp')
+                self.assertIn({'name':'WRITES','value':'false'}, mcp['env'])
+                rules = resources['CiliumNetworkPolicy','desktop']['spec']['ingress']
+                self.assertEqual(rules[1:], [{'fromEndpoints':[{'matchLabels':{
+                    'k8s:io.kubernetes.pod.namespace':'hermes-agent','k8s:obsidian-client':name}}],
+                    'toPorts':[{'ports':[{'port':'8443','protocol':'TCP'}]}]}])
             self.assertEqual(('Service','mcp') in resources,active)
             self.assertEqual(any(c['name']=='mcp' for c in pod['containers']),active)
             self.assertEqual(resources['PersistentVolumeClaim','profile']['metadata']['annotations']['argocd.argoproj.io/sync-options'],'Prune=false,Delete=false')

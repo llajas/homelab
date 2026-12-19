@@ -11,6 +11,7 @@ spec:
         elements:
           - instance: obsidian
             plugin: 'true'
+            clientNamespace: hermes-agent
             # obsidian.lajas.tech: publish only after the private client and owner are applied.
             browser: 'true'
   template:
@@ -32,6 +33,8 @@ spec:
               value: '{{.browser}}'
             - name: mcp.enabled
               value: '{{.plugin}}'
+            - name: mcp.clientNamespace
+              value: '{{.clientNamespace}}'
       syncPolicy:
         automated:
           prune: true
