@@ -15,7 +15,7 @@ validation:
 # truthiness only when a feature's BASE_URL override is set.
 llm:
   baseUrl: http://open-webui-ollama.open-webui.svc.cluster.local:11434/v1
-  chatModel: "qwen3.6:35b-a3b"
+  chatModel: "qwen3.5:9b-q4_K_M"
   embeddingModel: "nomic-embed-text"
   # Every text-generation feature Honcho has; each defaults to openai/gpt-5.4-mini
   # and must be redirected individually -- there is no single global override.
