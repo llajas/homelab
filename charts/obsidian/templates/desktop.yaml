@@ -1,6 +1,9 @@
 {{- $python := printf "%s:%s" .Values.python.repository .Values.python.tag -}}
 {{- define "obsidian.startup" -}}
 {{ (.Files.Glob "files/*").AsConfig }}
+{{- if .Values.sync.enabled }}
+{{ (.Files.Glob "hosted/*").AsConfig }}
+{{- end }}
 {{- if .Values.git.enabled }}
 passwd: |
   root:x:0:0:root:/root:/bin/sh
@@ -9,6 +12,16 @@ passwd: |
 {{- end -}}
 {{- $mcp := .Values.mcp.enabled -}}
 {{- $startup := include "obsidian.startup" . -}}
+{{- if not (kindIs "bool" .Values.sync.enabled) }}{{ fail "sync.enabled must be boolean" }}{{ end -}}
+{{- if .Values.sync.enabled }}
+{{- if .Values.git.enabled }}{{ fail "cannot combine snapshot and sync" }}{{ end }}
+apiVersion: onepassword.com/v1
+kind: OnePasswordItem
+metadata: {name: vault-sync}
+spec:
+  itemPath: vaults/{{ .Values.onePasswordVault }}/items/homelab-{{ .Release.Name }}-vault-sync
+---
+{{ end -}}
 apiVersion: v1
 kind: PersistentVolumeClaim
 metadata:
@@ -76,7 +89,17 @@ spec:
         {{- end }}
         - name: initialize
           image: {{ $python }}
+          {{- if .Values.sync.enabled }}
+          command: [sh, -ec]
+          args:
+            - |
+              python -B /scripts/init.py /config /settings /runtime "$1"
+              exec python -B /scripts/plugin.py /settings
+            - initialize
+            - {{ $mcp | quote }}
+          {{- else }}
           command: [python, -B, /scripts/init.py, /config, /settings, /runtime, {{ $mcp | quote }}]
+          {{- end }}
           securityContext: &restricted
             runAsNonRoot: true
             runAsUser: 1000
@@ -115,7 +138,14 @@ spec:
             limits: {cpu: '2', memory: 3Gi}
           volumeMounts:
             - {name: profile, mountPath: /config}
+            {{- if .Values.sync.enabled }}
+            - {name: settings, mountPath: /config/Vault/.obsidian-hosted}
+            - {name: fallback, mountPath: /config/Vault/.obsidian}
+            - {name: identity, mountPath: /identity, readOnly: true}
+            - {name: startup, mountPath: /hosted, readOnly: true}
+            {{- else }}
             - {name: settings, mountPath: /config/Vault/.obsidian}
+            {{- end }}
             - {name: shm, mountPath: /dev/shm}
         {{- if $mcp }}
         - name: mcp
@@ -139,6 +169,18 @@ spec:
           configMap: {name: startup}
         - name: profile
           persistentVolumeClaim: {claimName: profile}
+        {{- if .Values.sync.enabled }}
+        - name: fallback
+          emptyDir: {medium: Memory, sizeLimit: 16Mi}
+        - name: identity
+          secret:
+            secretName: vault-sync
+            defaultMode: 0440
+            items:
+              - {key: repository, path: repository}
+              - {key: privateKey, path: privateKey}
+              - {key: knownHosts, path: knownHosts}
+        {{- end }}
         - name: shm
           emptyDir: {medium: Memory, sizeLimit: 1Gi}
         - name: settings
