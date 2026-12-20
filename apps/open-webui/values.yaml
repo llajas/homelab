@@ -27,7 +27,7 @@ ollama:
     requests:
       memory: 6Gi
     limits:
-      memory: 7Gi
+      memory: 8Gi
   runtimeClassName: nvidia
   ingress:
     enabled: false
