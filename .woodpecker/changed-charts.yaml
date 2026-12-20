@@ -4,6 +4,7 @@ when:
       include:
         - "{ai,apps,bootstrap,platform,system}/*/**"
         - charts/obsidian/**
+        - charts/external-dns-unifi/**
         - renovate.json5
         - ci/changed-charts.sh
         - .woodpecker/changed-charts.yaml
