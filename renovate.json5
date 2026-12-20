@@ -97,6 +97,18 @@
       "platformAutomerge": false
     },
     {
+      "matchManagers": ["helm-values"],
+      "matchFileNames": ["apps/guacamole/values.yaml"],
+      "matchDatasources": ["docker"],
+      "matchPackageNames": ["registry.lajas.tech/guacamole-runtime", "registry.lajas.tech/guacamole-gateway"],
+      "versioning": "semver",
+      "pinDigests": true,
+      "groupName": "Guacamole runtimes",
+      "groupSlug": "guacamole-runtimes",
+      "minimumGroupSize": 2,
+      "automerge": false
+    },
+    {
       "matchFileNames": ["apps/clusterplex/values.yaml"],
       "matchPackageNames": ["registry.lajas.tech/clusterplex-orchestrator"],
       "groupName": "ClusterPlex fork",
