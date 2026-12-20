@@ -41,3 +41,9 @@ spec:
       number: 1
       dataDurability: required
       failoverQuorum: true
+  plugins:
+    - name: barman-cloud.cloudnative-pg.io
+      enabled: true
+      isWALArchiver: true
+      parameters:
+        barmanObjectName: pg-guacamole-archive

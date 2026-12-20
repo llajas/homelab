@@ -77,4 +77,4 @@ observability:
     - namespace: cnpg-guacamole
       name: pg-guacamole
       instances: 3
-      backups: false
+      backups: true
