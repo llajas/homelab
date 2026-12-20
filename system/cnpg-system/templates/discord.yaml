@@ -17,6 +17,16 @@ spec:
       - {name: alertname, matchType: '=~', value: '^CNPG(OperatorUnavailable|OperatorDegraded|PrimaryUnavailable|RedundancyDegraded|ReplicationLag|StoragePressure|BackupStale|WALArchiveStalled)$'}
   receivers:
     - name: discord-infrastructure
+      {{- if eq .Values.keepMirror true }}
+      webhookConfigs:
+        - url: https://keep.lajas.tech/backend/alerts/event/prometheus
+          sendResolved: true
+          httpConfig:
+            followRedirects: false
+            basicAuth:
+              username: {name: keep-protocol, key: username}
+              password: {name: keep-alert-ingest, key: password}
+      {{- end }}
       discordConfigs:
         - apiURL: {name: grafana-onepassword, key: credential}
           sendResolved: true

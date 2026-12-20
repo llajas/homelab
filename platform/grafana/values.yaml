@@ -6,6 +6,57 @@ onepassword:
   oidcItemTitle: "homelab-kanidm-grafana-oidc-client-secret"
 
 grafana:
+  keepStage: false
+  keepMirror: false
+  keepRemoveContact: false
+  keepUnraid: false
+  keepKubernetes: false
+  # Grafana stores custom webhook headers as ordinary settings. Inject only
+  # on the fixed outbound TLS hop, never in the contact or its exports.
+  extraContainers: |
+    {{- if eq .Values.keepMirror true }}
+    - name: keep-header
+      image: caddy:2.11.9-alpine@sha256:003a97808e781aa9f7e75cc2f43d34d461099031faf5e20faefb9f61126836f0
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 65532
+        allowPrivilegeEscalation: false
+        readOnlyRootFilesystem: true
+        capabilities: {drop: [ALL]}
+      resources:
+        requests: {cpu: 5m, memory: 24Mi}
+        limits: {memory: 96Mi}
+      env:
+        - name: KEEP_KEY
+          valueFrom:
+            secretKeyRef: {name: keep-alert-ingest, key: password}
+      command: [/bin/sh, -ec]
+      args:
+        - |
+          exec caddy run --adapter caddyfile --config - <<'EOF'
+          {
+            admin off
+            persist_config off
+            auto_https off
+          }
+          :19218 {
+            bind 127.0.0.1
+            @event {
+              method POST
+              path /grafana
+            }
+            handle @event {
+              rewrite * /backend/alerts/event/grafana?
+              reverse_proxy https://keep.lajas.tech {
+                header_up Host keep.lajas.tech
+                header_up X-API-KEY {env.KEEP_KEY}
+                header_down -Location
+              }
+            }
+            respond 404
+          }
+          EOF
+    {{- end }}
   deploymentStrategy:
     type: Recreate
   ingress:
@@ -174,7 +225,7 @@ grafana:
                 host: unraid
               isPaused: false
               notification_settings:
-                receiver: Discord
+                receiver: 'Discord{{ if eq .Values.keepUnraid true }} + Keep{{ end }}'
             - uid: loki-gateway-unavailable
               title: Loki Gateway Unavailable
               condition: C

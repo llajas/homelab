@@ -25,7 +25,7 @@ data:
               summary: Honcho deriver logged a terminal processing error in the last 10 minutes.
               description: Check failed queue IDs and Ollama availability. Confirm source and conclusion links before retrying a specific job.
             notification_settings:
-              receiver: Discord
+              receiver: {{ ternary "Discord + Keep" "Discord" (eq .Values.keepMirror true) }}
             data:
               - refId: A
                 datasourceUid: P8E80F9AEF21F6940
