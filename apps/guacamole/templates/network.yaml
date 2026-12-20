@@ -31,12 +31,13 @@ spec:
             k8s:io.kubernetes.pod.namespace: kanidm
             k8s:app.kubernetes.io/name: kanidm-http-bridge
       toPorts: [{ports: [{port: '8080', protocol: TCP}]}]
+{{- if eq $service "portal" }}
+    # Preserve the existing manual connection allowance independently of discovery.
     - toEndpoints:
         - matchLabels:
             k8s:io.kubernetes.pod.namespace: virtual-machines
             k8s:guest: arch-desktop
       toPorts: [{ports: [{port: "3389", protocol: TCP}]}]
-{{- if eq $service "portal" }}
     - toEndpoints:
         - matchLabels:
             k8s:io.kubernetes.pod.namespace: cnpg-guacamole

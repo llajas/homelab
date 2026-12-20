@@ -8,14 +8,20 @@ data:
   bootstrap.sql: |
 {{ .Files.Get "files/bootstrap.sql" | indent 4 }}
   guac-manifest.json: |
-    {"guacamoleVersion":"{{ .Chart.AppVersion }}","name":"Arch launcher","namespace":"arch-link","html":["arch.html"]}
-  arch.html: |
+    {"guacamoleVersion":"{{ .Chart.AppVersion }}","name":"KubeVirt guests","namespace":"kubevirt-guests","html":["guests.html"],"js":["guests.js"]}
+  guests.js: |
+{{ .Files.Get "files/guests.js" | indent 4 }}
+  inventory.mjs: |
+{{ .Files.Get "files/inventory.mjs" | indent 4 }}
+  catalog.mjs: |
+{{ .Files.Get "files/catalog.mjs" | indent 4 }}
+  guests.html: |
     <meta name="before" content=".home-view .all-connections">
-    <p><a href="https://vm.lajas.tech/" rel="noreferrer" target="_blank">Arch desktop (RDP)</a></p>
+    <section><h3>KubeVirt</h3><kubevirt-guests></kubevirt-guests></section>
   private.sh: |
     # Only the local authenticated proxy may assert an identity. Never log tunnel URLs.
     xml="$CATALINA_BASE/conf/server.xml"
     sed -i -e "s/%r/%m/g" -e 's/<Connector port="8080"/<Connector address="127.0.0.1" port="8080"/' "$xml" || exit 1
     grep -q '<Connector address="127.0.0.1" port="8080"' "$xml" || exit 1
-    jar cf "$GUACAMOLE_HOME/extensions/arch-link.jar" -C /app guac-manifest.json -C /app arch.html || exit 1
+    jar cf "$GUACAMOLE_HOME/extensions/kubevirt-guests.jar" -C /app guac-manifest.json -C /app guests.html -C /app guests.js || exit 1
 {{- end }}

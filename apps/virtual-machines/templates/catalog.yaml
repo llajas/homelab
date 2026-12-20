@@ -1,0 +1,43 @@
+{{- $guests := dict }}
+{{- range $name, $vm := .Values.machines }}
+{{- $a := $vm.access | default dict }}
+{{- $g := $a.guacamole | default dict }}
+{{- if eq ($g.enabled | default false) true }}
+{{- if not (and (regexMatch "^[a-z]([a-z0-9-]*[a-z0-9])?$" $name) (le (len $name) 63)) }}{{ fail "invalid guest Service name" }}{{ end }}
+{{- $entry := dict "hostname" $a.hostname }}
+{{- if $g.sshUser }}
+{{- if not (and (eq $a.ssh true) (regexMatch "^[a-z_][a-z0-9_-]*$" $g.sshUser)) }}{{ fail "invalid native SSH configuration" }}{{ end }}
+{{- $_ := set $entry "sshUser" $g.sshUser }}
+{{- end }}
+{{- if $g.rdpUser }}
+{{- if not (and (eq $a.rdp true) (regexMatch "^[a-zA-Z0-9_][a-zA-Z0-9_.-]*$" $g.rdpUser) (has $g.rdpSecurity (list "tls" "nla"))) }}{{ fail "invalid browser RDP configuration" }}{{ end }}
+{{- if not (regexMatch "^sha256:([0-9A-Fa-f]{2}:){31}[0-9A-Fa-f]{2}$" ($g.fingerprint | default "")) }}{{ fail "pin the RDP certificate" }}{{ end }}
+{{- $_ := set $entry "rdp" (dict "username" $g.rdpUser "security" $g.rdpSecurity "cert-fingerprints" $g.fingerprint) }}
+---
+apiVersion: cilium.io/v2
+kind: CiliumNetworkPolicy
+metadata:
+  name: browser-{{ $name }}
+  namespace: guacamole
+spec:
+  endpointSelector: {matchLabels: {app: guacamole}}
+  egress:
+    - toEndpoints:
+        - matchLabels:
+            k8s:io.kubernetes.pod.namespace: virtual-machines
+            k8s:kubevirt.io: virt-launcher
+            k8s:guest: {{ $name | quote }}
+      toPorts: [{ports: [{port: "3389", protocol: TCP}]}]
+{{- end }}
+{{- if not (or $g.rdpUser $g.sshUser) }}{{ fail "choose a Guacamole access method" }}{{ end }}
+{{- $_ := set $guests $name $entry }}
+{{- end }}
+{{- end }}
+---
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: guest-catalog
+  namespace: guacamole
+data:
+  guests.json: {{ $guests | toJson | quote }}

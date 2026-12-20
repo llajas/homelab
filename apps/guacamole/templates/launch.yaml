@@ -3,6 +3,8 @@ apiVersion: v1
 kind: ConfigMap
 metadata: {name: launch}
 data:
+  catalog.mjs: |
+{{ .Files.Get "files/catalog.mjs" | indent 4 }}
   launch.mjs: |
 {{ .Files.Get "files/launch.mjs" | indent 4 }}
   private.sh: |

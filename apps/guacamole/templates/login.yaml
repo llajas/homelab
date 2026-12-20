@@ -105,6 +105,7 @@ spec:
             - --authenticated-emails-file=/session/owner
             - --http-address=0.0.0.0:4180
 {{- if $portal }}
+            - --upstream=http://127.0.0.1:3100/kubevirt/
             - --upstream=http://127.0.0.1:8080/
 {{- else }}
             - --upstream=http://127.0.0.1:3000/
@@ -145,6 +146,18 @@ spec:
           volumeMounts:
             - {name: app, mountPath: /app, readOnly: true}
             - {name: key, mountPath: /key, readOnly: true}
+            - {name: inventory, mountPath: /inventory, readOnly: true}
+{{- else }}
+        - name: inventory
+          image: {{ $.Values.node }}
+          command: [node, /app/inventory.mjs]
+          securityContext: *locked
+          resources:
+            requests: {cpu: 5m, memory: 32Mi}
+            limits: {memory: 96Mi}
+          volumeMounts:
+            - {name: app, mountPath: /app, readOnly: true}
+            - {name: inventory, mountPath: /inventory, readOnly: true}
 {{- end }}
         - name: web
           image: {{ $.Values.web }}
@@ -200,6 +213,8 @@ spec:
             requests: {cpu: 100m, memory: 64Mi}
             limits: {cpu: "1", memory: 512Mi}
       volumes:
+        - name: inventory
+          configMap: {name: guest-catalog, optional: true}
         - name: app
 {{- if $portal }}
           configMap: {name: portal}
