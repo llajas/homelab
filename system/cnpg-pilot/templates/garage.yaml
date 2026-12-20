@@ -1,8 +1,0 @@
-apiVersion: onepassword.com/v1
-kind: OnePasswordItem
-metadata:
-  name: pg-lab-s3
-  annotations:
-    argocd.argoproj.io/sync-wave: "-2"
-spec:
-  itemPath: vaults/z3emsr5qi5xqk33wthv5fpmfqa/items/q7reeliyphy7bdgbyk44ngqc4m

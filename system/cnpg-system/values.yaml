@@ -9,7 +9,7 @@ cloudnative-pg:
     clusterWide: false
     data:
       # Discover CNPG-I plugin Services in the operator namespace as well.
-      WATCH_NAMESPACE: cnpg-pilot,cnpg-system,cnpg-planka,cnpg-guacamole
+      WATCH_NAMESPACE: cnpg-atuin,cnpg-system,cnpg-planka,cnpg-guacamole
   resources:
     requests: {cpu: 100m, memory: 256Mi}
   podDisruptionBudget:
@@ -44,7 +44,7 @@ plugin-barman-cloud:
   rbac:
     create: false # One Role per database namespace, not a ClusterRole.
   additionalEnv:
-    - {name: WATCH_NAMESPACE, value: "cnpg-pilot,cnpg-planka,cnpg-guacamole"}
+    - {name: WATCH_NAMESPACE, value: "cnpg-atuin,cnpg-planka,cnpg-guacamole"}
   resources:
     requests: {cpu: 50m, memory: 128Mi}
   affinity:
