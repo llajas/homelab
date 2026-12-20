@@ -7,6 +7,14 @@ metadata:
   labels:
     {{- include "nas-dependency-operator.labels" . | nindent 4 }}
 rules:
+  {{- if and .Values.metrics.enabled .Values.metrics.secure }}
+  - apiGroups: [authentication.k8s.io]
+    resources: [tokenreviews]
+    verbs: [create]
+  - apiGroups: [authorization.k8s.io]
+    resources: [subjectaccessreviews]
+    verbs: [create]
+  {{- end }}
   # Core resources
   - apiGroups:
       - ""
@@ -64,6 +72,9 @@ rules:
       - patch
       - update
       - watch
+  - apiGroups: [apps]
+    resources: [replicasets]
+    verbs: [list]
   # NASDependency CRD
   - apiGroups:
       - homelab.llajas.io
@@ -97,21 +108,8 @@ rules:
       - argoproj.io
     resources:
       - appprojects
-    verbs:
-      - get
-      - list
-      - patch
-      - update
-      - watch
-  - apiGroups:
-      - argoproj.io
-    resources:
-      - applications
-    verbs:
-      - get
-      - list
-      - update
-      - watch
+    resourceNames: [default]
+    verbs: [get, patch]
   {{- end }}
 ---
 apiVersion: rbac.authorization.k8s.io/v1
@@ -142,14 +140,8 @@ rules:
       - ""
     resources:
       - configmaps
-    verbs:
-      - get
-      - list
-      - watch
-      - create
-      - update
-      - patch
-      - delete
+    resourceNames: [nas-share-health]
+    verbs: [get]
   - apiGroups:
       - coordination.k8s.io
     resources:

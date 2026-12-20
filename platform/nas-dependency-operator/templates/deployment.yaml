@@ -1,11 +1,18 @@
 apiVersion: apps/v1
 kind: Deployment
 metadata:
+  annotations:
+    argocd.argoproj.io/sync-wave: "1"
   name: {{ include "nas-dependency-operator.fullname" . }}-controller-manager
   namespace: {{ .Release.Namespace }}
   labels:
     {{- include "nas-dependency-operator.labels" . | nindent 4 }}
 spec:
+  {{- if .Values.release.agent }}
+  strategy:
+    type: Recreate
+    rollingUpdate: null
+  {{- end }}
   replicas: {{ .Values.replicaCount }}
   selector:
     matchLabels:
@@ -27,6 +34,12 @@ spec:
       securityContext:
         {{- toYaml .Values.podSecurityContext | nindent 8 }}
       terminationGracePeriodSeconds: 10
+      {{- if and .Values.release.agent .Values.metrics.enabled .Values.metrics.secure .Values.metrics.tlsSecret }}
+      volumes:
+        - name: metrics-tls
+          secret:
+            secretName: {{ .Values.metrics.tlsSecret | quote }}
+      {{- end }}
       containers:
         - name: manager
           image: "{{ .Values.image.repository }}:{{ .Values.image.tag | default .Chart.AppVersion }}"
@@ -39,6 +52,9 @@ spec:
             - --metrics-bind-address={{ .Values.metrics.bindAddress }}
             {{- if .Values.metrics.secure }}
             - --metrics-secure=true
+            {{- if and .Values.release.agent .Values.metrics.tlsSecret }}
+            - --metrics-cert-path=/metrics-tls
+            {{- end }}
             {{- else }}
             - --metrics-secure=false
             {{- end }}
@@ -63,6 +79,12 @@ spec:
               value: {{ .Values.notifyWebhook.authToken | quote }}
               {{- end }}
           {{- end }}
+          {{- if and .Values.release.agent .Values.metrics.enabled .Values.metrics.secure .Values.metrics.tlsSecret }}
+          volumeMounts:
+            - name: metrics-tls
+              mountPath: /metrics-tls
+              readOnly: true
+          {{- end }}
           securityContext:
             {{- toYaml .Values.securityContext | nindent 12 }}
           ports:
@@ -71,7 +93,7 @@ spec:
               protocol: TCP
             {{- if .Values.metrics.enabled }}
             - name: metrics
-              containerPort: 8443
+              containerPort: {{ required "metrics.bindAddress must end in :port" (regexFind "[0-9]+$" .Values.metrics.bindAddress) | int }}
               protocol: TCP
             {{- end }}
             {{- if .Values.notifyWebhook.enabled }}
@@ -97,9 +119,20 @@ spec:
       nodeSelector:
         {{- toYaml . | nindent 8 }}
       {{- end }}
+      {{- if .Values.release.agent }}
+      affinity:
+        nodeAffinity:
+          requiredDuringSchedulingIgnoredDuringExecution:
+            nodeSelectorTerms:
+              - matchExpressions:
+                  - key: kubernetes.io/hostname
+                    operator: In
+                    values: [metal2, metal5]
+      {{- else }}
       {{- with .Values.affinity }}
       affinity:
         {{- toYaml . | nindent 8 }}
+      {{- end }}
       {{- end }}
       {{- with .Values.tolerations }}
       tolerations:

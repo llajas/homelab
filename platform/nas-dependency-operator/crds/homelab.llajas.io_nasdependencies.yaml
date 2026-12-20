@@ -3,6 +3,8 @@ apiVersion: apiextensions.k8s.io/v1
 kind: CustomResourceDefinition
 metadata:
   annotations:
+    argocd.argoproj.io/sync-wave: "-3"
+    argocd.argoproj.io/sync-options: Prune=false,Delete=false
     controller-gen.kubebuilder.io/version: v0.19.0
   name: nasdependencies.homelab.llajas.io
 spec:
@@ -77,8 +79,8 @@ spec:
                     type: string
                   triggerSyncOnRestore:
                     default: false
-                    description: triggerSyncOnRestore triggers ArgoCD sync after workload
-                      restoration
+                    description: 'Deprecated: restore changes only owned live replicas,
+                      never Argo applications.'
                     type: boolean
                 type: object
               dryRun:
@@ -93,8 +95,8 @@ spec:
                 type: array
               gracePeriodSeconds:
                 default: 60
-                description: gracePeriodSeconds is the delay before acting on state
-                  changes (prevents flapping)
+                description: gracePeriodSeconds is retained for compatibility. It
+                  does not certify pod termination.
                 format: int32
                 minimum: 0
                 type: integer
@@ -301,6 +303,84 @@ spec:
                     type: object
                     x-kubernetes-map-type: atomic
                 type: object
+              services:
+                description: Services enables independent probes. Observe retains
+                  legacy automation.
+                properties:
+                  backupOnlyClaims:
+                    description: Namespaced claims (namespace/name) monitored but
+                      not required in Enforce.
+                    items:
+                      type: string
+                    type: array
+                  gpuSelector:
+                    description: |-
+                      A label selector is a label query over a set of resources. The result of matchLabels and
+                      matchExpressions are ANDed. An empty label selector matches all objects. A null
+                      label selector matches no objects.
+                    properties:
+                      matchExpressions:
+                        description: matchExpressions is a list of label selector
+                          requirements. The requirements are ANDed.
+                        items:
+                          description: |-
+                            A label selector requirement is a selector that contains values, a key, and an operator that
+                            relates the key and values.
+                          properties:
+                            key:
+                              description: key is the label key that the selector
+                                applies to.
+                              type: string
+                            operator:
+                              description: |-
+                                operator represents a key's relationship to a set of values.
+                                Valid operators are In, NotIn, Exists and DoesNotExist.
+                              type: string
+                            values:
+                              description: |-
+                                values is an array of string values. If the operator is In or NotIn,
+                                the values array must be non-empty. If the operator is Exists or DoesNotExist,
+                                the values array must be empty. This array is replaced during a strategic
+                                merge patch.
+                              items:
+                                type: string
+                              type: array
+                              x-kubernetes-list-type: atomic
+                          required:
+                          - key
+                          - operator
+                          type: object
+                        type: array
+                        x-kubernetes-list-type: atomic
+                      matchLabels:
+                        additionalProperties:
+                          type: string
+                        description: |-
+                          matchLabels is a map of {key,value} pairs. A single {key,value} in the matchLabels
+                          map is equivalent to an element of matchExpressions, whose key field is "key", the
+                          operator is "In", and the values array contains only "value". The requirements are ANDed.
+                        type: object
+                    type: object
+                    x-kubernetes-map-type: atomic
+                  mode:
+                    default: Observe
+                    enum:
+                    - Observe
+                    - Enforce
+                    type: string
+                  nfsPort:
+                    default: 2049
+                    format: int32
+                    maximum: 65535
+                    minimum: 1
+                    type: integer
+                  smbPort:
+                    default: 445
+                    format: int32
+                    maximum: 65535
+                    minimum: 1
+                    type: integer
+                type: object
               timezone:
                 default: UTC
                 description: timezone is the timezone for ArgoCD sync windows
@@ -323,6 +403,14 @@ spec:
                     required:
                     - name
                     type: object
+                  cooldownSeconds:
+                    default: 300
+                    description: |-
+                      cooldownSeconds applies only to legacy webhook records. New maintenance
+                      holds require explicit release or an observed outage and stable return.
+                    format: int32
+                    minimum: 0
+                    type: integer
                   enabled:
                     default: false
                     description: enabled enables the webhook server for instant notifications
@@ -353,10 +441,35 @@ spec:
                       description: currentReplicas is the current replica count
                       format: int32
                       type: integer
+                    generation:
+                      format: int64
+                      type: integer
                     kind:
                       description: 'kind is the workload kind: Deployment, StatefulSet,
                         or DaemonSet'
                       type: string
+                    mounts:
+                      items:
+                        description: Mount identifies the storage evidence required
+                          for one claim.
+                        properties:
+                          backupOnly:
+                            type: boolean
+                          claim:
+                            type: string
+                          pv:
+                            type: string
+                          service:
+                            type: string
+                          uid:
+                            type: string
+                        required:
+                        - claim
+                        - pv
+                        - service
+                        - uid
+                        type: object
+                      type: array
                     name:
                       description: name is the workload's name
                       type: string
@@ -373,6 +486,10 @@ spec:
                       description: originalReplicas is the replica count before scale-down
                       format: int32
                       type: integer
+                    owner:
+                      description: Owner is set on planned rows, never on monitoring-only
+                        entries.
+                      type: string
                     pvName:
                       description: pvName is the PersistentVolume name (if reason
                         is NAS_PV)
@@ -383,12 +500,22 @@ spec:
                       - NAS_PV
                       - GPU
                       type: string
+                    serviceOnly:
+                      description: ServiceOnly targets are outside the legacy detector
+                        and require Enforce for action.
+                      type: boolean
+                    services:
+                      items:
+                        type: string
+                      type: array
                     status:
                       description: status is the workload's current status
                       enum:
                       - ScaledDown
                       - Restored
                       - Pending
+                      type: string
+                    uid:
                       type: string
                   required:
                   - currentReplicas
@@ -538,6 +665,8 @@ spec:
                       - Drained
                       - Error
                       type: string
+                    uid:
+                      type: string
                     wasCordoned:
                       description: wasCordoned indicates if the node was already cordoned
                         before we managed it
@@ -547,6 +676,14 @@ spec:
                   - state
                   type: object
                 type: array
+              manualEventId:
+                format: int64
+                type: integer
+              manualHold:
+                type: boolean
+              matchedNodes:
+                format: int32
+                type: integer
               nasAvailable:
                 description: nasAvailable indicates if the NAS is reachable (for auto
                   mode)
@@ -556,18 +693,77 @@ spec:
                   purposes)
                 format: int32
                 type: integer
+              observedOutage:
+                type: boolean
+              operationId:
+                description: OperationID identifies one durable plan, including node
+                  and window cleanup.
+                type: string
               phase:
                 description: phase is the current phase of the NASDependency
                 enum:
                 - Discovering
+                - Draining
                 - ScaledDown
                 - Restoring
                 - Running
                 - DryRun
                 - Error
                 type: string
+              previousWindow:
+                type: string
+              probeGeneration:
+                format: int64
+                type: integer
+              requestId:
+                description: RequestID wakes reconciliation even when a sender repeats
+                  a request.
+                type: string
+              services:
+                additionalProperties:
+                  properties:
+                    evidence:
+                      type: string
+                    failures:
+                      format: int32
+                      type: integer
+                    state:
+                      type: string
+                    successes:
+                      format: int32
+                      type: integer
+                    use:
+                      type: string
+                  required:
+                  - state
+                  type: object
+                type: object
+              shutdownEventId:
+                format: int64
+                type: integer
+              shutdownHold:
+                type: boolean
+              splitOperation:
+                type: boolean
               syncWindowId:
                 description: syncWindowID is the ArgoCD sync window identifier
+                type: string
+              upsEventId:
+                format: int64
+                type: integer
+              upsHold:
+                type: boolean
+              upsReason:
+                type: string
+              windowEntry:
+                type: string
+              windowNamespace:
+                type: string
+              windowProject:
+                description: WindowProject and WindowNamespace pin the cleanup target
+                  across spec edits.
+                type: string
+              windowUID:
                 type: string
               workloadCount:
                 description: workloadCount is the number of affected workloads (for

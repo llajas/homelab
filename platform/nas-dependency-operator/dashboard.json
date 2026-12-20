@@ -1,0 +1,372 @@
+{
+  "uid": "nas-dependency",
+  "title": "NAS dependency • protection and recovery",
+  "schemaVersion": 39,
+  "refresh": "30s",
+  "tags": [
+    "infrastructure",
+    "nas"
+  ],
+  "time": {
+    "from": "now-6h",
+    "to": "now"
+  },
+  "panels": [
+    {
+      "id": 1,
+      "title": "Authenticated scrape • 1 healthy, 0 failed",
+      "type": "timeseries",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 0,
+        "w": 12,
+        "h": 8
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short"
+        },
+        "overrides": []
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "up{job=\"nas-manager-metrics\",namespace=\"nas-dependency-operator\"}",
+          "legendFormat": "{{pod}}"
+        }
+      ]
+    },
+    {
+      "id": 2,
+      "title": "Checkpoint age • missing is not zero",
+      "type": "timeseries",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "gridPos": {
+        "x": 12,
+        "y": 0,
+        "w": 12,
+        "h": 8
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "s"
+        },
+        "overrides": []
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "time() - (nas_dependency_last_probe_timestamp_seconds{job=\"nas-manager-metrics\",namespace=\"nas-dependency-operator\",resource_name=\"nas-workloads\",resource_namespace=\"nas-dependency-operator\"} > 0)",
+          "legendFormat": "probe"
+        },
+        {
+          "refId": "B",
+          "expr": "time() - (nas_dependency_last_reconcile_timestamp_seconds{job=\"nas-manager-metrics\",namespace=\"nas-dependency-operator\",resource_name=\"nas-workloads\",resource_namespace=\"nas-dependency-operator\"} > 0)",
+          "legendFormat": "reconcile"
+        }
+      ]
+    },
+    {
+      "id": 3,
+      "title": "Phase • active only",
+      "type": "timeseries",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 8,
+        "w": 12,
+        "h": 8
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short"
+        },
+        "overrides": []
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "nas_dependency_phase{job=\"nas-manager-metrics\",namespace=\"nas-dependency-operator\",resource_name=\"nas-workloads\",resource_namespace=\"nas-dependency-operator\"} == 1",
+          "legendFormat": "{{phase}}"
+        }
+      ]
+    },
+    {
+      "id": 4,
+      "title": "Holds and operation age (seconds)",
+      "type": "timeseries",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "gridPos": {
+        "x": 12,
+        "y": 8,
+        "w": 12,
+        "h": 8
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short"
+        },
+        "overrides": []
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "nas_dependency_hold{job=\"nas-manager-metrics\",namespace=\"nas-dependency-operator\",resource_name=\"nas-workloads\",resource_namespace=\"nas-dependency-operator\"}",
+          "legendFormat": "{{reason}}"
+        },
+        {
+          "refId": "B",
+          "expr": "time() - (nas_dependency_operation_start_timestamp_seconds{job=\"nas-manager-metrics\",namespace=\"nas-dependency-operator\",resource_name=\"nas-workloads\",resource_namespace=\"nas-dependency-operator\"} > 0)",
+          "legendFormat": "age"
+        }
+      ]
+    },
+    {
+      "id": 5,
+      "title": "Listeners and GPU • −1 unknown, 0 down, 1 up",
+      "type": "timeseries",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 16,
+        "w": 12,
+        "h": 8
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short"
+        },
+        "overrides": []
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "nas_dependency_nas_available{job=\"nas-manager-metrics\",namespace=\"nas-dependency-operator\",resource_name=\"nas-workloads\",resource_namespace=\"nas-dependency-operator\"}",
+          "legendFormat": "legacy"
+        },
+        {
+          "refId": "B",
+          "expr": "nas_dependency_service_available{job=\"nas-manager-metrics\",namespace=\"nas-dependency-operator\",resource_name=\"nas-workloads\",resource_namespace=\"nas-dependency-operator\"}",
+          "legendFormat": "{{service}}"
+        }
+      ]
+    },
+    {
+      "id": 6,
+      "title": "Share evidence • requires independent checker",
+      "type": "timeseries",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "gridPos": {
+        "x": 12,
+        "y": 16,
+        "w": 12,
+        "h": 8
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short"
+        },
+        "overrides": []
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "nas_dependency_shares{job=\"nas-manager-metrics\",namespace=\"nas-dependency-operator\",resource_name=\"nas-workloads\",resource_namespace=\"nas-dependency-operator\"}",
+          "legendFormat": "{{use}} {{state}}"
+        }
+      ]
+    },
+    {
+      "id": 7,
+      "title": "Journal • not proof of live protection",
+      "type": "timeseries",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 24,
+        "w": 12,
+        "h": 8
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short"
+        },
+        "overrides": []
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "nas_dependency_owned_zeroes{job=\"nas-manager-metrics\",namespace=\"nas-dependency-operator\",resource_name=\"nas-workloads\",resource_namespace=\"nas-dependency-operator\"}",
+          "legendFormat": "stopped"
+        },
+        {
+          "refId": "B",
+          "expr": "nas_dependency_sync_window_active{job=\"nas-manager-metrics\",namespace=\"nas-dependency-operator\",resource_name=\"nas-workloads\",resource_namespace=\"nas-dependency-operator\"}",
+          "legendFormat": "window {{project}}"
+        }
+      ]
+    },
+    {
+      "id": 8,
+      "title": "Selector matches • −1 unknown",
+      "type": "timeseries",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "gridPos": {
+        "x": 12,
+        "y": 24,
+        "w": 12,
+        "h": 8
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short"
+        },
+        "overrides": []
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "nas_dependency_matched_nodes{job=\"nas-manager-metrics\",namespace=\"nas-dependency-operator\",resource_name=\"nas-workloads\",resource_namespace=\"nas-dependency-operator\"}",
+          "legendFormat": "nodes"
+        }
+      ]
+    },
+    {
+      "id": 9,
+      "title": "Inventory or journal rows • not pod readiness",
+      "type": "timeseries",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 32,
+        "w": 12,
+        "h": 8
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short"
+        },
+        "overrides": []
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "sum by(exported_namespace,kind,status) (nas_dependency_workloads_total{job=\"nas-manager-metrics\",namespace=\"nas-dependency-operator\",resource_name=\"nas-workloads\",resource_namespace=\"nas-dependency-operator\"})",
+          "legendFormat": "{{exported_namespace}} {{kind}} {{status}}"
+        }
+      ]
+    },
+    {
+      "id": 10,
+      "title": "Scale attempts / 5 min",
+      "type": "timeseries",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "gridPos": {
+        "x": 12,
+        "y": 32,
+        "w": 12,
+        "h": 8
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short"
+        },
+        "overrides": []
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "sum by(operation,result) (increase(nas_dependency_scale_operations_total{job=\"nas-manager-metrics\",namespace=\"nas-dependency-operator\"}[5m]))",
+          "legendFormat": "{{operation}} {{result}}"
+        }
+      ]
+    },
+    {
+      "id": 11,
+      "title": "Probe samples / 5 min",
+      "type": "timeseries",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 40,
+        "w": 12,
+        "h": 8
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short"
+        },
+        "overrides": []
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "sum by(probe_type,result) (increase(nas_dependency_probe_total{job=\"nas-manager-metrics\",namespace=\"nas-dependency-operator\"}[5m]))",
+          "legendFormat": "{{probe_type}} {{result}}"
+        }
+      ]
+    },
+    {
+      "id": 12,
+      "title": "NAS alarms • pending and firing",
+      "type": "timeseries",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "gridPos": {
+        "x": 12,
+        "y": 40,
+        "w": 12,
+        "h": 8
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short"
+        },
+        "overrides": []
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "max by(alertname,alertstate) (ALERTS{nas_route=\"infrastructure\"})",
+          "legendFormat": "{{alertname}} {{alertstate}}"
+        }
+      ]
+    }
+  ]
+}

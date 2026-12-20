@@ -1,0 +1,69 @@
+{{- if .Values.release.agent }}
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: nas-dependency-dashboard
+  namespace: monitoring-system
+  labels: {grafana_dashboard: "1"}
+data:
+  nas-dependency.json: |
+{{ .Files.Get "dashboard.json" | indent 4 }}
+{{- end }}
+{{- if .Values.release.alerts }}
+---
+# Forward firing instances, not pending ones. Use a distinct label instead of
+# overwriting Grafana's own alertname; watch loss of rule evaluation as well.
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: nas-dependency-discord
+  namespace: monitoring-system
+  annotations: {argocd.argoproj.io/sync-wave: "4"}
+  labels: {grafana_alert: "1"}
+data:
+  nas-dependency.yaml: |
+    apiVersion: 1
+    groups:
+      - orgId: 1
+        name: NAS dependency
+        folder: Infrastructure Alerts
+        interval: 1m
+        rules:
+          - uid: nas-dependency-infra
+            title: NAS dependency operator
+            condition: B
+            for: 0s
+            noDataState: NoData
+            execErrState: Error
+            notification_settings: {receiver: Discord}
+            annotations:
+              summary: 'NAS: {{ `{{ $labels.signal }}` }}'
+              description: 'Inspect the NAS dependency dashboard and Prometheus alerts. Preserve all active holds and journal entries.'
+            data:
+              - refId: A
+                datasourceUid: prometheus
+                relativeTimeRange: {from: 300, to: 0}
+                model:
+                  datasource: {type: prometheus, uid: prometheus}
+                  refId: A
+                  instant: true
+                  range: false
+                  expr: |
+                    max by (signal, severity) (label_replace(ALERTS{nas_route="infrastructure",alertstate="firing"}, "signal", "$1", "alertname", "(.+)"))
+                    or label_replace((time() - max(homelab_nas_rules_timestamp_seconds) > 180) or absent(homelab_nas_rules_timestamp_seconds), "signal", "NASRulesMissing", "", ".*")
+                    or vector(0)
+              - refId: B
+                datasourceUid: __expr__
+                relativeTimeRange: {from: 0, to: 0}
+                model:
+                  datasource: {type: __expr__, uid: __expr__}
+                  refId: B
+                  type: threshold
+                  expression: A
+                  conditions:
+                    - evaluator: {type: gt, params: [0]}
+                      operator: {type: and}
+                      query: {params: [B]}
+                      reducer: {type: last, params: []}
+                      type: query
+{{- end }}

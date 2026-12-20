@@ -1,0 +1,9 @@
+count(
+  (up{job="nas-manager-metrics",namespace="nas-dependency-operator"} == 1)
+  and on(pod) (nas_dependency_phase{job="nas-manager-metrics",resource_namespace="nas-dependency-operator",resource_name="nas-workloads",phase="Running"} == 1)
+  and on(pod) (nas_dependency_nas_available{job="nas-manager-metrics",resource_namespace="nas-dependency-operator",resource_name="nas-workloads"} == 1)
+  and on(pod) (nas_dependency_owned_zeroes{job="nas-manager-metrics",resource_namespace="nas-dependency-operator",resource_name="nas-workloads"} == 0)
+  and on(pod) (nas_dependency_sync_window_active{job="nas-manager-metrics",resource_namespace="nas-dependency-operator",resource_name="nas-workloads"} == 0)
+  and on(pod) (time() - nas_dependency_last_probe_timestamp_seconds{job="nas-manager-metrics",resource_namespace="nas-dependency-operator",resource_name="nas-workloads"} < 120)
+  and on(pod) (time() - nas_dependency_last_reconcile_timestamp_seconds{job="nas-manager-metrics",resource_namespace="nas-dependency-operator",resource_name="nas-workloads"} < 120)
+) == 1

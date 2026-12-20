@@ -1,0 +1,111 @@
+{{- $r := .Values.release }}
+{{- if and (not $r.agent) (or $r.observe $r.alerts) }}
+{{- fail "promotion required" }}
+{{- end }}
+{{- if and (not $r.agent) (ne .Values.image.tag "0.0.301@sha256:4824558de786ecd4bf722f5bd314b41889777c93674ee302afefe7c67e9a0572") }}
+{{- fail "image-only change: agent pin required" }}
+{{- end }}
+{{- if $r.agent }}
+{{- $tag := .Values.image.tag }}
+{{- $a := trimPrefix "registry.lajas.tech/nas-agent:" $r.agent }}
+{{- $format := `^0\.0\.[0-9]+@sha256:[0-9a-f]{64}$` }}
+{{- if not (and (eq .Values.image.repository "registry.lajas.tech/nas-dependency-operator")
+                (ne $a $r.agent) (regexMatch $format $tag) (regexMatch $format $a)
+                (eq (first (splitList "@" $tag)) (first (splitList "@" $a))) (ne $tag $a)) }}
+{{- fail "need paired release digests" }}
+{{- end }}
+{{- if le (int (last (splitList "." (first (splitList "@" $tag))))) 301 }}
+{{- fail "legacy release cannot activate the new contract" }}
+{{- end }}
+{{- if not (and .Values.metrics.enabled .Values.metrics.secure .Values.metrics.tlsSecret .Values.metrics.serverName
+                (eq .Values.metrics.bindAddress ":8443") .Values.rbac.create .Values.argocd.enabled
+                .Values.leaderElection.enabled (eq (int .Values.replicaCount) 1)) }}
+{{- fail "require single leader, RBAC and secure metrics on :8443" }}
+{{- end }}
+apiVersion: cert-manager.io/v1
+kind: Certificate
+metadata:
+  name: nas-manager-metrics
+  namespace: {{ .Release.Namespace }}
+  annotations: {argocd.argoproj.io/sync-wave: "-2"}
+spec:
+  secretName: {{ .Values.metrics.tlsSecret }}
+  dnsNames: [{{ .Values.metrics.serverName | quote }}]
+  issuerRef: {name: letsencrypt-prod, kind: ClusterIssuer, group: cert-manager.io}
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRole
+metadata:
+  name: nas-manager-scrape
+rules:
+  - nonResourceURLs: [/metrics]
+    verbs: [get]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRoleBinding
+metadata:
+  name: nas-manager-scrape
+roleRef: {apiGroup: rbac.authorization.k8s.io, kind: ClusterRole, name: nas-manager-scrape}
+subjects:
+  - {kind: ServiceAccount, name: monitoring-system-kube-pro-prometheus, namespace: monitoring-system}
+---
+apiVersion: cilium.io/v2
+kind: CiliumNetworkPolicy
+metadata:
+  name: nas-manager-ingress
+  namespace: {{ .Release.Namespace }}
+spec:
+  endpointSelector:
+    matchLabels:
+      {{- include "nas-dependency-operator.selectorLabels" . | nindent 6 }}
+  ingress:
+    - fromEndpoints:
+        - matchLabels:
+            k8s:io.kubernetes.pod.namespace: monitoring-system
+            k8s:io.cilium.k8s.policy.serviceaccount: monitoring-system-kube-pro-prometheus
+            k8s:prometheus: monitoring-system-kube-pro-prometheus
+      toPorts:
+        - ports: [{port: "8443", protocol: TCP}]
+    - fromEntities: [host]
+      toPorts:
+        - ports: [{port: "8081", protocol: TCP}]
+    {{- if .Values.notifyWebhook.enabled }}
+    - fromEntities: [ingress]
+      toPorts:
+        - ports: [{port: {{ .Values.notifyWebhook.port | quote }}, protocol: TCP}]
+    {{- end }}
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: nas-manager-metrics
+  namespace: {{ .Release.Namespace }}
+  labels: {nas-manager-scrape: "true"}
+spec:
+  type: ClusterIP
+  selector:
+    {{- include "nas-dependency-operator.selectorLabels" . | nindent 4 }}
+  ports: [{name: metrics, port: 8443, targetPort: metrics, protocol: TCP}]
+---
+# PodMonitor lacks bearerTokenFile. Use Prometheus' rotating projected token.
+apiVersion: monitoring.coreos.com/v1
+kind: ServiceMonitor
+metadata:
+  name: nas-manager-metrics
+  namespace: {{ .Release.Namespace }}
+  annotations: {argocd.argoproj.io/sync-wave: "2"}
+spec:
+  selector:
+    matchLabels: {nas-manager-scrape: "true"}
+  endpoints:
+    - port: metrics
+      path: /metrics
+      interval: 30s
+      scrapeTimeout: 10s
+      scheme: https
+      followRedirects: false
+      bearerTokenFile: /var/run/secrets/kubernetes.io/serviceaccount/token
+      tlsConfig:
+        serverName: {{ .Values.metrics.serverName | quote }}
+        insecureSkipVerify: false
+{{- end }}

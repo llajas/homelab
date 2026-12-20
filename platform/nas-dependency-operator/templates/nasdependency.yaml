@@ -15,6 +15,16 @@ spec:
   # Dry-run mode - set to true to preview changes without applying
   dryRun: false
   
+  {{- if .Values.release.observe }}
+  services:
+    mode: Observe
+    smbPort: 445
+    nfsPort: 2049
+    gpuSelector:
+      matchLabels:
+        nvidia.com/gpu.present: "true"
+    backupOnlyClaims: []
+  {{- end }}
   # Health check configuration for auto mode
   healthCheck:
     enabled: true
@@ -48,7 +58,7 @@ spec:
     enabled: true
     namespace: argocd
     project: default
-    triggerSyncOnRestore: true
+    triggerSyncOnRestore: {{ not .Values.release.agent }}
   
   # Grace period before acting on state changes (prevents flapping)
   gracePeriodSeconds: 60

@@ -1,0 +1,107 @@
+{{- if .Values.release.alerts }}
+{{- $r := .Values.release }}
+{{- $target := `job="nas-manager-metrics",namespace="nas-dependency-operator"` }}
+{{- $cr := printf `%s,resource_namespace="nas-dependency-operator",resource_name="nas-workloads"` $target }}
+apiVersion: monitoring.coreos.com/v1
+kind: PrometheusRule
+metadata:
+  name: nas-dependency-health
+  namespace: {{ .Release.Namespace }}
+  annotations: {argocd.argoproj.io/sync-wave: "3"}
+spec:
+  groups:
+    - name: nas-dependency-health
+      interval: 30s
+      rules:
+        - record: homelab_nas_rules_timestamp_seconds
+          expr: time()
+        - alert: NASManagerUnavailable
+          expr: absent(up{ {{ $target }} } == 1)
+          for: 3m
+          labels: {severity: critical, nas_route: infrastructure}
+          annotations: {summary: 'No healthy manager scrape; check target discovery, TLS and authorization.'}
+        - alert: NASReconcileStale
+          expr: |
+            (up{ {{ $target }} } == 1) unless on(pod)
+              (time() - nas_dependency_last_reconcile_timestamp_seconds{ {{ $cr }} } < 120)
+          for: 2m
+          labels: {severity: critical, nas_route: infrastructure}
+          annotations: {summary: 'No fresh nas-workloads checkpoint on a responding target.'}
+        - alert: NASProbeStale
+          expr: |
+            (nas_dependency_last_reconcile_timestamp_seconds{ {{ $cr }} } > 0) unless on(pod)
+              (time() - nas_dependency_last_probe_timestamp_seconds{ {{ $cr }} } < 120)
+          for: 3m
+          labels: {severity: warning, nas_route: infrastructure}
+          annotations: {summary: 'Auto probe missing or stale; check mode and dry run first.'}
+        - alert: NASListenerUncertain
+          expr: nas_dependency_nas_available{ {{ $cr }} } < 0
+          for: 3m
+          labels: {severity: warning, nas_route: infrastructure}
+          annotations: {summary: 'Legacy probe unknown; check DNS independently.'}
+        - alert: NASListenerDown
+          expr: nas_dependency_nas_available{ {{ $cr }} } == 0
+          for: 2m
+          labels: {severity: critical, nas_route: infrastructure}
+          annotations: {summary: 'Legacy listener failing; inspect the full target set.'}
+        - alert: NASOperationError
+          expr: |
+            nas_dependency_phase{ {{ $cr }},phase="Error" } == 1
+            or increase(nas_dependency_scale_operations_total{ {{ $target }},result="failure" }[5m]) >= 2
+            or increase(nas_dependency_reconcile_duration_seconds_count{ {{ $cr }},result="failure" }[5m]) >= 3
+          for: 1m
+          labels: {severity: critical, nas_route: infrastructure}
+          annotations: {summary: 'Controller errors; inspect holds, permissions, UIDs and generation conflicts.'}
+        - alert: NASTransitionStalled
+          expr: nas_dependency_phase{ {{ $cr }},phase=~"Draining|Restoring" } == 1
+          for: 5m
+          labels: {severity: critical, nas_route: infrastructure}
+          annotations: {summary: 'Drain or restore stalled; inspect terminating and replacement pods.'}
+        - alert: NASOperationOverdue
+          expr: |
+            time() - (nas_dependency_operation_start_timestamp_seconds{ {{ $cr }} } > 0) > 3600
+            or min_over_time(nas_dependency_hold{ {{ $cr }} }[1h]) == 1 and nas_dependency_hold{ {{ $cr }} } offset 1h == 1
+          for: 5m
+          labels: {severity: warning, nas_route: infrastructure}
+          annotations: {summary: 'Operation or hold over an hour; verify intent. Never auto-release.'}
+        - alert: NASCleanupOutstanding
+          expr: |
+            (nas_dependency_owned_zeroes{ {{ $cr }} } > 0 or nas_dependency_sync_window_active{ {{ $cr }} } == 1)
+            and on(pod) (nas_dependency_phase{ {{ $cr }},phase="Running" } == 1)
+          for: 2m
+          labels: {severity: critical, nas_route: infrastructure}
+          annotations: {summary: 'Running with journaled stops or window; compare live owners and project.'}
+        {{- if gt (int $r.expectedNodes) 0 }}
+        - alert: NASNodeCoverage
+          expr: |
+            nas_dependency_matched_nodes{ {{ $cr }} } != {{ $r.expectedNodes }}
+            or absent(nas_dependency_matched_nodes{ {{ $cr }} })
+          for: 5m
+          labels: {severity: warning, nas_route: infrastructure}
+          annotations: {summary: 'Unexpected or unknown hypervisor selector coverage; confirm actual node UIDs.'}
+        {{- end }}
+        {{- if $r.observe }}
+        - alert: NASServiceUnhealthy
+          expr: |
+            nas_dependency_service_available{ {{ $cr }},service=~"gpu|smb|nfs" } <= 0
+            or (count(nas_dependency_service_available{ {{ $cr }},service=~"gpu|smb|nfs" }) or vector(0)) != 3
+          for: 5m
+          labels: {severity: warning, nas_route: infrastructure}
+          annotations: {summary: 'Observe signal missing, down or unknown; inspect SMB, NFS and GPU.'}
+        {{- if gt (int $r.expectedShares) 0 }}
+        - alert: NASShareEvidence
+          expr: |
+            (sum(nas_dependency_shares{ {{ $cr }} }) or vector(0)) != {{ $r.expectedShares }}
+            or nas_dependency_shares{ {{ $cr }},state="Unknown" } > 0
+            or nas_dependency_shares{ {{ $cr }},state="Down",use="required" } > 0
+          for: 5m
+          labels: {severity: warning, nas_route: infrastructure}
+          annotations: {summary: 'Verify checker coverage, freshness and required share access.'}
+        - alert: NASBackupShareDown
+          expr: nas_dependency_shares{ {{ $cr }},use="backup",state="Down" } > 0
+          for: 5m
+          labels: {severity: warning, nas_route: infrastructure}
+          annotations: {summary: 'Backup share down; verify backups separately, do not stop databases.'}
+        {{- end }}
+        {{- end }}
+{{- end }}

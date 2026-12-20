@@ -4,6 +4,15 @@
 # Number of replicas
 replicaCount: 1
 
+# Empty until a reviewed main push promotes both digests. Agent runs on Unraid.
+release:
+  agent: ""
+  observe: false
+  alerts: false
+  # Zero defers coverage alerts until registration/checker commissioning.
+  expectedNodes: 0
+  expectedShares: 0
+
 image:
   # Use local registry for homelab
   repository: registry.lajas.tech/nas-dependency-operator
@@ -72,13 +81,8 @@ metrics:
   # If true, use secure metrics endpoint with RBAC
   secure: true
   bindAddress: ":8443"
-  # Service Monitor for Prometheus Operator
-  serviceMonitor:
-    enabled: true
-    namespace: ""
-    interval: 30s
-    scrapeTimeout: 10s
-    labels: {}
+  tlsSecret: nas-manager-metrics-tls
+  serverName: nas-manager-metrics.lajas.tech
 
 # Health probes
 healthProbes:
