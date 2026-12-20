@@ -65,6 +65,10 @@ plugin-barman-cloud:
 # Use a PodMonitor named after the Cluster, in the same namespace.
 observability:
   clusters:
+    - namespace: cnpg-atuin
+      name: pg-atuin
+      instances: 3
+      backups: true
     - namespace: cnpg-planka
       name: pg-planka
       instances: 3
