@@ -1,7 +1,10 @@
 {
   "$schema": "https://docs.renovatebot.com/renovate-schema.json",
   "extends": [
-    "config:base"
+    "config:recommended"
+  ],
+  "hostRules": [
+    {"matchHost": "https://nvcr.io/", "timeout": 60000, "concurrentRequestLimit": 3}
   ],
   "packageRules": [
     {
@@ -35,15 +38,16 @@
       "versioning": "semver"
     },
     {
-      "matchPackagePatterns": [
-        "*"
-      ],
-      "matchUpdateTypes": [
-        "minor",
-        "patch"
-      ],
-      "groupName": "all non-major dependencies",
-      "groupSlug": "all-minor-patch"
+      "matchManagers": ["helmv3", "helm-values"],
+      "matchFileNames": ["apps/*/Chart.yaml", "apps/*/values.yaml", "ai/*/Chart.yaml", "ai/*/values.yaml"],
+      "matchUpdateTypes": ["minor", "patch"],
+      "groupName": "{{parentDir}} non-major dependencies"
+    },
+    {
+      "description": "NVIDIA separates registry, image and version; use the scoped regex manager instead of bare Docker Hub names",
+      "matchManagers": ["helm-values"],
+      "matchFileNames": ["system/gpu-operator/values.yaml"],
+      "enabled": false
     },
     {
       "matchManagers": ["helm-values"],
@@ -102,6 +106,13 @@
     }
   ],
   "customManagers": [
+    {
+      "customType": "regex",
+      "managerFilePatterns": ["/^system/gpu-operator/values\\.yaml$/"],
+      "matchStrings": ["repository: (?<registry>nvcr\\.io/nvidia[^\\s]*)\\s+image: (?<image>[a-z0-9-]+)\\s+version: (?<currentValue>[^\\s]+)"],
+      "depNameTemplate": "{{{registry}}}/{{{image}}}",
+      "datasourceTemplate": "docker"
+    },
     {
       "customType": "regex",
       "managerFilePatterns": ["/^charts/obsidian/values\\.yaml$/"],
