@@ -1,0 +1,170 @@
+{{- if .Values.enabled }}
+{{- $name := .Release.Name -}}
+{{- $host := "vm.lajas.tech" -}}
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: login
+spec:
+  replicas: 1
+  strategy: {type: Recreate}
+  selector:
+    matchLabels: {app: guacamole}
+  template:
+    metadata:
+      labels: {app: guacamole}
+      annotations:
+        checksum/launch: {{ include (print $.Template.BasePath "/launch.yaml") . | sha256sum }}
+    spec:
+      automountServiceAccountToken: false
+      enableServiceLinks: false
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 1000
+        runAsGroup: 1000
+        fsGroup: 1000
+        seccompProfile: {type: RuntimeDefault}
+      initContainers:
+        - name: session
+          image: {{ .Values.node }}
+          command: [node, -e]
+          args:
+            - |
+              const { readFileSync, writeFileSync } = require("node:fs");
+              const random = () => require("node:crypto").randomBytes(16).toString("hex");
+              const owner = readFileSync("/identity/owner", "utf8").trim();
+              if (!/^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/.test(owner) || !/[1-9a-f]/.test(owner))
+                throw Error("Invalid owner UUID");
+              process.umask(0o077);
+              writeFileSync("/session/owner", owner + "\n");
+              writeFileSync("/session/cookie", random());
+              writeFileSync("/key/hex", random());
+          securityContext: &locked
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities: {drop: [ALL]}
+          volumeMounts:
+            - {name: session, mountPath: /session}
+            - {name: identity, mountPath: /identity, readOnly: true}
+            - {name: key, mountPath: /key}
+      containers:
+        - name: login
+          image: {{ .Values.login.repository }}:{{ .Values.login.tag }}
+          securityContext: *locked
+          args:
+            - --provider=oidc
+            - --provider-display-name=Kanidm
+            - --oidc-issuer-url=https://auth.lajas.tech/oauth2/openid/{{ $name }}
+            - --oidc-enabled-signing-alg=ES256
+            - --code-challenge-method=S256
+            - --insecure-oidc-skip-nonce=false
+            - --client-id={{ $name }}
+            - --client-secret-file=/identity/client
+            - --redirect-url=https://{{ $host }}/oauth2/callback
+            - --scope=openid profile email
+            # Validate the sub UUID via the exact user map, never domain membership.
+            - --oidc-email-claim=sub
+            - --authenticated-emails-file=/session/owner
+            - --http-address=0.0.0.0:4180
+            - --upstream=http://127.0.0.1:3000/
+            - --upstream=http://127.0.0.1:8080/guacamole/
+            - --proxy-websockets=true
+            - --cookie-secret-file=/session/cookie
+            - --cookie-name=__Host-{{ $name }}
+            - --cookie-secure=true
+            - --cookie-samesite=lax
+            - --cookie-httponly=true
+            - --cookie-expire=30m
+            - --session-cookie-minimal=true
+            - --skip-provider-button=true
+            - --pass-basic-auth=false
+            - --pass-user-headers=false
+            - --pass-access-token=false
+            - --pass-authorization-header=false
+            - --request-logging=false
+            - --auth-logging=false
+          ports: [{name: login, containerPort: 4180}]
+          readinessProbe:
+            httpGet: {path: /ready, port: login}
+          resources:
+            requests: {cpu: 20m, memory: 32Mi}
+            limits: {memory: 128Mi}
+          volumeMounts:
+            - {name: session, mountPath: /session, readOnly: true}
+            - {name: identity, mountPath: /identity, readOnly: true}
+        - name: launch
+          image: {{ .Values.node }}
+          command: [node, /app/launch.mjs]
+          securityContext: *locked
+          resources:
+            requests: {cpu: 10m, memory: 48Mi}
+            limits: {memory: 128Mi}
+          volumeMounts:
+            - {name: app, mountPath: /app, readOnly: true}
+            - {name: key, mountPath: /key, readOnly: true}
+        - name: web
+          image: {{ .Values.web }}
+          command: [/bin/bash, -ec]
+          args:
+            - |
+              export JSON_SECRET_KEY="$(cat /key/hex)"
+              exec /opt/guacamole/bin/entrypoint.sh
+          env:
+            - {name: JSON_ENABLED, value: "true"}
+            - {name: GUACD_HOSTNAME, value: "127.0.0.1"}
+            - {name: API_SESSION_TIMEOUT, value: "30"}
+          readinessProbe:
+            httpGet: {path: /guacamole/, port: 8080}
+          resources:
+            requests: {cpu: 100m, memory: 256Mi}
+            limits: {memory: 768Mi}
+          securityContext: &guest
+            runAsUser: 1000
+            runAsGroup: 1000
+            allowPrivilegeEscalation: false
+            capabilities: {drop: [ALL]}
+          volumeMounts:
+            - {name: key, mountPath: /key, readOnly: true}
+            - {name: app, mountPath: /opt/guacamole/entrypoint.d/800-private.sh, subPath: private.sh, readOnly: true}
+        - name: guacd
+          image: {{ .Values.guacd }}
+          command: [/opt/guacamole/sbin/guacd, -f, -b, "127.0.0.1", -L, info]
+          securityContext: *guest
+          env: [{name: HOME, value: /home/guacd}]
+          resources:
+            requests: {cpu: 100m, memory: 64Mi}
+            limits: {cpu: "1", memory: 512Mi}
+      volumes:
+        - name: app
+          configMap: {name: launch}
+        - name: key
+          emptyDir: {medium: Memory, sizeLimit: 1Mi}
+        - name: session
+          emptyDir: {medium: Memory, sizeLimit: 1Mi}
+        - name: identity
+          secret: {secretName: browser-identity}
+---
+apiVersion: v1
+kind: Service
+metadata: {name: login}
+spec:
+  selector: {app: guacamole}
+  ports: [{port: 4180, targetPort: login}]
+---
+apiVersion: gateway.networking.k8s.io/v1
+kind: HTTPRoute
+metadata:
+  name: browser
+  annotations: {external-dns.alpha.kubernetes.io/exclude: "true"}
+spec:
+  parentRefs:
+    - group: gateway.networking.k8s.io
+      kind: Gateway
+      name: guacamole-private
+      namespace: kube-system
+      sectionName: https
+  hostnames: [{{ $host | quote }}]
+  rules:
+    - matches: [{path: {type: PathPrefix, value: /}}]
+      backendRefs: [{group: '', kind: Service, name: login, port: 4180, weight: 1}]
+{{- end }}
