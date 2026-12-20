@@ -1,0 +1,38 @@
+{{- with (index .Subcharts "nas-dependency-operator") }}
+apiVersion: cert-manager.io/v1
+kind: Certificate
+metadata:
+  name: nas-manager-metrics
+  namespace: {{ .Release.Namespace }}
+  annotations: {argocd.argoproj.io/sync-wave: "-2"}
+spec:
+  secretName: {{ .Values.metrics.tlsSecret }}
+  dnsNames: [{{ .Values.metrics.serverName | quote }}]
+  issuerRef: {name: letsencrypt-prod, kind: ClusterIssuer, group: cert-manager.io}
+---
+apiVersion: cilium.io/v2
+kind: CiliumNetworkPolicy
+metadata:
+  name: nas-manager-ingress
+  namespace: {{ .Release.Namespace }}
+spec:
+  endpointSelector:
+    matchLabels:
+      {{- include "nas-dependency-operator.selectorLabels" . | nindent 6 }}
+  ingress:
+    - fromEndpoints:
+        - matchLabels:
+            k8s:io.kubernetes.pod.namespace: {{ .Values.metrics.serviceMonitor.serviceAccountNamespace }}
+            k8s:io.cilium.k8s.policy.serviceaccount: {{ .Values.metrics.serviceMonitor.serviceAccount }}
+            k8s:prometheus: {{ .Values.metrics.serviceMonitor.serviceAccount }}
+      toPorts:
+        - ports: [{port: "8443", protocol: TCP}]
+    - fromEntities: [host]
+      toPorts:
+        - ports: [{port: "8081", protocol: TCP}]
+    {{- if .Values.notifyWebhook.enabled }}
+    - fromEntities: [ingress]
+      toPorts:
+        - ports: [{port: {{ .Values.notifyWebhook.port | quote }}, protocol: TCP}]
+    {{- end }}
+{{- end }}
