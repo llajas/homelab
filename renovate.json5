@@ -20,8 +20,7 @@
         "registry.lajas.tech/clusterplex-pms-dockermod",
         "registry.lajas.tech/clusterplex-worker-dockermod",
         "registry.lajas.tech/start-game-identity-portal",
-        "registry.lajas.tech/nas-dependency-operator",
-        "registry.lajas.tech/nas-agent",
+        "registry.lajas.tech/charts/nas-dependency-operator",
         "registry.lajas.tech/hermes-agent-runtime",
         "registry.lajas.tech/obsidian-runtime",
         "registry.lajas.tech/unifi-browser-runtime"
@@ -143,8 +142,7 @@
       "customType": "regex",
       "managerFilePatterns": [
         "/(^|/)apps/(foodtracker|soleless|start-game)/values\\.yaml$/",
-        "/(^|/)platform/homelab-docs/values\\.yaml$/",
-        "/(^|/)platform/nas-dependency-operator/values\\.yaml$/"
+        "/(^|/)platform/homelab-docs/values\\.yaml$/"
       ],
       "matchStrings": [
         "(?<repoIndent>[ \\t]*)repository:[ \\t]*(?<depName>registry\\.lajas\\.tech/[^\\s]+)[ \\t]*\\r?\\n(?<tagIndent>[ \\t]*)tag:[ \\t]*['\\\"]?(?<legacyTag>latest|sha-[A-Za-z0-9._-]+)['\\\"]?"
@@ -153,20 +151,6 @@
       "versioningTemplate": "semver",
       "currentValueTemplate": "0.0.0",
       "autoReplaceStringTemplate": "{{{repoIndent}}}repository: {{{depName}}}\n{{{tagIndent}}}tag: \"{{{newValue}}}\""
-    },
-    {
-      "customType": "regex",
-      "managerFilePatterns": [
-        "/(^|/)platform/nas-dependency-operator/values\\.yaml$/"
-      ],
-      "matchStrings": [
-        "(?<tagIndent>[ \\t]*)tag:[ \\t]*['\\\"]?(?<legacyTag>latest|sha-[A-Za-z0-9._-]+)['\\\"]?"
-      ],
-      "depNameTemplate": "registry.lajas.tech/nas-dependency-operator",
-      "datasourceTemplate": "docker",
-      "versioningTemplate": "semver",
-      "currentValueTemplate": "0.0.0",
-      "autoReplaceStringTemplate": "{{{tagIndent}}}tag: \"{{{newValue}}}\""
     },
     {
       "customType": "regex",

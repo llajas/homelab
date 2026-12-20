@@ -1,3 +1,4 @@
+{{- with (index .Subcharts "nas-dependency-operator") }}
 apiVersion: homelab.llajas.io/v1alpha1
 kind: NASDependency
 metadata:
@@ -6,16 +7,16 @@ metadata:
 spec:
   # NAS address (must match PV server addresses)
   nasAddress: "nas-01.storage.lajas.tech"
-  
+
   # Operation mode: auto, down, or up
   # Note: This field is excluded from ArgoCD sync via ignoreDifferences
   # so it can be changed via kubectl for maintenance without ArgoCD reverting it
   mode: auto
-  
+
   # Dry-run mode - set to true to preview changes without applying
   dryRun: false
-  
-  {{- if .Values.release.observe }}
+
+  {{- if .Values.monitoring.observe }}
   services:
     mode: Observe
     smbPort: 445
@@ -34,7 +35,7 @@ spec:
     timeoutSeconds: 5
     failureThreshold: 3
     successThreshold: 2
-  
+
   # Node management for virtual nodes hosted on UNRAID
   # Using cordon-only since we scale workloads to 0 anyway (no need to drain)
   # This avoids drain getting stuck on longhorn-system pods
@@ -44,28 +45,28 @@ spec:
       matchLabels:
         homelab.llajas.io/hypervisor: unraid
     action: cordon
-  
+
   # Webhook for instant notifications (NUT hooks, NAS Agent)
   webhook:
-    enabled: true
-    port: 8080
+    enabled: {{ .Values.notifyWebhook.enabled }}
+    port: {{ .Values.notifyWebhook.port }}
     authTokenSecretRef:
-      name: nas-webhook-token
-      key: token
-  
+      name: {{ .Values.notifyWebhook.existingSecret.name }}
+      key: {{ .Values.notifyWebhook.existingSecret.key }}
+
   # ArgoCD integration
   argocd:
-    enabled: true
-    namespace: argocd
-    project: default
-    triggerSyncOnRestore: {{ not .Values.release.agent }}
-  
+    enabled: {{ .Values.argocd.enabled }}
+    namespace: {{ .Values.argocd.namespace }}
+    project: {{ .Values.argocd.project }}
+    triggerSyncOnRestore: false
+
   # Grace period before acting on state changes (prevents flapping)
   gracePeriodSeconds: 60
-  
+
   # Timezone for ArgoCD sync windows
   timezone: "America/Chicago"
-  
+
   # Namespaces to exclude from management
   excludeNamespaces:
     - kube-system
@@ -73,3 +74,4 @@ spec:
     - kube-node-lease
     - argocd
     - nas-dependency-operator
+{{- end }}
