@@ -1,7 +1,37 @@
 {{- if .Values.privateGateway }}
-{{- if or (eq .Values.privateGateway "public-gateway") (not (regexMatch "^[a-z0-9]([-a-z0-9]*[a-z0-9])?$" .Values.privateGateway)) }}
+{{- if ne .Values.privateGateway "keep-private-gateway" }}
 {{- fail "privateGateway must name a reviewed private listener, never public-gateway" }}
 {{- end }}
+apiVersion: gateway.networking.k8s.io/v1
+kind: Gateway
+metadata:
+  name: keep-private-gateway
+  namespace: kube-system
+spec:
+  gatewayClassName: cilium
+  infrastructure:
+    annotations:
+      lbipam.cilium.io/ips: "10.138.0.236"
+    labels:
+      io.cilium/bgp-announce: "true"
+  listeners:
+    - name: https
+      hostname: keep.lajas.tech
+      port: 443
+      protocol: HTTPS
+      tls:
+        mode: Terminate
+        certificateRefs:
+          - {group: "", kind: Secret, name: wildcard-tls}
+      allowedRoutes:
+        kinds:
+          - {group: gateway.networking.k8s.io, kind: HTTPRoute}
+        namespaces:
+          from: Selector
+          selector:
+            matchLabels:
+              kubernetes.io/metadata.name: keep
+---
 apiVersion: gateway.networking.k8s.io/v1
 kind: HTTPRoute
 metadata:

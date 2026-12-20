@@ -1,3 +1,4 @@
+privateGateway: keep-private-gateway
 app-template:
   defaultPodOptions:
     automountServiceAccountToken: false
