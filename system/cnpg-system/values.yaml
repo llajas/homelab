@@ -85,3 +85,7 @@ observability:
       name: pg-keep
       instances: 3
       backups: true
+    - namespace: cnpg-tenant-01
+      name: pg-01
+      instances: 3
+      backups: true
