@@ -1,4 +1,5 @@
 {{- $python := printf "%s:%s" .Values.python.repository .Values.python.tag -}}
+{{- $desktop := printf "%s:%s" .Values.desktop.repository .Values.desktop.tag -}}
 {{- define "obsidian.startup" -}}
 {{ (.Files.Glob "files/*").AsConfig }}
 {{- if .Values.sync.enabled }}
@@ -13,6 +14,8 @@ passwd: |
 {{- $mcp := .Values.mcp.enabled -}}
 {{- $startup := include "obsidian.startup" . -}}
 {{- if not (kindIs "bool" .Values.sync.enabled) }}{{ fail "sync.enabled must be boolean" }}{{ end -}}
+{{- if not (kindIs "bool" .Values.appearance.enabled) }}{{ fail "appearance.enabled must be boolean" }}{{ end -}}
+{{- if and .Values.appearance.enabled (not .Values.sync.enabled) }}{{ fail "appearance requires hosted sync" }}{{ end -}}
 {{- if .Values.sync.enabled }}
 {{- if .Values.git.enabled }}{{ fail "cannot combine snapshot and sync" }}{{ end }}
 apiVersion: onepassword.com/v1
@@ -64,7 +67,6 @@ spec:
     spec:
       automountServiceAccountToken: false
       enableServiceLinks: false
-      # Resolve GitHub directly before musl tries search suffixes denied by Cilium.
       dnsConfig:
         options: [{name: ndots, value: '1'}]
       securityContext:
@@ -88,18 +90,17 @@ spec:
             - {name: startup, mountPath: /etc/passwd, subPath: passwd, readOnly: true}
         {{- end }}
         - name: initialize
-          image: {{ $python }}
-          {{- if .Values.sync.enabled }}
-          command: [sh, -ec]
-          args:
-            - |
-              python -B /scripts/init.py /config /settings /runtime "$1"
-              exec python -B /scripts/plugin.py /settings
-            - initialize
+          image: {{ $desktop }}
+          command:
+            - /lsiopy/bin/python3
+            - -B
+            - /opt/hosted/init.py
+            - /config
+            - /settings
+            - /runtime
             - {{ $mcp | quote }}
-          {{- else }}
-          command: [python, -B, /scripts/init.py, /config, /settings, /runtime, {{ $mcp | quote }}]
-          {{- end }}
+            - {{ .Values.sync.enabled | quote }}
+            - {{ .Values.appearance.enabled | quote }}
           securityContext: &restricted
             runAsNonRoot: true
             runAsUser: 1000
@@ -111,10 +112,9 @@ spec:
             - {name: profile, mountPath: /config}
             - {name: settings, mountPath: /settings}
             - {name: runtime, mountPath: /runtime}
-            - {name: startup, mountPath: /scripts, readOnly: true}
       containers:
         - name: obsidian
-          image: {{ .Values.desktop.repository }}:{{ .Values.desktop.tag }}
+          image: {{ $desktop }}
           securityContext:
             allowPrivilegeEscalation: false
             capabilities: {drop: [NET_RAW]}

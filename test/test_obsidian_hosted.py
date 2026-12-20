@@ -1,7 +1,5 @@
-import json
 from pathlib import Path
 import subprocess as sp
-import sys
 import tempfile
 import unittest
 
@@ -9,20 +7,6 @@ HOSTED = Path('charts/obsidian/hosted').resolve()
 
 
 class Hosted(unittest.TestCase):
-    def test_plugin(self):
-        with tempfile.TemporaryDirectory() as d:
-            settings = Path(d)
-            plugins = settings / 'community-plugins.json'
-            plugins.write_text('["obsidian-local-rest-api"]')
-            self.assertTrue((HOSTED / 'plugin.py').is_file())
-            sp.run([sys.executable, HOSTED / 'plugin.py', settings], check=True)
-            self.assertEqual(json.loads(plugins.read_text()), ['obsidian-local-rest-api', 'obsidian-git'])
-            plugin = settings / 'plugins/obsidian-git'
-            self.assertEqual(json.loads((plugin / 'manifest.json').read_text())['version'], '2.45.0')
-            opts = json.loads((plugin / 'data.json').read_text())
-            self.assertEqual((opts['autoPullInterval'], opts['autoSaveInterval']), (5, 5))
-            self.assertFalse(opts['differentIntervalCommitAndPush'] or opts['disablePush'])
-
     def test_checkout(self):
         with tempfile.TemporaryDirectory() as d:
             root = Path(d)

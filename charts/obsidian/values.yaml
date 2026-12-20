@@ -1,6 +1,8 @@
 desktop:
-  repository: docker.io/linuxserver/obsidian
-  tag: v1.15.1-ls157@sha256:02c1c641a7dfb0e73e619d59d23516a394f255ace8731a6cccedafa73d8439fe
+  repository: registry.lajas.tech/obsidian-runtime
+  tag: 0.0.2@sha256:39de113fa0b97abd184d743438e3c303d5728ce31fd3dac267c880fe7ee1176b
+appearance:
+  enabled: false
 browser:
   enabled: false
 login:

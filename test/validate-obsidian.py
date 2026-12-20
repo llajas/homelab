@@ -16,7 +16,7 @@ class Chart(unittest.TestCase):
         names = [row['instance'] for row in instances]
         self.assertEqual(len(set(names)), len(names))
         self.assertIn('obsidian', names)
-        for row in instances + [{'instance': 'obsidian-test', 'plugin': 'false', 'clientNamespace': '', 'browser': 'false', 'sync': 'false'}]:
+        for row in instances + [{'instance': 'obsidian-test', 'plugin': 'false', 'clientNamespace': '', 'browser': 'false', 'sync': 'false', 'appearance': 'false'}]:
             name = row['instance']
             params = spec['template']['spec']['source']['helm']['parameters']
             opts = []
@@ -66,6 +66,17 @@ class Chart(unittest.TestCase):
             pod = desk['template']['spec']
             self.assertEqual([o.get('value') for o in pod.get('dnsConfig', {}).get('options', [])
                               if o['name'] == 'ndots'], ['1'])
+            init, = pod['initContainers']
+            self.assertEqual(init['name'], 'initialize')
+            self.assertEqual(init['image'], pod['containers'][0]['image'])
+            self.assertRegex(init['image'], r'^registry\.lajas\.tech/obsidian-runtime:\d+\.\d+\.\d+@sha256:')
+            self.assertEqual(row['appearance'], 'true' if name == 'obsidian' else 'false')
+            self.assertEqual(init['command'], ['/lsiopy/bin/python3', '-B', '/opt/hosted/init.py',
+                                               '/config', '/settings', '/runtime',
+                                               row['plugin'], row['sync'], row['appearance']])
+            self.assertEqual(init['securityContext']['runAsUser'], 1000)
+            self.assertEqual({m['name'] for m in init['volumeMounts']}, {'profile', 'settings', 'runtime'})
+            self.assertNotIn('github.com', str(resources['CiliumNetworkPolicy', 'desktop']))
             for s in [pod, proxy]:
                 self.assertFalse(s['automountServiceAccountToken'])
                 for c in s['containers']+s['initContainers']:

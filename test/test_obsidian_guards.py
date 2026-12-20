@@ -132,7 +132,7 @@ class Mounts(unittest.TestCase):
         self.assertEqual(set(source['helm']), {'releaseName', 'parameters'})
         cmd = ['helm', 'template', row['instance'], source['path'], '-n', row['instance']]
         for param in source['helm']['parameters']:
-            if param['name'] == 'sync.enabled':
+            if param['name'] in ('sync.enabled', 'appearance.enabled'):
                 continue  # Exercise the chart default without the instance override.
             value = param['value']
             for key, item in row.items():
@@ -143,6 +143,7 @@ class Mounts(unittest.TestCase):
             self.assertNotIn(token, defaults)
         docs = yaml.safe_load_all(sp.check_output(cmd + ['--set', 'sync.enabled=' + row['sync']]))
         pod = next(x for x in docs if x['kind'] == 'Deployment' and x['metadata']['name'] == 'desktop')['spec']['template']['spec']
+        self.assertEqual(pod['initContainers'][0]['command'][-3:], ['true', 'true', 'false'])
         volumes = {v['name']: v for v in pod['volumes']}
         mounts = {c['name']: {m['name']: m for m in c['volumeMounts']} for c in pod['containers'] + pod['initContainers']}
         self.assertEqual(set(mounts), {'obsidian', 'initialize', 'mcp'})
