@@ -1,10 +1,16 @@
 {{- $guests := dict }}
+{{- $power := list }}
 {{- range $name, $vm := .Values.machines }}
 {{- $a := $vm.access | default dict }}
 {{- $g := $a.guacamole | default dict }}
 {{- if eq ($g.enabled | default false) true }}
 {{- if not (and (regexMatch "^[a-z]([a-z0-9-]*[a-z0-9])?$" $name) (le (len $name) 63)) }}{{ fail "invalid guest Service name" }}{{ end }}
 {{- $entry := dict "hostname" $a.hostname }}
+{{- if and (hasKey $g "power") (not (kindIs "bool" $g.power)) }}{{ fail "power must be boolean" }}{{ end }}
+{{- if $g.power }}
+{{- $_ := set $entry "power" true }}
+{{- $power = append $power $name }}
+{{- end }}
 {{- if $g.sshUser }}
 {{- if not (and (eq $a.ssh true) (regexMatch "^[a-z_][a-z0-9_-]*$" $g.sshUser)) }}{{ fail "invalid native SSH configuration" }}{{ end }}
 {{- $_ := set $entry "sshUser" $g.sshUser }}
@@ -41,3 +47,28 @@ metadata:
   namespace: guacamole
 data:
   guests.json: {{ $guests | toJson | quote }}
+{{- range $scope, $names := dict "status" (keys $guests | sortAlpha) "power" $power }}
+{{- if $names }}
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata: {name: guacamole-{{ $scope }}, namespace: {{ $.Release.Namespace }}}
+rules:
+  - resourceNames: {{ $names | toJson }}
+{{- if eq $scope "status" }}
+    apiGroups: [kubevirt.io]
+    resources: [virtualmachines]
+    verbs: [get]
+{{- else }}
+    apiGroups: [subresources.kubevirt.io]
+    resources: [virtualmachines/start, virtualmachines/stop]
+    verbs: [update]
+{{- end }}
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata: {name: guacamole-{{ $scope }}, namespace: {{ $.Release.Namespace }}}
+roleRef: {apiGroup: rbac.authorization.k8s.io, kind: Role, name: guacamole-{{ $scope }}}
+subjects: [{kind: ServiceAccount, name: guest-inventory, namespace: guacamole}]
+{{- end }}
+{{- end }}

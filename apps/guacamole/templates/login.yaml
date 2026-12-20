@@ -31,6 +31,9 @@ spec:
     spec:
       automountServiceAccountToken: false
       enableServiceLinks: false
+{{- if $portal }}
+      serviceAccountName: guest-inventory
+{{- end }}
       securityContext:
         runAsNonRoot: true
         runAsUser: 1000
@@ -82,6 +85,9 @@ spec:
           image: {{ $.Values.login.repository }}:{{ $.Values.login.tag }}
           securityContext: *locked
           args:
+{{- if $portal }}
+            - --alpha-config=/proxy/proxy.yaml
+{{- else }}
             - --provider=oidc
             - --provider-display-name=Kanidm
             - --oidc-issuer-url=https://auth.lajas.tech/oauth2/openid/{{ $name }}
@@ -90,20 +96,20 @@ spec:
             - --insecure-oidc-skip-nonce=false
             - --client-id={{ $name }}
             - --client-secret-file=/identity/client
-            - --redirect-url=https://{{ $host }}/oauth2/callback
             - --scope=openid profile email
             # Validate the sub UUID via the exact user map, never domain membership.
             - --oidc-email-claim=sub
-            - --authenticated-emails-file=/session/owner
             - --http-address=0.0.0.0:4180
-{{- if $portal }}
-            - --upstream=http://127.0.0.1:3100/kubevirt/
-            - --upstream=http://127.0.0.1:8080/
-{{- else }}
             - --upstream=http://127.0.0.1:3000/
             - --upstream=http://127.0.0.1:8080/guacamole/
-{{- end }}
             - --proxy-websockets=true
+            - --pass-basic-auth=false
+            - --pass-user-headers=false
+            - --pass-access-token=false
+            - --pass-authorization-header=false
+{{- end }}
+            - --redirect-url=https://{{ $host }}/oauth2/callback
+            - --authenticated-emails-file=/session/owner
             - --cookie-secret-file=/session/cookie
             - --cookie-name=__Host-{{ $name }}{{ if $portal }}-portal{{ end }}
             - --cookie-secure=true
@@ -112,10 +118,6 @@ spec:
             - --cookie-expire=30m
             - --session-cookie-minimal=true
             - --skip-provider-button=true
-            - --pass-basic-auth=false
-            - --pass-user-headers={{ $portal }}
-            - --pass-access-token=false
-            - --pass-authorization-header=false
             - --request-logging=false
             - --auth-logging=false
           ports: [{name: login, containerPort: 4180}]
@@ -127,6 +129,10 @@ spec:
           volumeMounts:
             - {name: session, mountPath: /session, readOnly: true}
             - {name: identity, mountPath: /identity, readOnly: true}
+{{- if $portal }}
+            - {name: proxy, mountPath: /proxy, readOnly: true}
+            - {name: control, mountPath: /control, readOnly: true}
+{{- end }}
 {{- if not $portal }}
         - name: launch
           image: {{ $.Values.gatewayImage.repository }}:{{ $.Values.gatewayImage.tag }}
@@ -148,6 +154,9 @@ spec:
             limits: {memory: 96Mi}
           volumeMounts:
             - {name: inventory, mountPath: /inventory, readOnly: true}
+            - {name: control, mountPath: /control}
+            - {name: kube, mountPath: /kube, readOnly: true}
+            - {name: session, mountPath: /owner, subPath: owner, readOnly: true}
 {{- end }}
         - name: web
           image: {{ $.Values.webImage.repository }}:{{ $.Values.webImage.tag }}
@@ -206,6 +215,18 @@ spec:
         - name: inventory
           configMap: {name: guest-catalog, optional: true}
 {{- if $portal }}
+        - name: control
+          emptyDir: {medium: Memory, sizeLimit: 1Mi}
+        - name: proxy
+          configMap: {name: portal-proxy}
+        - name: kube
+          projected:
+            defaultMode: 0440
+            sources:
+              - serviceAccountToken: {expirationSeconds: 600, path: token}
+              - configMap:
+                  name: kube-root-ca.crt
+                  items: [{key: ca.crt, path: ca.crt}]
         - name: app
           configMap: {name: portal}
         - name: schema
@@ -241,6 +262,13 @@ spec:
   hostnames: [{{ $host | quote }}]
   rules:
     - matches: [{path: {type: PathPrefix, value: /}}]
+{{- if $portal }}
+      filters:
+        - type: ResponseHeaderModifier
+          responseHeaderModifier:
+            set: [{name: X-Frame-Options, value: DENY}]
+            add: [{name: Content-Security-Policy, value: "frame-ancestors 'none'"}]
+{{- end }}
       backendRefs: [{group: '', kind: Service, name: {{ $service }}, port: 4180, weight: 1}]
 {{- end }}
 {{- end }}

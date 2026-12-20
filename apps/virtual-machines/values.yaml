@@ -15,6 +15,7 @@ machines:
       rdp: true
       guacamole:
         enabled: true
+        power: true  # Manual start and normal shutdown for the portal owner only
         sshUser: arch  # Native, key-only SSH
         rdpUser: desktop
         rdpSecurity: tls
