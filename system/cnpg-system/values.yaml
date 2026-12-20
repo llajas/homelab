@@ -70,3 +70,7 @@ observability:
       instances: 3
       # Enable with the Barman WAL archiver and daily backup schedule, not the plugin install.
       backups: true
+    - namespace: cnpg-planka
+      name: pg-planka
+      instances: 3
+      backups: true
