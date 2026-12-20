@@ -1,0 +1,41 @@
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata:
+  name: atuin-cnpg-reader
+rules:
+  - apiGroups: [""]
+    resources: [secrets]
+    resourceNames: [pg-atuin-app]
+    verbs: [get]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  name: atuin-cnpg-reader
+subjects:
+  - kind: ServiceAccount
+    name: atuin-cnpg-reader
+    namespace: atuin
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: Role
+  name: atuin-cnpg-reader
+---
+apiVersion: cilium.io/v2
+kind: CiliumNetworkPolicy
+metadata:
+  name: atuin-cnpg
+spec:
+  endpointSelector:
+    matchLabels:
+      cnpg.io/cluster: pg-atuin
+      cnpg.io/instanceRole: primary
+  ingress:
+    - fromEndpoints:
+        - matchLabels:
+            k8s:io.kubernetes.pod.namespace: atuin
+            k8s:io.cilium.k8s.policy.serviceaccount: atuin
+            app.kubernetes.io/name: atuin
+            app.kubernetes.io/controller: atuin
+      toPorts:
+        - ports: [{port: "5432", protocol: TCP}]
