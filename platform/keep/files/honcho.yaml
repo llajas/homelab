@@ -1,0 +1,17 @@
+workflow:
+  id: honcho-investigation
+  name: Honcho read-only investigation
+  description: Request a bounded investigation only on a new Honcho incident.
+  triggers:
+    - type: incident
+      events: [created]
+  actions:
+    - name: investigate
+      if: "'{{ incident.user_generated_name }}' == 'Honcho inference' and '{{ incident.rule_fingerprint }}' == 'honcho'"
+      provider:
+        type: webhook
+        config: "{{ providers.hermes }}"
+        with:
+          body:
+            incident_id: "{{ incident.id }}"
+          fail_on_error: true

@@ -1,0 +1,52 @@
+{{- range $component := list "api" "ui" }}
+---
+apiVersion: cilium.io/v2
+kind: CiliumNetworkPolicy
+metadata:
+  name: keep-{{ $component }}
+spec:
+  endpointSelector:
+    matchLabels: {app.kubernetes.io/name: keep, app.kubernetes.io/component: {{ $component }}}
+  ingress:
+    {{- if eq $component "api" }}
+    - fromEndpoints:
+        - matchLabels: {app.kubernetes.io/name: keep, app.kubernetes.io/component: ui}
+      toPorts:
+        - ports: [{port: "8080", protocol: TCP}]
+    {{- else }}
+    - fromEntities: [ingress]
+      toPorts:
+        - ports: [{port: "3000", protocol: TCP}]
+    {{- end }}
+  egress:
+    - toEndpoints:
+        - matchLabels: {k8s:io.kubernetes.pod.namespace: kube-system, k8s-app: kube-dns}
+      toPorts:
+        - ports: [{port: "53", protocol: ANY}]
+          rules:
+            dns: [{matchPattern: "*"}]
+    - toFQDNs: [{matchName: auth.lajas.tech}]
+      toPorts:
+        - ports: [{port: "443", protocol: TCP}]
+    - toEntities: [ingress]
+      toPorts:
+        - ports: [{port: "443", protocol: TCP}]
+          serverNames: [auth.lajas.tech]
+    {{- if eq $component "api" }}
+    - toEndpoints:
+        - matchLabels: {k8s:io.kubernetes.pod.namespace: cnpg-keep, cnpg.io/cluster: pg-keep, cnpg.io/instanceRole: primary}
+      toPorts:
+        - ports: [{port: "5432", protocol: TCP}]
+    {{- if $.Values.investigation }}
+    - toEndpoints:
+        - matchLabels: {k8s:io.kubernetes.pod.namespace: keep-investigator, app.kubernetes.io/name: keep-investigator}
+      toPorts:
+        - ports: [{port: "8080", protocol: TCP}]
+    {{- end }}
+    {{- else }}
+    - toEndpoints:
+        - matchLabels: {app.kubernetes.io/name: keep, app.kubernetes.io/component: api}
+      toPorts:
+        - ports: [{port: "8080", protocol: TCP}]
+    {{- end }}
+{{- end }}

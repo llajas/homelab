@@ -1,0 +1,85 @@
+app-template:
+  defaultPodOptions:
+    automountServiceAccountToken: false
+    enableServiceLinks: false
+    securityContext:
+      runAsNonRoot: true
+      seccompProfile: {type: RuntimeDefault}
+  controllers:
+    api:
+      strategy: Recreate
+      pod:
+        labels: {app.kubernetes.io/component: api}
+      containers:
+        app:
+          image:
+            repository: us-central1-docker.pkg.dev/keephq/keep/keep-api
+            tag: 0.55.0@sha256:26f2ccedd4b3b0dac1fa3fac05831ba65d6fb8f1211bf523170792bc7ca66598
+          securityContext: {runAsUser: 1000, allowPrivilegeEscalation: false, capabilities: {drop: [ALL]}}
+          args: [gunicorn, 'keep.api.api:get_app', --bind, '0.0.0.0:8080', --workers, '1', -k, uvicorn.workers.UvicornWorker, -c, /venv/lib/python3.13/site-packages/keep/api/config.py, --preload]
+          envFrom: &config
+            - configMapRef: {name: keep-auth}
+          env:
+            DATABASE_CONNECTION_STRING:
+              valueFrom: {secretKeyRef: {name: keep-cnpg, key: uri}}
+            INGEST_TOKEN:
+              valueFrom: {secretKeyRef: {name: keep-alert-ingest, key: password}}
+            KEEP_DEFAULT_API_KEYS: 'homelab:webhook:$(INGEST_TOKEN)'
+            SECRET_MANAGER_TYPE: DB
+            USE_NGROK: 'false'
+            KEEP_API_URL: https://keep.lajas.tech/backend
+            KEEP_OTEL_ENABLED: 'true'
+          probes:
+            startup:
+              enabled: true
+              custom: true
+              spec: {httpGet: {path: /healthcheck, port: 8080}, periodSeconds: 5, failureThreshold: 60}
+            readiness:
+              enabled: true
+              custom: true
+              spec: {httpGet: {path: /healthcheck, port: 8080}, periodSeconds: 10}
+          resources:
+            requests: {cpu: 150m, memory: 512Mi}
+            limits: {memory: 2Gi}
+    ui:
+      strategy: Recreate
+      pod:
+        labels: {app.kubernetes.io/component: ui}
+      containers:
+        app:
+          image:
+            repository: us-central1-docker.pkg.dev/keephq/keep/keep-ui
+            tag: 0.55.0@sha256:353893237bd225c05f68f23e5c5081c4ae03a24acf52b5857260b61b200d161b
+          securityContext: {runAsUser: 1001, allowPrivilegeEscalation: false, capabilities: {drop: [ALL]}}
+          envFrom: *config
+          env:
+            API_URL: http://keep-api:8080
+            NEXTAUTH_URL: https://keep.lajas.tech
+            AUTH_TRUST_HOST: 'true'
+            NEXTAUTH_SECRET:
+              valueFrom: {secretKeyRef: {name: keep-session, key: password}}
+            KEEP_OIDC_CLIENT_SECRET:
+              valueFrom: {secretKeyRef: {name: keep-kanidm-oidc, key: password}}
+          probes:
+            readiness:
+              enabled: true
+              custom: true
+              spec: {httpGet: {path: /api/healthcheck, port: 3000}, periodSeconds: 10}
+          resources:
+            requests: {cpu: 50m, memory: 128Mi}
+            limits: {memory: 768Mi}
+  service:
+    api:
+      controller: api
+      ports: {http: {port: 8080}}
+    ui:
+      controller: ui
+      ports: {http: {port: 3000}}
+  persistence:
+    db-ca:
+      type: configMap
+      name: keep-db-ca
+      advancedMounts:
+        api:
+          app:
+            - {path: /etc/keep-db, readOnly: true}
