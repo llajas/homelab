@@ -1,9 +1,3 @@
-{{- if not (kindIs "bool" .Values.useCnpg) }}
-{{- fail "useCnpg must be a boolean" }}
-{{- end }}
-{{- if and .Values.useCnpg (not .Values.postgresql.enabled) }}
-{{- fail "Keep postgresql.enabled true during the CNPG rollback window" }}
-{{- end }}
 apiVersion: v1
 kind: ServiceAccount
 metadata:

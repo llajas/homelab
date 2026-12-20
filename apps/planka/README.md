@@ -4,13 +4,12 @@ This Helm Chart simplifies the deployment of [PLANKA](https://github.com/plankan
 
 Shoutout to [this issue](https://github.com/plankanban/planka/issues/192) for requesting a Helm Chart!
 
-## Issues
+## Database and files
 
-By using the Bitnami chart for PostgreSQL, there is an issue where once deployed, if trying to use a different password then it will be ignored as the Persistant Volume (PV) will already exist with the previous password. See warning from Bitnami below:
-
-> **Warning!** Setting a password will be ignored on new installation in the case when previous Posgresql release was deleted through the helm command. In that case, old PVC will have an old password, and setting it through helm won't take effect. Deleting persistent volumes (PVs) will solve the issue. Refer to [issue 2061](https://github.com/bitnami/charts/issues/2061) for more details
-
-If you want to fully uninstall this chart including the data, follow [these steps](https://github.com/bitnami/charts/blob/main/bitnami/postgresql/README.md#uninstalling-the-chart) from the Bitnami Chart's docs.
+This release requires `cnpg-planka/pg-planka` and its reader grant. External Secrets
+projects the writer URI and pinned public CA into `planka-cnpg`. Update the CA pin
+on renewal and restart Planka after credential or CA rotation. Keep the `planka`
+file PVC and its backups: the database archive does not include uploaded files.
 
 ## Usage
 
@@ -106,6 +105,5 @@ If you want to host PLANKA for more than just playing around with, you might wan
 
 - Create a `values.yaml` with your config, as this will make applying upgrades much easier in the future.
 - Create your `secretkey` once and store it either in a secure vault, or in your `values.yaml` file so it will be the same for upgrading in the future.
-- Specify a password for `postgresql.auth.password` as there have been issues with the postgresql chart generating new passwords locking you out of the data you've already stored. (see [this issue](https://github.com/bitnami/charts/issues/2061))
 
 Any questions or concerns, [raise an issue](https://github.com/Chris-Greaves/planka-helm-chart/issues/new).
