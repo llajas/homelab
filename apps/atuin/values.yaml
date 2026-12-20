@@ -59,43 +59,6 @@ app-template:
             limits:
               cpu: 500m
               memory: 512Mi
-    postgresql:
-      # Preserve the source claim for rollback until sync is accepted.
-      replicas: 0
-      strategy: Recreate
-      containers:
-        database:
-          image:
-            repository: postgres
-            tag: 17.6-alpine
-            pullPolicy: IfNotPresent
-          env:
-            POSTGRES_DB: atuin
-            PGDATA: /var/lib/postgresql/data/pgdata
-            POSTGRES_USER:
-              valueFrom:
-                secretKeyRef:
-                  name: atuin-secrets
-                  key: ATUIN_DB_USERNAME
-            POSTGRES_PASSWORD:
-              valueFrom:
-                secretKeyRef:
-                  name: atuin-secrets
-                  key: ATUIN_DB_PASSWORD
-          probes:
-            liveness:
-              enabled: true
-            readiness:
-              enabled: true
-            startup:
-              enabled: true
-          resources:
-            requests:
-              cpu: 100m
-              memory: 128Mi
-            limits:
-              cpu: 500m
-              memory: 512Mi
 
   service:
     atuin:
@@ -103,11 +66,6 @@ app-template:
       ports:
         http:
           port: 8888
-    postgresql:
-      controller: postgresql
-      ports:
-        postgresql:
-          port: 5432
 
   persistence:
     db-ca:
@@ -123,6 +81,8 @@ app-template:
               readOnly: true
     config:
       type: persistentVolumeClaim
+      # Keep atuin-config when this is the only claim in the chart.
+      suffix: config
       accessMode: ReadWriteOnce
       size: 100Mi
       retain: true
@@ -130,21 +90,6 @@ app-template:
         atuin:
           app:
             - path: /config
-    database:
-      type: persistentVolumeClaim
-      accessMode: ReadWriteOnce
-      size: 5Gi
-      retain: true
-      advancedMounts:
-        postgresql:
-          database:
-            - path: /var/lib/postgresql/data
-
-opSecrets:
-  vault: z3emsr5qi5xqk33wthv5fpmfqa
-  secrets:
-    - item: 6o2zjpth35ju2xcugfwkahfnui
-      secretName: atuin-secrets
 
 httpRoute:
   host: atuin.lajas.tech
