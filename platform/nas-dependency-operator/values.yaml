@@ -31,6 +31,5 @@ nas-dependency-operator:
     dashboard: true
     namespace: monitoring-system
     receiver: Discord
-    # Commission separately after verifying scrapes and share checks.
-    alerts: false
+    alerts: true
     observe: false
