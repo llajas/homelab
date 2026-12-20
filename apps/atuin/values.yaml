@@ -1,6 +1,7 @@
 app-template:
   controllers:
     atuin:
+      replicas: 0
       strategy: Recreate
       pod:
         securityContext:
