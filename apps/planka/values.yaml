@@ -141,7 +141,7 @@ existingDburlSecret: *adminSecret
 
 ## Prepare the CNPG connection separately; switch only after a frozen, verified import.
 ## Keep postgresql.enabled true for rollback. Restart Planka after credential/CA rotation.
-useCnpg: false
+useCnpg: true
 
 ## PVC-based data storage configuration
 persistence:
