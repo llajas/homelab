@@ -20,6 +20,7 @@
         "registry.lajas.tech/nas-dependency-operator",
         "registry.lajas.tech/nas-agent",
         "registry.lajas.tech/hermes-agent-runtime",
+        "registry.lajas.tech/obsidian-runtime",
         "registry.lajas.tech/unifi-browser-runtime"
       ],
       "versioning": "semver"
@@ -101,6 +102,12 @@
     }
   ],
   "customManagers": [
+    {
+      "customType": "regex",
+      "managerFilePatterns": ["/^charts/obsidian/values\\.yaml$/"],
+      "matchStrings": ["desktop:\\s+repository: (?<depName>registry\\.lajas\\.tech/obsidian-runtime)\\s+tag: (?<currentValue>[^@\\s]+)@(?<currentDigest>sha256:[a-f0-9]{64})"],
+      "datasourceTemplate": "docker"
+    },
     {
       "customType": "regex",
       "managerFilePatterns": ["/^ci/plex/candidate\\.txt$/"],
