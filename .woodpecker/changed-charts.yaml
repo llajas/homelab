@@ -1,0 +1,24 @@
+when:
+  - event: pull_request
+    path:
+      include:
+        - "{ai,apps,bootstrap,platform,system}/*/**"
+        - charts/obsidian/**
+        - renovate.json5
+        - ci/changed-charts.sh
+        - .woodpecker/changed-charts.yaml
+
+steps:
+  - name: changed-charts
+    image: alpine/helm:3.16.3@sha256:ed9dfc49d43d034df3f9880eb777caf0183e5156508672478b80412c63f3db4f
+    commands:
+      - sh ci/changed-charts.sh
+      - yq -r '.renovate.renovate.config' platform/renovate/values.yaml > .renovate-global.json
+  - name: renovate-config
+    image: ghcr.io/renovatebot/renovate:44.263.5
+    when:
+      - path:
+          include: [renovate.json5, platform/renovate/**, .woodpecker/changed-charts.yaml]
+    commands:
+      - renovate-config-validator --strict --no-global renovate.json5
+      - renovate-config-validator --strict .renovate-global.json

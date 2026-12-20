@@ -41,12 +41,33 @@ for opt in ("fingerprint=bad", "rdpUser=<bad>", "enabled=notabool"):
 print("PASS: opt-in, native resources unchanged, second VM, egress, invalid settings")
 portal = chart.parent / "guacamole"
 docs = list(yaml.safe_load_all(subprocess.check_output(["helm", "template", "guacamole", str(portal)])))
+values = yaml.safe_load((portal / "values.yaml").read_text())
+web, gateway = [f"{values[k]['repository']}:{values[k]['tag']}" for k in ("webImage", "gatewayImage")]
+version, digest = values["webImage"]["tag"].split("@")
+for invalid in ("0.0.0@" + values["gatewayImage"]["tag"].split("@")[1], version, version + "@" + digest):
+    result = subprocess.run(["helm", "template", "guacamole", str(portal), "--set-string",
+                             "gatewayImage.tag=" + invalid], capture_output=True, text=True)
+    assert result.returncode != 0 and "Guacamole runtime pair" in result.stderr, invalid
+assert {d["metadata"]["name"] for d in docs if d["kind"] == "Deployment"} == {"portal", "login"}
+configs = {d["metadata"]["name"]: d["data"] for d in docs if d["kind"] == "ConfigMap"}
+assert "launch" not in configs and set(configs["portal"]) == {"bootstrap.sql", "ca.crt"}
 for d in docs:
     if d["kind"] != "Deployment":
         continue
     pod = d["spec"]["template"]["spec"]
     assert not pod["automountServiceAccountToken"]
     assert any(v.get("configMap", {}).get("name") == "guest-catalog" for v in pod["volumes"]), "catalog not mounted"
-    if d["metadata"]["name"] == "portal":
-        assert "--upstream=http://127.0.0.1:3100/kubevirt/" in pod["containers"][0]["args"]
-print("PASS: shared inventory and loopback proxy")
+    role = d["metadata"]["name"]
+    containers = {c["name"]: c for c in pod["initContainers"] + pod["containers"]}
+    assert containers["web"]["image"] == web
+    assert {"name": "BROWSER_ROLE", "value": role} in containers["web"]["env"]
+    sidecar = "inventory" if role == "portal" else "launch"
+    assert containers["session"]["command"] == ["node", "/app/session.mjs", role]
+    assert containers[sidecar]["command"] == ["node", f"/app/{sidecar}.mjs"]
+    for name in ("session", sidecar):
+        assert containers[name]["image"] == gateway
+        assert all(m["mountPath"] != "/app" for m in containers[name]["volumeMounts"])
+    if role == "portal":
+        assert containers["schema"]["image"] == web
+        assert "--upstream=http://127.0.0.1:3100/kubevirt/" in containers["login"]["args"]
+print("PASS: shared inventory, loopback proxy and image-backed runtimes")

@@ -10,6 +10,12 @@ The database lives in system/cnpg-guacamole. Bootstrap only seeds an empty datab
 
 Run `python3 test-discovery.py` to check the charts and `python3 check-portal.py` to verify the home extension, then confirm the owner sees Settings via SSO. To roll back the portal revert the app change only; keep the protected database and the original callback.
 
+## Runtime updates
+
+[ops/guacamole-runtime](https://git.lajas.tech/ops/guacamole-runtime) builds the web image (including the home extension) and the Node gateway (including session initialization) from one release. Update `webImage` and `gatewayImage` together using the same published version and each image’s own digest. Renovate groups these pins for review. Keep the site’s identity, database bootstrap, routes and network policy here; guest selection stays in `apps/virtual-machines`.
+
+Merge when both browser services are idle: `Recreate` ends browser tunnels and resets sessions, not native SSH or RDP. Check the schema before upgrades. For this migration the bootstrap schema is unchanged; revert the entire GitOps change to restore both previous images and their code mounts together. Do not revert the database or guest data.
+
 ## Arch desktop via Guacamole
 
 Use the shared `kube-system/public-gateway` HTTPS listener (10.138.0.226). `vm.lajas.tech` has its own HTTPRoute, not its own VIP. Both Pi-hole controllers can publish the gateway address: the route has no tunnel target and `external-dns.alpha.kubernetes.io/exclude: "true"` excludes it from Cloudflare DNS.

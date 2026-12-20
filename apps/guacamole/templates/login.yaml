@@ -1,4 +1,11 @@
 {{- if $.Values.enabled }}
+{{- $web := .Values.webImage.tag -}}
+{{- $gateway := .Values.gatewayImage.tag -}}
+{{- $pin := "^[0-9]+[.][0-9]+[.][0-9]+@sha256:[0-9a-f]{64}$" -}}
+{{- if or (not (regexMatch $pin $web)) (not (regexMatch $pin $gateway))
+          (ne (first (splitList "@" $web)) (first (splitList "@" $gateway))) (eq $web $gateway) -}}
+{{- fail "Guacamole runtime pair requires one release version and distinct SHA-256 pins" -}}
+{{- end -}}
 {{- $name := .Release.Name -}}
 {{- range $service := list "login" "portal" }}
 {{- $portal := eq $service "portal" }}
@@ -17,11 +24,9 @@ spec:
   template:
     metadata:
       labels: {app: {{ $app }}}
-      annotations:
 {{- if $portal }}
+      annotations:
         checksum/portal: {{ include (print $.Template.BasePath "/portal.yaml") $ | sha256sum }}
-{{- else }}
-        checksum/launch: {{ include (print $.Template.BasePath "/launch.yaml") $ | sha256sum }}
 {{- end }}
     spec:
       automountServiceAccountToken: false
@@ -34,21 +39,8 @@ spec:
         seccompProfile: {type: RuntimeDefault}
       initContainers:
         - name: session
-          image: {{ $.Values.node }}
-          command: [node, -e]
-          args:
-            - |
-              const { readFileSync, writeFileSync } = require("node:fs");
-              const random = () => require("node:crypto").randomBytes(16).toString("hex");
-              const owner = readFileSync("/identity/owner", "utf8").trim();
-              if (!/^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/.test(owner) || !/[1-9a-f]/.test(owner))
-                throw Error("Invalid owner UUID");
-              process.umask(0o077);
-              writeFileSync("/session/owner", owner + "\n");
-              writeFileSync("/session/cookie", random());
-{{- if not $portal }}
-              writeFileSync("/key/hex", random());
-{{- end }}
+          image: {{ $.Values.gatewayImage.repository }}:{{ $.Values.gatewayImage.tag }}
+          command: [node, /app/session.mjs, {{ $service }}]
           securityContext: &locked
             allowPrivilegeEscalation: false
             readOnlyRootFilesystem: true
@@ -61,7 +53,7 @@ spec:
 {{- end }}
 {{- if $portal }}
         - name: schema
-          image: {{ $.Values.web }}
+          image: {{ $.Values.webImage.repository }}:{{ $.Values.webImage.tag }}
           securityContext: *locked
           command: [cp, /opt/guacamole/extensions/guacamole-auth-jdbc/postgresql/schema/001-create-schema.sql, /schema/001.sql]
           volumeMounts: [{name: schema, mountPath: /schema}]
@@ -137,30 +129,28 @@ spec:
             - {name: identity, mountPath: /identity, readOnly: true}
 {{- if not $portal }}
         - name: launch
-          image: {{ $.Values.node }}
+          image: {{ $.Values.gatewayImage.repository }}:{{ $.Values.gatewayImage.tag }}
           command: [node, /app/launch.mjs]
           securityContext: *locked
           resources:
             requests: {cpu: 10m, memory: 48Mi}
             limits: {memory: 128Mi}
           volumeMounts:
-            - {name: app, mountPath: /app, readOnly: true}
             - {name: key, mountPath: /key, readOnly: true}
             - {name: inventory, mountPath: /inventory, readOnly: true}
 {{- else }}
         - name: inventory
-          image: {{ $.Values.node }}
+          image: {{ $.Values.gatewayImage.repository }}:{{ $.Values.gatewayImage.tag }}
           command: [node, /app/inventory.mjs]
           securityContext: *locked
           resources:
             requests: {cpu: 5m, memory: 32Mi}
             limits: {memory: 96Mi}
           volumeMounts:
-            - {name: app, mountPath: /app, readOnly: true}
             - {name: inventory, mountPath: /inventory, readOnly: true}
 {{- end }}
         - name: web
-          image: {{ $.Values.web }}
+          image: {{ $.Values.webImage.repository }}:{{ $.Values.webImage.tag }}
 {{- if $portal }}
           env:
             - {name: WEBAPP_CONTEXT, value: ROOT}
@@ -184,6 +174,7 @@ spec:
           env:
             - {name: JSON_ENABLED, value: "true"}
 {{- end }}
+            - {name: BROWSER_ROLE, value: {{ $service | quote }}}
             - {name: GUACD_HOSTNAME, value: "127.0.0.1"}
             - {name: API_SESSION_TIMEOUT, value: "30"}
           readinessProbe:
@@ -203,7 +194,6 @@ spec:
             capabilities: {drop: [ALL]}
           volumeMounts:
             - {name: {{ ternary "app" "key" $portal }}, mountPath: {{ ternary "/app" "/key" $portal }}, readOnly: true}
-            - {name: app, mountPath: /opt/guacamole/entrypoint.d/800-private.sh, subPath: private.sh, readOnly: true}
         - name: guacd
           image: {{ $.Values.guacd }}
           command: [/opt/guacamole/sbin/guacd, -f, -b, "127.0.0.1", -L, info]
@@ -215,13 +205,12 @@ spec:
       volumes:
         - name: inventory
           configMap: {name: guest-catalog, optional: true}
-        - name: app
 {{- if $portal }}
+        - name: app
           configMap: {name: portal}
         - name: schema
           emptyDir: {medium: Memory, sizeLimit: 4Mi}
 {{- else }}
-          configMap: {name: launch}
         - name: key
           emptyDir: {medium: Memory, sizeLimit: 1Mi}
 {{- end }}

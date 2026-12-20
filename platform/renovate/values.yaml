@@ -10,6 +10,10 @@ renovate:
         "platform": "gitea",
         "endpoint": "https://git.lajas.tech/api/v1",
         "gitAuthor": "Renovate Bot <bot@renovateapp.com>",
+        "hostRules": [
+          {"matchHost": "https://registry.lajas.tech/", "allowInternal": true},
+          {"matchHost": "https://git.lajas.tech/", "allowInternal": true}
+        ],
         "autodiscover": true,
         "autodiscoverFilter": ["ops/*", "llajas/*"]
       }
