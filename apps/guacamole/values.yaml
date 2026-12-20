@@ -6,9 +6,9 @@ login:
 onePasswordVault: z3emsr5qi5xqk33wthv5fpmfqa
 gatewayImage:
   repository: registry.lajas.tech/guacamole-gateway
-  tag: "0.0.2@sha256:abb5c12fdc6141422e8d9461cd7776e482b39c1619e2672219af6d93258ac29a"
+  tag: "0.0.5@sha256:6f2dfaa9dab9efb6e052634f31e7d82abc3aca341ea66e00647f9766a92f5121"
 webImage:
   repository: registry.lajas.tech/guacamole-runtime
-  tag: "0.0.2@sha256:1af7266e3111a128d6d9884bfa91f6153aff048351534232fbc229de43097001"
+  tag: "0.0.5@sha256:4dff8febb4dd9e72ae5ac360d7cc8288889ebbedfe51453d455018aaf614a8df"
 guacd: docker.io/guacamole/guacd:1.6.0@sha256:8974eaa9ba32f713daf311e7cc8cd7e4cdfba1edea39eed75524e78ef4b08f4f
 psql: ghcr.io/cloudnative-pg/postgresql:17.12-system-trixie@sha256:77d53da7ca4eb23b05f287b7976f3228e7e1b8fbbfe6767ba21cc16e9fe79c7d
