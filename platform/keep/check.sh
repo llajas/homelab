@@ -43,6 +43,7 @@ for render in "$tmp/current" "$tmp/base" "$tmp/private" "$tmp/opt"; do
   yq -e 'select(.kind=="ConfigMap" and .metadata.name=="keep-auth") | .data.AUTH_TYPE=="OIDC"' "$render" >/dev/null
   yq -e 'select(.kind=="ExternalSecret") | .spec.target.template.data.uri | contains("sslmode=verify-full")' "$render" >/dev/null
   grep -Fq 'homelab:webhook:$(INGEST_TOKEN)' "$render"
+  test "$(yq 'select(.kind=="CiliumNetworkPolicy") | .spec.egress[] | select(.toEndpoints[0].matchLabels."k8s:io.kubernetes.pod.namespace"=="kanidm" and .toEndpoints[0].matchLabels."app.kubernetes.io/name"=="kanidm-http-bridge" and .toPorts[0].ports[0].port=="8080") | .toPorts[0].ports[0].protocol' "$render" | grep -cx TCP)" = 2
   if grep -Eq 'kind: (ClusterRole|RoleBinding|Secret)$|BEGIN .*PRIVATE KEY' "$render"; then exit 1; fi
 done
 if grep -Eq '^kind: (Gateway|HTTPRoute)$' "$tmp/base"; then exit 1; fi

@@ -25,13 +25,12 @@ spec:
         - ports: [{port: "53", protocol: ANY}]
           rules:
             dns: [{matchPattern: "*"}]
-    - toFQDNs: [{matchName: auth.lajas.tech}]
+    # Cilium evaluates pod-origin Gateway traffic against the upstream endpoint.
+    # Keep still uses the verified https://auth.lajas.tech issuer.
+    - toEndpoints:
+        - matchLabels: {k8s:io.kubernetes.pod.namespace: kanidm, app.kubernetes.io/name: kanidm-http-bridge}
       toPorts:
-        - ports: [{port: "443", protocol: TCP}]
-    - toEntities: [ingress]
-      toPorts:
-        - ports: [{port: "443", protocol: TCP}]
-          serverNames: [auth.lajas.tech]
+        - ports: [{port: "8080", protocol: TCP}]
     {{- if eq $component "api" }}
     - toEndpoints:
         - matchLabels: {k8s:io.kubernetes.pod.namespace: cnpg-keep, cnpg.io/cluster: pg-keep, cnpg.io/instanceRole: primary}
