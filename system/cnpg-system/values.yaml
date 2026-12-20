@@ -9,7 +9,7 @@ cloudnative-pg:
     clusterWide: false
     data:
       # Discover CNPG-I plugin Services in the operator namespace as well.
-      WATCH_NAMESPACE: cnpg-pilot,cnpg-system,cnpg-planka
+      WATCH_NAMESPACE: cnpg-pilot,cnpg-system,cnpg-planka,cnpg-guacamole
   resources:
     requests: {cpu: 100m, memory: 256Mi}
   podDisruptionBudget:
@@ -74,3 +74,7 @@ observability:
       name: pg-planka
       instances: 3
       backups: true
+    - namespace: cnpg-guacamole
+      name: pg-guacamole
+      instances: 3
+      backups: false

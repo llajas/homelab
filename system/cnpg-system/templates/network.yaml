@@ -34,6 +34,9 @@ spec:
         - matchLabels:
             k8s:io.kubernetes.pod.namespace: cnpg-planka
             cnpg.io/cluster: pg-planka
+        - matchLabels:
+            k8s:io.kubernetes.pod.namespace: cnpg-guacamole
+            cnpg.io/cluster: pg-guacamole
       toPorts:
         - ports: [{port: "8000", protocol: TCP}, {port: "5432", protocol: TCP}]
     - toEndpoints:
