@@ -32,6 +32,9 @@ spec:
             k8s:io.kubernetes.pod.namespace: cnpg-atuin
             cnpg.io/cluster: pg-atuin
         - matchLabels:
+            k8s:io.kubernetes.pod.namespace: cnpg-keep
+            cnpg.io/cluster: pg-keep
+        - matchLabels:
             k8s:io.kubernetes.pod.namespace: cnpg-planka
             cnpg.io/cluster: pg-planka
         - matchLabels:

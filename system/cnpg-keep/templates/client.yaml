@@ -1,0 +1,40 @@
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata:
+  name: keep-cnpg-reader
+rules:
+  - apiGroups: [""]
+    resources: [secrets]
+    resourceNames: [pg-keep-app]
+    verbs: [get]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  name: keep-cnpg-reader
+subjects:
+  - kind: ServiceAccount
+    name: keep-cnpg-reader
+    namespace: keep
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: Role
+  name: keep-cnpg-reader
+---
+apiVersion: cilium.io/v2
+kind: CiliumNetworkPolicy
+metadata:
+  name: keep-cnpg
+spec:
+  endpointSelector:
+    matchLabels:
+      cnpg.io/cluster: pg-keep
+      cnpg.io/instanceRole: primary
+  ingress:
+    - fromEndpoints:
+        - matchLabels:
+            k8s:io.kubernetes.pod.namespace: keep
+            app.kubernetes.io/name: keep
+            app.kubernetes.io/component: api
+      toPorts:
+        - ports: [{port: "5432", protocol: TCP}]
