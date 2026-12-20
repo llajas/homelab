@@ -11,7 +11,10 @@ rdtclient: {}
 
 sabnzbd: {}
 
-sonarr: {}
+sonarr:
+  persistence:
+    config:
+      size: 5Gi
 
 tautulli: {}
 
