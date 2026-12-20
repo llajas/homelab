@@ -1,0 +1,11 @@
+{{- if ne .Values.archive "disabled" }}
+apiVersion: onepassword.com/v1
+kind: OnePasswordItem
+metadata:
+  name: pg-keep-s3
+  annotations:
+    argocd.argoproj.io/sync-options: Prune=false,Delete=false
+    argocd.argoproj.io/sync-wave: "-2"
+spec:
+  itemPath: vaults/homelab/items/cnpg-keep-barman
+{{- end }}
