@@ -20,10 +20,22 @@ has_gateway=$(yq 'has("privateGateway")' values.yaml)
 if [ "$has_gateway" = true ]; then
   yq -e '.privateGateway | (tag == "!!str" and length > 0)' values.yaml >/dev/null
   helm template keep . -n keep --set privateGateway=lab-internal > "$tmp/normalized"
-  cmp -s "$tmp/normalized" "$tmp/private" || cmp "$tmp/normalized" "$tmp/opt"
+  actual=normalized
+  expected="private opt"
 else
-  cmp "$tmp/current" "$tmp/base"
+  actual=current
+  expected=base
 fi
+# app-template can emit Services in either order. Keep duplicates and in-object list order.
+for file in "$actual" $expected; do
+  yq -o=json -I=0 '.' "$tmp/$file" > "$tmp/$file.json"
+  LC_ALL=C sort "$tmp/$file.json" > "$tmp/$file.sorted"
+done
+matched=false
+for file in $expected; do
+  if cmp -s "$tmp/$actual.sorted" "$tmp/$file.sorted"; then matched=true; fi
+done
+if [ "$matched" != true ]; then echo 'Keep render does not match a complete fixture' >&2; exit 1; fi
 if helm template keep . -n keep --set privateGateway=public-gateway > /dev/null 2> "$tmp/error"; then exit 1; fi
 grep -q 'never public-gateway' "$tmp/error"
 for render in "$tmp/current" "$tmp/base" "$tmp/private" "$tmp/opt"; do
