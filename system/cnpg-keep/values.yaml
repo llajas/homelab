@@ -1,2 +1,2 @@
 # disabled -> preflight -> enabled; see README before changing.
-archive: disabled
+archive: preflight
