@@ -23,6 +23,17 @@ def objects(text):
 render = subprocess.check_output(['helm', 'template', 'honcho', 'ai/honcho', '-n', 'honcho',
     '-f', 'test/fixtures/honcho-validation-values.yaml'], text=True)
 current = objects(render)
+queue_alert = current.pop(('ConfigMap', 'honcho', 'honcho-queue-alert'))
+assert queue_alert['metadata']['labels']['grafana_alert'] == '1'
+group, = yaml.safe_load(queue_alert['data']['honcho-queue.yaml'])['groups']
+terminal, = group['rules']
+assert terminal['notification_settings']['receiver'] == 'Discord'
+query, reduce, threshold = terminal['data']
+assert query['datasourceUid'] == 'P8E80F9AEF21F6940'
+assert 'Error processing ([a-z_]+ batch|queue item) for work unit' in query['model']['expr']
+assert threshold['model']['expression'] == reduce['refId']
+assert reduce['model']['expression'] == query['refId']
+assert terminal['condition'] == threshold['refId']
 if len(sys.argv) > 1:
     for key, obj in objects(Path(sys.argv[1]).read_text()).items():
         assert current.pop(key, None) == obj, ('existing object changed', key)

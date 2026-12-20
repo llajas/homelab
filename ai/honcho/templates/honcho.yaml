@@ -107,8 +107,16 @@ spec:
           imagePullPolicy: IfNotPresent
           command:
             - /app/.venv/bin/python
-            - -m
-            - src.deriver
+            # v3.6.1 has no setting for queue backoff. Keep its attempt cap,
+            # heartbeat and entry point; remove this shim once configurable.
+            - -c
+            - |
+              import runpy
+              from src.deriver import queue_manager as queue
+              if getattr(queue, "RETRY_BACKOFF_SECONDS", None) == 1.0:
+                  queue.RETRY_BACKOFF_SECONDS = 75.0
+              print("Honcho queue retry backoff (s):", getattr(queue, "RETRY_BACKOFF_SECONDS", "upstream"), flush=True)
+              runpy.run_module("src.deriver", run_name="__main__", alter_sys=True)
           env:
             - name: CACHE_ENABLED
               value: "false"
