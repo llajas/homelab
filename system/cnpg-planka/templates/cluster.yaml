@@ -1,0 +1,49 @@
+apiVersion: postgresql.cnpg.io/v1
+kind: Cluster
+metadata:
+  name: pg-planka
+  annotations:
+    argocd.argoproj.io/sync-options: Prune=false,Delete=false
+spec:
+  instances: 3
+  imageName: ghcr.io/cloudnative-pg/postgresql:17.12-system-trixie@sha256:77d53da7ca4eb23b05f287b7976f3228e7e1b8fbbfe6767ba21cc16e9fe79c7d
+  enableSuperuserAccess: false
+  enablePDB: true
+  bootstrap:
+    initdb:
+      database: planka
+      owner: planka
+      encoding: UTF8
+      localeCType: en_US.UTF-8
+      localeCollate: en_US.UTF-8
+      dataChecksums: true
+  resources:
+    requests: {cpu: 150m, memory: 512Mi}
+  storage:
+    size: 2Gi
+    storageClass: longhorn-cnpg-two
+  affinity:
+    enablePodAntiAffinity: true
+    podAntiAffinityType: required
+    topologyKey: kubernetes.io/hostname
+    nodeAffinity:
+      requiredDuringSchedulingIgnoredDuringExecution:
+        nodeSelectorTerms:
+          - matchExpressions:
+              - key: kubernetes.io/hostname
+                operator: In
+                values: [metal3, metal4, metal5]
+  postgresql:
+    pg_hba:
+      - hostnossl all all all reject
+    synchronous:
+      method: any
+      number: 1
+      dataDurability: required
+      failoverQuorum: true
+  plugins:
+    - name: barman-cloud.cloudnative-pg.io
+      enabled: true
+      isWALArchiver: true
+      parameters:
+        barmanObjectName: pg-planka-archive

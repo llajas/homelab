@@ -9,3 +9,50 @@ metadata:
 type: Opaque
 data:
   ca.crt: LS0tLS1CRUdJTiBDRVJUSUZJQ0FURS0tLS0tCk1JSUJxRENDQVUyZ0F3SUJBZ0lRSTB1MkNNSmR5VkpCMDU3ZlFScEF4akFLQmdncWhrak9QUVFEQWpBeU1UQXcKTGdZRFZRUURFeWRIWVhKaFoyVWdVek1nWlc1a2NHOXBiblFnYjI1c2VTQXRJREl3TWpZZ1JVTkRJRkp2YjNRdwpIaGNOTWpZeE1qRTVNVFF6TnpVd1doY05Nell4TURJM01UUXpOelV3V2pBeU1UQXdMZ1lEVlFRREV5ZEhZWEpoCloyVWdVek1nWlc1a2NHOXBiblFnYjI1c2VTQXRJREl3TWpZZ1JVTkRJRkp2YjNRd1dUQVRCZ2NxaGtqT1BRSUIKQmdncWhrak9QUU1CQndOQ0FBUU9NNU1QRktIQ2NoZVpibys0ektCYmJhZDNLN25FN3A3MDJ5czUrWEoweG1aZgpsOE45SjRXeDY3djhnUGFtZ096OExQKzlhVjBwMWUyWC9mNU1MT24zbzBVd1F6QU9CZ05WSFE4QkFmOEVCQU1DCkFRWXdFZ1lEVlIwVEFRSC9CQWd3QmdFQi93SUJBVEFkQmdOVkhRNEVGZ1FVd0xsRGducUEvd3FCR2NqeHFnNWwKTnhDWnlVc3dDZ1lJS29aSXpqMEVBd0lEU1FBd1JnSWhBS0psS1FBbkZvdEp4UU5FM0pTYkpUWnJMSm9pMHo5KwpnelRRcGtVOXlleDZBaUVBN0Y4UHBwbW1NdXNEeml4UVFPU1plOXdoNXVmR3NYYTJkcDJBK2xQRE9JMD0KLS0tLS1FTkQgQ0VSVElGSUNBVEUtLS0tLQo=
+---
+apiVersion: barmancloud.cnpg.io/v1
+kind: ObjectStore
+metadata:
+  name: pg-planka-archive
+  annotations:
+    argocd.argoproj.io/sync-options: Prune=false,Delete=false
+    argocd.argoproj.io/sync-wave: "-1"
+spec:
+  retentionPolicy: 7d
+  configuration:
+    # Barman appends pg-planka. Use a new prefix if the cluster is reinitialized.
+    destinationPath: s3://cnpg-planka/pg17-v1
+    endpointURL: https://nas-01.storage.lajas.tech:9443
+    endpointCA: {name: pg-planka-s3-ca, key: ca.crt}
+    s3AddressingStyle: path
+    s3Credentials:
+      accessKeyId: {name: pg-planka-s3, key: username}
+      secretAccessKey: {name: pg-planka-s3, key: password}
+      region: {name: pg-planka-s3, key: region}
+    wal:
+      compression: gzip
+    data:
+      compression: gzip
+  instanceSidecarConfiguration:
+    resources:
+      requests: {cpu: 100m, memory: 128Mi}
+      limits: {cpu: "1", memory: 512Mi}
+---
+apiVersion: postgresql.cnpg.io/v1
+kind: ScheduledBackup
+metadata:
+  name: pg-planka-daily
+  annotations:
+    argocd.argoproj.io/sync-options: Prune=false,Delete=false
+    argocd.argoproj.io/sync-wave: "1"
+spec:
+  cluster:
+    name: pg-planka
+  method: plugin
+  pluginConfiguration:
+    name: barman-cloud.cloudnative-pg.io
+  target: primary
+  schedule: "0 45 2 * * *"
+  immediate: true
+  suspend: false
+  backupOwnerReference: none
