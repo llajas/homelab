@@ -9,20 +9,30 @@ _secrets:
 ollama:
   enabled: true
   fullnameOverride: "open-webui-ollama"
-  ollama:
-    models:
-      pull:
-        - deepseek-r1:14b
-        - deepseek-r1:8b
-        - gemma3:12b
-        - llama3.2:3b
-        - qwen3.5:9b-q4_K_M
-        - phi4:14b
-        - qwen2.5-coder:14b
-        - qwen2.5-coder:7b
-        - gpt-oss:20b
-        - qwen3.6:35b-a3b
-        - nomic-embed-text
+  # Override the chart's unconditional pulls/creates. Keep manually added models
+  # and allow a populated volume to start without contacting the registry.
+  lifecycle:
+    postStart:
+      exec:
+        command:
+          - /bin/sh
+          - -ec
+          - |
+            attempts=60
+            until /bin/ollama ps >/dev/null 2>&1; do
+              attempts=$((attempts - 1))
+              [ "$attempts" -gt 0 ] || exit 1
+              sleep 5
+            done
+            for model in qwen3.5:9b-q4_K_M qwen3-embedding:4b; do
+              /bin/ollama show "$model" >/dev/null 2>&1 || /bin/ollama pull "$model"
+            done
+            if ! /bin/ollama show honcho-qwen35:9b-ctx8192 >/dev/null 2>&1; then
+              file=$(mktemp)
+              trap 'rm -f "$file"' EXIT
+              printf '%s\n' 'FROM qwen3.5:9b-q4_K_M' 'PARAMETER num_ctx 8192' > "$file"
+              /bin/ollama create honcho-qwen35:9b-ctx8192 -f "$file"
+            fi
   resources:
     requests:
       memory: 6Gi
