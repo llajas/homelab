@@ -1,0 +1,60 @@
+{{- if not (kindIs "bool" .Values.useCnpg) }}
+{{- fail "useCnpg must be a boolean" }}
+{{- end }}
+{{- if and .Values.useCnpg (not .Values.postgresql.enabled) }}
+{{- fail "Keep postgresql.enabled true during the CNPG rollback window" }}
+{{- end }}
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: planka-cnpg-reader
+  annotations:
+    argocd.argoproj.io/sync-wave: "-3"
+automountServiceAccountToken: false
+---
+apiVersion: external-secrets.io/v1beta1
+kind: SecretStore
+metadata:
+  name: planka-cnpg
+  annotations:
+    argocd.argoproj.io/sync-wave: "-2"
+spec:
+  provider:
+    kubernetes:
+      remoteNamespace: cnpg-planka
+      server:
+        url: https://kubernetes.default.svc
+        caProvider: {type: ConfigMap, name: kube-root-ca.crt, key: ca.crt}
+      auth:
+        serviceAccount:
+          name: planka-cnpg-reader
+---
+apiVersion: external-secrets.io/v1beta1
+kind: ExternalSecret
+metadata:
+  name: planka-cnpg
+  annotations:
+    argocd.argoproj.io/sync-wave: "-1"
+spec:
+  refreshInterval: 1h
+  secretStoreRef: {kind: SecretStore, name: planka-cnpg}
+  target:
+    name: planka-cnpg
+    creationPolicy: Owner
+    deletionPolicy: Retain
+    template:
+      engineVersion: v2
+      mergePolicy: Replace
+      data:
+        uri: '{{ `{{ .uri }}` }}?sslmode=verify-full&sslrootcert=/etc/planka-db/ca.crt'
+        # Pin only the public CA; never grant the reader access to the signing key.
+        ca.crt: |
+          {{- required "missing pg-planka CA" (.Files.Get "files/pg-planka-ca.crt") | nindent 10 }}
+  data:
+    - secretKey: uri
+      remoteRef:
+        key: pg-planka-app
+        property: fqdn-uri
+        conversionStrategy: Default
+        decodingStrategy: None
+        metadataPolicy: None

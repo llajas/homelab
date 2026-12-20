@@ -27,6 +27,9 @@ spec:
       {{- end }}
       labels:
         {{- include "planka.selectorLabels" . | nindent 8 }}
+        {{- if .Values.useCnpg }}
+        planka.lajas.tech/cnpg-client: "true"
+        {{- end }}
     spec:
       {{- with .Values.imagePullSecrets }}
       imagePullSecrets:
@@ -54,6 +57,11 @@ spec:
               path: /
               port: http
           volumeMounts:
+          {{- if .Values.useCnpg }}
+            - name: cnpg-ca
+              mountPath: /etc/planka-db
+              readOnly: true
+          {{- end }}
             - mountPath: /app/public/favicons
               subPath: favicons
               name: planka
@@ -88,8 +96,15 @@ spec:
           {{- end }}
           {{- end }}
           {{- end }}
-          {{/* NEW LOGIC: always honor explicit secret/url first */}}
-          {{- if .Values.existingDburlSecret }}
+          {{- if .Values.useCnpg }}
+            - name: DATABASE_URL
+              valueFrom:
+                secretKeyRef: {name: planka-cnpg, key: uri}
+            # Sails needs the PEM itself; Knex reads the file specified in the URI.
+            - name: sails_datastores__default__ssl__ca
+              valueFrom:
+                secretKeyRef: {name: planka-cnpg, key: ca.crt}
+          {{- else if .Values.existingDburlSecret }}
             - name: DATABASE_URL
               valueFrom:
                 secretKeyRef:
@@ -208,6 +223,12 @@ spec:
         {{- toYaml . | nindent 8 }}
       {{- end }}
       volumes:
+      {{- if .Values.useCnpg }}
+        - name: cnpg-ca
+          secret:
+            secretName: planka-cnpg
+            items: [{key: ca.crt, path: ca.crt}]
+      {{- end }}
         - name: planka
     {{- if .Values.persistence.enabled }}
           persistentVolumeClaim:
