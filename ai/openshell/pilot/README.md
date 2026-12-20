@@ -36,7 +36,7 @@ openshell policy lint local.yaml
 openshell sandbox create --workspace "${OPENSHELL_WORKSPACE:?}" --name oc-local \
   --from registry.lajas.tech/opencode@sha256:391d1dd103119af9016ec65eec369b730d00649e4689864cad87e7328d8c74da \
   --no-auto-providers --policy local.yaml --cpu 1 --memory 2Gi --detach \
-  --env 'OPENCODE_CONFIG_CONTENT={"enabled_providers":["local"],"model":"local/qwen3.5:9b-q4_K_M","provider":{"local":{"npm":"@ai-sdk/openai-compatible","name":"Homelab Ollama","options":{"baseURL":"http://open-webui-ollama.open-webui.svc.cluster.local:11434/v1"},"models":{"qwen3.5:9b-q4_K_M":{"name":"Qwen 3.5 9B"}}}}}' \
+  --env 'OPENCODE_CONFIG_CONTENT={"enabled_providers":["local"],"model":"local/honcho-qwen35:9b-ctx8192","provider":{"local":{"npm":"@ai-sdk/openai-compatible","name":"Homelab Ollama","options":{"baseURL":"http://open-webui-ollama.open-webui.svc.cluster.local:11434/v1"},"models":{"honcho-qwen35:9b-ctx8192":{"name":"Qwen 3.5 9B"}}}}}' \
   -- sh -ec '
     test "$(id -u)" != 0
     test ! -e /var/run/secrets/kubernetes.io/serviceaccount/token
