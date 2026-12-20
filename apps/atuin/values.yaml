@@ -1,7 +1,6 @@
 app-template:
   controllers:
     atuin:
-      replicas: 0
       strategy: Recreate
       pod:
         securityContext:
@@ -19,8 +18,8 @@ app-template:
             ATUIN_DB_URI:
               valueFrom:
                 secretKeyRef:
-                  name: atuin-secrets
-                  key: ATUIN_DB_URI
+                  name: atuin-cnpg
+                  key: uri
             ATUIN_HOST: 0.0.0.0
             ATUIN_PORT: "8888"
             # Disable after the intended users have registered.
@@ -61,6 +60,8 @@ app-template:
               cpu: 500m
               memory: 512Mi
     postgresql:
+      # Preserve the source claim for rollback until sync is accepted.
+      replicas: 0
       strategy: Recreate
       containers:
         database:
@@ -109,6 +110,17 @@ app-template:
           port: 5432
 
   persistence:
+    db-ca:
+      type: secret
+      name: atuin-cnpg
+      items:
+        - key: ca.crt
+          path: ca.crt
+      advancedMounts:
+        atuin:
+          app:
+            - path: /etc/atuin-db
+              readOnly: true
     config:
       type: persistentVolumeClaim
       accessMode: ReadWriteOnce
