@@ -29,8 +29,8 @@ spec:
         - ports: [{port: "53", protocol: ANY}]
     - toEndpoints:
         - matchLabels:
-            k8s:io.kubernetes.pod.namespace: cnpg-pilot
-            cnpg.io/cluster: pg-lab
+            k8s:io.kubernetes.pod.namespace: cnpg-atuin
+            cnpg.io/cluster: pg-atuin
         - matchLabels:
             k8s:io.kubernetes.pod.namespace: cnpg-planka
             cnpg.io/cluster: pg-planka
