@@ -44,7 +44,7 @@ plugin-barman-cloud:
   rbac:
     create: false # One Role per database namespace, not a ClusterRole.
   additionalEnv:
-    - {name: WATCH_NAMESPACE, value: "cnpg-pilot,cnpg-planka"}
+    - {name: WATCH_NAMESPACE, value: "cnpg-pilot,cnpg-planka,cnpg-guacamole"}
   resources:
     requests: {cpu: 50m, memory: 128Mi}
   affinity:
