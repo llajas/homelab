@@ -17,19 +17,16 @@ and the public CA for `verify-full`. Check `files/pg-atuin-ca.crt` against
 or CA rotation verify Secret sync and restart the server: the environment
 is read at startup. Never copy a CA key or database URI into Git.
 
-The old PostgreSQL Deployment is stopped. Keep its `atuin-database` claim
-and original `atuin-secrets` item unchanged pending acceptance. The 100 Mi
-`atuin-config` claim is separate and remains mounted at `/config`.
+The 100 Mi `atuin-config` claim at `/config` is separate from PostgreSQL
+and its backups.
 
-## Verification and rollback
+## Verification and recovery
 
 Check the Argo applications, `GET /healthz`, a normal client `atuin sync`,
 the server's TLS session on the primary and the most recent archived WAL.
 
-If reverting, first set the Atuin controller to zero replicas in Git and
-verify zero writers. Before new writes, revert to the stopped-app revision
-and wait for the old PostgreSQL Deployment to be ready before restoring
-the original app replica count. If writes have occurred or are uncertain,
-preserve both databases and reconcile first; starting the old writer
-would discard new sync records. Do not reuse a populated archive prefix
-for a new cluster.
+`pg-atuin` is authoritative. A Git revert cannot recover sync records.
+For database recovery, stop Atuin in Git and confirm zero writers. Restore
+from Garage into an isolated CNPG cluster with a fresh archive prefix.
+Verify the recovery point, records and TLS trust before redirecting Atuin
+and resuming sync.
