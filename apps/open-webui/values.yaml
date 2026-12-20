@@ -48,6 +48,9 @@ ollama:
       value: "1"
     - name: OLLAMA_MAX_LOADED_MODELS
       value: "2"
+    # Per llama-server process (MiB); the 8192 MiB default alone matches the pod limit.
+    - name: LLAMA_ARG_CACHE_RAM
+      value: "1024"
     - name: NVIDIA_VISIBLE_DEVICES
       value: "all"
     - name: NVIDIA_DRIVER_CAPABILITIES
