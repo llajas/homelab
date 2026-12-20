@@ -124,7 +124,7 @@ class Guards(unittest.TestCase):
 
 
 class Mounts(unittest.TestCase):
-    def test_pilot_and_opt_in(self):
+    def test_defaults_and_opt_in(self):
         import yaml
         spec = yaml.safe_load(Path('bootstrap/obsidian-appset/applicationset.yaml').read_text())['spec']
         source = spec['template']['spec']['source']
@@ -132,14 +132,16 @@ class Mounts(unittest.TestCase):
         self.assertEqual(set(source['helm']), {'releaseName', 'parameters'})
         cmd = ['helm', 'template', row['instance'], source['path'], '-n', row['instance']]
         for param in source['helm']['parameters']:
+            if param['name'] == 'sync.enabled':
+                continue  # Exercise the chart default without the instance override.
             value = param['value']
             for key, item in row.items():
                 value = value.replace('{{.' + key + '}}', str(item))
             cmd += ['--set', param['name'] + '=' + value]
-        pilot = sp.check_output(cmd, text=True)
+        defaults = sp.check_output(cmd, text=True)
         for token in ('vault-sync', '.obsidian-hosted', 'guard.sh', "port: '2222'"):
-            self.assertNotIn(token, pilot)
-        docs = yaml.safe_load_all(sp.check_output(cmd + ['--set', 'sync.enabled=true']))
+            self.assertNotIn(token, defaults)
+        docs = yaml.safe_load_all(sp.check_output(cmd + ['--set', 'sync.enabled=' + row['sync']]))
         pod = next(x for x in docs if x['kind'] == 'Deployment' and x['metadata']['name'] == 'desktop')['spec']['template']['spec']
         volumes = {v['name']: v for v in pod['volumes']}
         mounts = {c['name']: {m['name']: m for m in c['volumeMounts']} for c in pod['containers'] + pod['initContainers']}
