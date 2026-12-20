@@ -1,0 +1,24 @@
+# Alertmanager enforces the receiver namespace. Keep the database namespace in source_namespace.
+apiVersion: monitoring.coreos.com/v1alpha1
+kind: AlertmanagerConfig
+metadata:
+  name: cnpg-discord
+  namespace: grafana
+spec:
+  route:
+    receiver: discord-infrastructure
+    groupBy: [service, source_namespace, cluster, alertname]
+    groupWait: 30s
+    groupInterval: 1m
+    repeatInterval: 12h
+    matchers:
+      - {name: service, matchType: '=', value: cnpg}
+      - {name: severity, matchType: '=~', value: 'warning|critical'}
+      - {name: alertname, matchType: '=~', value: '^CNPG(OperatorUnavailable|OperatorDegraded|PrimaryUnavailable|RedundancyDegraded|ReplicationLag|StoragePressure|BackupStale|WALArchiveStalled)$'}
+  receivers:
+    - name: discord-infrastructure
+      discordConfigs:
+        - apiURL: {name: grafana-onepassword, key: credential}
+          sendResolved: true
+          title: '{{ `{{ .Status | toUpper }} · CNPG · {{ .CommonLabels.severity }} · {{ .CommonLabels.alertname }}` }}'
+          message: '{{ `{{ .CommonAnnotations.summary }}` }}'
