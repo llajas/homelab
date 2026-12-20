@@ -160,7 +160,7 @@ spec:
   parentRefs:
     - group: gateway.networking.k8s.io
       kind: Gateway
-      name: guacamole-private
+      name: public-gateway
       namespace: kube-system
       sectionName: https
   hostnames: [{{ $host | quote }}]
