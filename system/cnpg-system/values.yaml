@@ -9,7 +9,7 @@ cloudnative-pg:
     clusterWide: false
     data:
       # Discover CNPG-I plugin Services in the operator namespace as well.
-      WATCH_NAMESPACE: cnpg-pilot,cnpg-system
+      WATCH_NAMESPACE: cnpg-pilot,cnpg-system,cnpg-planka
   resources:
     requests: {cpu: 100m, memory: 256Mi}
   podDisruptionBudget:
@@ -42,9 +42,9 @@ plugin-barman-cloud:
   crds:
     create: false # Retain the upstream schema in templates/barman-crd.yaml.
   rbac:
-    create: false # Use a pilot Role instead of the default ClusterRole.
+    create: false # One Role per database namespace, not a ClusterRole.
   additionalEnv:
-    - {name: WATCH_NAMESPACE, value: cnpg-pilot}
+    - {name: WATCH_NAMESPACE, value: "cnpg-pilot,cnpg-planka"}
   resources:
     requests: {cpu: 50m, memory: 128Mi}
   affinity:

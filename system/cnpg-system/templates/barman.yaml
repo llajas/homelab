@@ -1,11 +1,12 @@
+{{- range $tenant, $cluster := dict "pilot" "pg-lab" "planka" "pg-planka" }}
 # The chart still supplies its own leader-election Role in cnpg-system.
 apiVersion: rbac.authorization.k8s.io/v1
 kind: Role
-metadata: {name: barman-pilot, namespace: cnpg-pilot}
+metadata: {name: barman-{{ $tenant }}, namespace: cnpg-{{ $tenant }}}
 rules:
   - apiGroups: [""]
     resources: [secrets]
-    resourceNames: [pg-lab-s3, pg-lab-s3-ca]
+    resourceNames: ["{{ $cluster }}-s3", "{{ $cluster }}-s3-ca"]
     verbs: [get, list, watch]
   - apiGroups: [barmancloud.cnpg.io]
     resources: [objectstores]
@@ -28,11 +29,12 @@ rules:
 ---
 apiVersion: rbac.authorization.k8s.io/v1
 kind: RoleBinding
-metadata: {name: barman-pilot, namespace: cnpg-pilot}
-roleRef: {apiGroup: rbac.authorization.k8s.io, kind: Role, name: barman-pilot}
+metadata: {name: barman-{{ $tenant }}, namespace: cnpg-{{ $tenant }}}
+roleRef: {apiGroup: rbac.authorization.k8s.io, kind: Role, name: barman-{{ $tenant }}}
 subjects:
   - {kind: ServiceAccount, name: cnpg-barman, namespace: cnpg-system}
 ---
+{{- end }}
 apiVersion: policy/v1
 kind: PodDisruptionBudget
 metadata: {name: cnpg-barman}
