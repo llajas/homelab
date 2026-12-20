@@ -3,6 +3,10 @@ kind: Deployment
 metadata:
   annotations:
     argocd.argoproj.io/sync-wave: "1"
+    {{- if .Values.release.agent }}
+    # Client-side apply clears defaulted rollingUpdate via the explicit null below.
+    argocd.argoproj.io/sync-options: ServerSideApply=false
+    {{- end }}
   name: {{ include "nas-dependency-operator.fullname" . }}-controller-manager
   namespace: {{ .Release.Namespace }}
   labels:

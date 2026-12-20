@@ -61,7 +61,19 @@ service = active['Service/nas-manager-metrics']
 deployment = one(active, 'Deployment')
 pod = deployment['spec']['template']
 manager, = pod['spec']['containers']
-assert deployment['spec']['strategy']['type'] == 'Recreate'
+# The live 301 Deployment has defaulted rollingUpdate fields that SSA retains.
+sync_key = 'argocd.argoproj.io/sync-options'
+for objects in (held, active, current):
+    promoted = objects is active or (objects is current and values['release']['agent'])
+    dep = one(objects, 'Deployment')
+    if promoted:
+        assert dep['spec']['strategy'] == {'type': 'Recreate', 'rollingUpdate': None}
+        assert dep['metadata']['annotations'].get(sync_key) == 'ServerSideApply=false', 'manager requires client-side apply'
+    else:
+        assert 'strategy' not in dep['spec'] and sync_key not in dep['metadata']['annotations']
+    for obj in objects.values():
+        if obj is not dep:
+            assert 'ServerSideApply=false' not in obj['metadata'].get('annotations', {}).get(sync_key, '')
 assert manager['image'] == 'registry.lajas.tech/' + N + ':' + fixture['image']['tag']
 assert {'--metrics-secure=true', '--metrics-cert-path=/metrics-tls', '--leader-elect=true'} <= set(manager['args'])
 assert monitor['selector']['matchLabels'] == service['metadata']['labels']

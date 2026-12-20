@@ -28,6 +28,12 @@ git diff -- platform/nas-dependency-operator/values.yaml
 
 Only `image.tag` and `release.agent` should change. Keep `alerts` and `observe` false. Do not commit `.nas-test/`. Review on the same PR and verify `ci/woodpecker/pr/nas` against the new head. Synthetic pins exist only in tests. The agent reference records the required **external** Docker template pin, not another Kubernetes workload.
 
+## Manager strategy transition
+
+301 relies on Kubernetes defaults (`RollingUpdate`, 25% surge/unavailable). Server-side apply retained those fields and rejected `Recreate` even with `rollingUpdate: null`. Keep **both** the explicit null and `ServerSideApply=false` on the promoted Deployment only. [Argo CD 3.2.0's engine](https://github.com/argoproj/gitops-engine/blob/b89b0871b414/pkg/sync/sync_context.go#L1095-L1110) honors that override before the application default. Client-side apply records last-applied configuration and removes the incompatible fields. Do not force, replace, delete or disable SSA application-wide.
+
+`ci/nas/render.py` checks the held, promoted and actual renders. For an Argo or Kubernetes upgrade, repeat the admission rehearsal against a fresh disposable API without workload controllers. Render only `-s templates/deployment.yaml` with the release and namespace below from master (301) and the candidate. With `--field-manager=argocd-controller`, apply the baseline server-side, then the candidate client-side twice, then the baseline server-side. Require one UID, Recreate without rollingUpdate, stable generation on repeat, and the original admitted spec on rollback. Check structured diff convergence too. This tests Deployment admission, not pod availability or a full chart rollback. In production retain the expanded schema as described below.
+
 ## Preflight and controlled rollout
 
 - Schedule a quiet interval on utility power with no pending timer/maintenance, fresh backups and independent bastion access. Verify DNS for NAS and API via independent physical endpoints, positive placement capacity on metal2/metal5, real GPU pool and node identities. Do not activate node labels or change DNS here. If DNS depends on Unraid, report the risk and defer host-dependent drills. Keep any deferred DNS work separate.
