@@ -1,0 +1,29 @@
+apiVersion: monitoring.coreos.com/v1
+kind: PrometheusRule
+metadata:
+  name: honcho-health
+  namespace: {{ .Values.namespace }}
+  labels: {release: monitoring-system}
+spec:
+  groups:
+    - name: honcho.health
+      interval: 1m
+      rules:
+        - alert: HonchoApiUnavailable
+          expr: '(max(kube_deployment_status_replicas_available{namespace="honcho",deployment="honcho-api"}) or vector(0)) < 1'
+          for: 3m
+          labels: {service: honcho, namespace: grafana, source_namespace: honcho, severity: critical}
+          annotations: {summary: 'Honcho API has no available replica or readiness telemetry for 3m.'}
+        - alert: HonchoOllamaOOM
+          expr: |
+            max(
+              ((time() - max by(namespace,pod,container,uid) (
+                kube_pod_container_status_last_terminated_timestamp{namespace="open-webui",pod=~"open-webui-ollama-.*",container="ollama"}
+              )) >= 0) < 600
+              and on(namespace,pod,container,uid)
+              (max by(namespace,pod,container,uid) (
+                kube_pod_container_status_last_terminated_reason{namespace="open-webui",pod=~"open-webui-ollama-.*",container="ollama",reason="OOMKilled"}
+              ) == 1)
+            )
+          labels: {service: honcho, namespace: grafana, source_namespace: open-webui, severity: warning}
+          annotations: {summary: 'Shared Ollama container was OOMKilled within 10m. Check RAM and inference latency.'}
