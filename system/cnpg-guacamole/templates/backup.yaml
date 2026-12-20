@@ -35,7 +35,7 @@ spec:
       compression: gzip
   instanceSidecarConfiguration:
     resources:
-      requests: {cpu: 100m, memory: 128Mi}
+      requests: {cpu: 25m, memory: 128Mi}
       limits: {cpu: "1", memory: 512Mi}
 ---
 apiVersion: postgresql.cnpg.io/v1
