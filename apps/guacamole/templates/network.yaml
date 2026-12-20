@@ -32,6 +32,9 @@ spec:
             k8s:app.kubernetes.io/name: kanidm-http-bridge
       toPorts: [{ports: [{port: '8080', protocol: TCP}]}]
 {{- if eq $service "portal" }}
+    # Pod-wide egress; only inventory mounts an API credential.
+    - toEntities: [kube-apiserver]
+      toPorts: [{ports: [{port: '6443', protocol: TCP}]}]
     # Preserve the existing manual connection allowance independently of discovery.
     - toEndpoints:
         - matchLabels:

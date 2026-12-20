@@ -1,0 +1,41 @@
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata:
+  name: paperless-cnpg-reader
+rules:
+  - apiGroups: [""]
+    resources: [secrets]
+    resourceNames: [pg-paperless-app]
+    verbs: [get]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  name: paperless-cnpg-reader
+subjects:
+  - kind: ServiceAccount
+    name: paperless-cnpg-reader
+    namespace: paperless
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: Role
+  name: paperless-cnpg-reader
+---
+apiVersion: cilium.io/v2
+kind: CiliumNetworkPolicy
+metadata:
+  name: paperless-cnpg
+spec:
+  endpointSelector:
+    matchLabels:
+      cnpg.io/cluster: pg-paperless
+      cnpg.io/instanceRole: primary
+  ingress:
+    - fromEndpoints:
+        - matchLabels:
+            k8s:io.kubernetes.pod.namespace: paperless
+            k8s:io.cilium.k8s.policy.serviceaccount: default
+            app.kubernetes.io/name: paperless-ngx
+            cnpg-client: pg-paperless
+      toPorts:
+        - ports: [{port: "5432", protocol: TCP}]

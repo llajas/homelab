@@ -1,5 +1,5 @@
 # Upstream dev ecac99e583d3a100db8668953081c8af1df7356d (Luna support)
-image: ghcr.io/vogler/free-games-claimer@sha256:c0eae8360805b251b361cac1ebff9ebfd52304f2fd0c32e93df96216792adb82
+image: ghcr.io/vogler/free-games-claimer:dev@sha256:c0eae8360805b251b361cac1ebff9ebfd52304f2fd0c32e93df96216792adb82
 onePasswordVault: z3emsr5qi5xqk33wthv5fpmfqa
 schedule: '17 16 * * *'
 suspend: true
