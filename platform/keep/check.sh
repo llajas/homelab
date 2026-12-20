@@ -3,19 +3,42 @@ set -eu
 cd "$(dirname "$0")"
 tmp=$(mktemp -d)
 trap 'rm -rf "$tmp"' EXIT
-helm dependency update .
+if [ "${KEEP_OFFLINE:-0}" != 1 ]; then helm dependency update .; fi
 helm lint .
-helm template keep . -n keep > "$tmp/base"
-helm template keep . -n keep -f investigation.yaml --set privateGateway=lab-internal > "$tmp/opt"
-for render in "$tmp/base" "$tmp/opt"; do
+helm template keep . -n keep > "$tmp/current"
+# Build independent fixtures without mutating the checkout or passing schema-invalid nulls.
+cp -R . "$tmp/chart"
+yq -i 'del(.privateGateway, .investigation, .app-template.persistence.workflows,
+  .app-template.controllers.api.containers.app.env.HERMES_TOKEN,
+  .app-template.controllers.api.containers.app.env.KEEP_PROVIDERS,
+  .app-template.controllers.api.containers.app.env.KEEP_WORKFLOWS_DIRECTORY)' "$tmp/chart/values.yaml"
+helm template keep "$tmp/chart" -n keep > "$tmp/base"
+helm template keep "$tmp/chart" -n keep --set privateGateway=lab-internal > "$tmp/private"
+helm template keep "$tmp/chart" -n keep -f investigation.yaml --set privateGateway=lab-internal > "$tmp/opt"
+# The shipping values must match a complete fixture, not a partial promotion.
+has_gateway=$(yq 'has("privateGateway")' values.yaml)
+if [ "$has_gateway" = true ]; then
+  yq -e '.privateGateway | (tag == "!!str" and length > 0)' values.yaml >/dev/null
+  helm template keep . -n keep --set privateGateway=lab-internal > "$tmp/normalized"
+  cmp -s "$tmp/normalized" "$tmp/private" || cmp "$tmp/normalized" "$tmp/opt"
+else
+  cmp "$tmp/current" "$tmp/base"
+fi
+if helm template keep . -n keep --set privateGateway=public-gateway > /dev/null 2> "$tmp/error"; then exit 1; fi
+grep -q 'never public-gateway' "$tmp/error"
+for render in "$tmp/current" "$tmp/base" "$tmp/private" "$tmp/opt"; do
   test "$(yq 'select(.kind=="Deployment" and .spec.template.spec.automountServiceAccountToken==false) | .metadata.name' "$render" | grep -c '^keep-')" = 2
   yq -e 'select(.kind=="ConfigMap" and .metadata.name=="keep-auth") | .data.AUTH_TYPE=="OIDC"' "$render" >/dev/null
   yq -e 'select(.kind=="ExternalSecret") | .spec.target.template.data.uri | contains("sslmode=verify-full")' "$render" >/dev/null
   grep -Fq 'homelab:webhook:$(INGEST_TOKEN)' "$render"
   if grep -Eq 'kind: (ClusterRole|RoleBinding|Secret)$|BEGIN .*PRIVATE KEY' "$render"; then exit 1; fi
 done
-if grep -Eq '^kind: HTTPRoute|KEEP_PROVIDERS|keep-investigator-trigger' "$tmp/base"; then exit 1; fi
-yq -e 'select(.kind=="HTTPRoute") | .spec.rules[0].backendRefs[0].name=="keep-ui"' "$tmp/opt" >/dev/null
+if grep -q '^kind: HTTPRoute' "$tmp/base"; then exit 1; fi
+if grep -Eq 'KEEP_PROVIDERS|keep-investigator|keep-workflows|HERMES_TOKEN' "$tmp/base" "$tmp/private"; then exit 1; fi
+for render in "$tmp/private" "$tmp/opt"; do
+  yq -e 'select(.kind=="HTTPRoute") | (.spec.parentRefs[0].name=="lab-internal" and .spec.rules[0].backendRefs[0].name=="keep-ui")' "$render" >/dev/null
+done
+grep -Fq 'http://keep-investigator.keep-investigator.svc.cluster.local:8080/investigate' "$tmp/opt"
 yq -e 'select(.kind=="ConfigMap" and .metadata.name=="keep-workflows") | .data["honcho.yaml"] | from_yaml | .workflow.triggers[0].events | (length==1 and .[0]=="created")' "$tmp/opt" >/dev/null
 test "$(yq -r .resolveOn files/rule.json)" = never
 test "$(yq -r ".groupingCriteria[]" files/rule.json)" = service
