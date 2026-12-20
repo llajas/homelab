@@ -1,4 +1,14 @@
-# Arch desktop via Guacamole
+# Guacamole portal
+
+Open https://guacamole.lajas.tech/ with Kanidm. The proxy allows only the configured subject and overwrites the identity header. Tomcat and guacd bind to loopback; never publish either directly. The portal and launcher have separate cookies and exact HTTPS callbacks. Both routes use the shared gateway and exclude Cloudflare DNS.
+
+The Arch desktop link opens the existing password prompt in a new tab. KRdp needs the password before connecting; do not save it in the database. For native entries use Settings → Connections. Only Arch RDP is allowed by guest egress today; add approved destinations to network.yaml alongside new entries. The KubeVirt folder is not automatic discovery.
+
+The database lives in system/cnpg-guacamole. Bootstrap only seeds an empty database from the matching web image, without guacadmin; subsequent starts preserve manual entries. Review SQL upgrades for image changes. Replication is not a backup: configure an independent archive before storing important data. Replace files/pg-guacamole-ca.crt from the public ca.crt on CA rotation. ESO can only read the application secret. Restart portal after DB credential rotation. Changing the owner requires a reviewed DB permission transfer and restarting both deployments.
+
+Run `python3 check-portal.py` to verify the home link, then confirm the owner sees Settings via SSO. To roll back the portal revert the app change only; keep the protected database and the original callback.
+
+## Arch desktop via Guacamole
 
 Use the shared `kube-system/public-gateway` HTTPS listener (10.138.0.226). `vm.lajas.tech` has its own HTTPRoute, not its own VIP. Both Pi-hole controllers can publish the gateway address: the route has no tunnel target and `external-dns.alpha.kubernetes.io/exclude: "true"` excludes it from Cloudflare DNS.
 

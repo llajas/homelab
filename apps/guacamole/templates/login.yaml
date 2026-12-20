@@ -1,20 +1,28 @@
-{{- if .Values.enabled }}
+{{- if $.Values.enabled }}
 {{- $name := .Release.Name -}}
-{{- $host := "vm.lajas.tech" -}}
+{{- range $service := list "login" "portal" }}
+{{- $portal := eq $service "portal" }}
+{{- $host := ternary "guacamole.lajas.tech" "vm.lajas.tech" $portal }}
+{{- $app := ternary "guacamole-portal" "guacamole" $portal }}
+---
 apiVersion: apps/v1
 kind: Deployment
 metadata:
-  name: login
+  name: {{ $service }}
 spec:
   replicas: 1
   strategy: {type: Recreate}
   selector:
-    matchLabels: {app: guacamole}
+    matchLabels: {app: {{ $app }}}
   template:
     metadata:
-      labels: {app: guacamole}
+      labels: {app: {{ $app }}}
       annotations:
-        checksum/launch: {{ include (print $.Template.BasePath "/launch.yaml") . | sha256sum }}
+{{- if $portal }}
+        checksum/portal: {{ include (print $.Template.BasePath "/portal.yaml") $ | sha256sum }}
+{{- else }}
+        checksum/launch: {{ include (print $.Template.BasePath "/launch.yaml") $ | sha256sum }}
+{{- end }}
     spec:
       automountServiceAccountToken: false
       enableServiceLinks: false
@@ -26,7 +34,7 @@ spec:
         seccompProfile: {type: RuntimeDefault}
       initContainers:
         - name: session
-          image: {{ .Values.node }}
+          image: {{ $.Values.node }}
           command: [node, -e]
           args:
             - |
@@ -38,7 +46,9 @@ spec:
               process.umask(0o077);
               writeFileSync("/session/owner", owner + "\n");
               writeFileSync("/session/cookie", random());
+{{- if not $portal }}
               writeFileSync("/key/hex", random());
+{{- end }}
           securityContext: &locked
             allowPrivilegeEscalation: false
             readOnlyRootFilesystem: true
@@ -46,10 +56,38 @@ spec:
           volumeMounts:
             - {name: session, mountPath: /session}
             - {name: identity, mountPath: /identity, readOnly: true}
+{{- if not $portal }}
             - {name: key, mountPath: /key}
+{{- end }}
+{{- if $portal }}
+        - name: schema
+          image: {{ $.Values.web }}
+          securityContext: *locked
+          command: [cp, /opt/guacamole/extensions/guacamole-auth-jdbc/postgresql/schema/001-create-schema.sql, /schema/001.sql]
+          volumeMounts: [{name: schema, mountPath: /schema}]
+        - name: bootstrap
+          image: {{ $.Values.psql }}
+          securityContext: *locked
+          command: [/bin/sh, -ec]
+          args:
+            - psql -X -v ON_ERROR_STOP=1 -v owner="$(cat /owner)" -f /app/bootstrap.sql
+          env:
+            - {name: PGHOST, value: &db pg-guacamole-rw.cnpg-guacamole.svc}
+            - {name: PGUSER, value: guacamole}
+            - {name: PGDATABASE, value: guacamole}
+            - {name: PGSSLMODE, value: verify-full}
+            - {name: PGSSLROOTCERT, value: /app/ca.crt}
+            - name: PGPASSWORD
+              valueFrom: &password
+                secretKeyRef: {name: guacamole-cnpg, key: password}
+          volumeMounts:
+            - {name: app, mountPath: /app, readOnly: true}
+            - {name: schema, mountPath: /schema, readOnly: true}
+            - {name: session, mountPath: /owner, subPath: owner, readOnly: true}
+{{- end }}
       containers:
         - name: login
-          image: {{ .Values.login.repository }}:{{ .Values.login.tag }}
+          image: {{ $.Values.login.repository }}:{{ $.Values.login.tag }}
           securityContext: *locked
           args:
             - --provider=oidc
@@ -66,11 +104,15 @@ spec:
             - --oidc-email-claim=sub
             - --authenticated-emails-file=/session/owner
             - --http-address=0.0.0.0:4180
+{{- if $portal }}
+            - --upstream=http://127.0.0.1:8080/
+{{- else }}
             - --upstream=http://127.0.0.1:3000/
             - --upstream=http://127.0.0.1:8080/guacamole/
+{{- end }}
             - --proxy-websockets=true
             - --cookie-secret-file=/session/cookie
-            - --cookie-name=__Host-{{ $name }}
+            - --cookie-name=__Host-{{ $name }}{{ if $portal }}-portal{{ end }}
             - --cookie-secure=true
             - --cookie-samesite=lax
             - --cookie-httponly=true
@@ -78,7 +120,7 @@ spec:
             - --session-cookie-minimal=true
             - --skip-provider-button=true
             - --pass-basic-auth=false
-            - --pass-user-headers=false
+            - --pass-user-headers={{ $portal }}
             - --pass-access-token=false
             - --pass-authorization-header=false
             - --request-logging=false
@@ -92,8 +134,9 @@ spec:
           volumeMounts:
             - {name: session, mountPath: /session, readOnly: true}
             - {name: identity, mountPath: /identity, readOnly: true}
+{{- if not $portal }}
         - name: launch
-          image: {{ .Values.node }}
+          image: {{ $.Values.node }}
           command: [node, /app/launch.mjs]
           securityContext: *locked
           resources:
@@ -102,8 +145,24 @@ spec:
           volumeMounts:
             - {name: app, mountPath: /app, readOnly: true}
             - {name: key, mountPath: /key, readOnly: true}
+{{- end }}
         - name: web
-          image: {{ .Values.web }}
+          image: {{ $.Values.web }}
+{{- if $portal }}
+          env:
+            - {name: WEBAPP_CONTEXT, value: ROOT}
+            - {name: HTTP_AUTH_ENABLED, value: "true"}
+            - {name: HTTP_AUTH_HEADER, value: X-Forwarded-Email}
+            - {name: EXTENSION_PRIORITY, value: "header, postgresql, *"}
+            - {name: POSTGRESQL_ENABLED, value: "true"}
+            - {name: POSTGRESQL_HOSTNAME, value: *db}
+            - {name: POSTGRESQL_USERNAME, value: guacamole}
+            - {name: POSTGRESQL_DATABASE, value: guacamole}
+            - {name: POSTGRESQL_PASSWORD, valueFrom: *password}
+            - {name: POSTGRESQL_USER_REQUIRED, value: "true"}
+            - {name: POSTGRESQL_SSL_MODE, value: verify-full}
+            - {name: POSTGRESQL_SSL_ROOT_CERT_FILE, value: /app/ca.crt}
+{{- else }}
           command: [/bin/bash, -ec]
           args:
             - |
@@ -111,10 +170,16 @@ spec:
               exec /opt/guacamole/bin/entrypoint.sh
           env:
             - {name: JSON_ENABLED, value: "true"}
+{{- end }}
             - {name: GUACD_HOSTNAME, value: "127.0.0.1"}
             - {name: API_SESSION_TIMEOUT, value: "30"}
           readinessProbe:
+{{- if $portal }}
+            exec: {command: [curl, -fsS, -o, /dev/null, http://127.0.0.1:8080/]}
+            timeoutSeconds: 3
+{{- else }}
             httpGet: {path: /guacamole/, port: 8080}
+{{- end }}
           resources:
             requests: {cpu: 100m, memory: 256Mi}
             limits: {memory: 768Mi}
@@ -124,10 +189,10 @@ spec:
             allowPrivilegeEscalation: false
             capabilities: {drop: [ALL]}
           volumeMounts:
-            - {name: key, mountPath: /key, readOnly: true}
+            - {name: {{ ternary "app" "key" $portal }}, mountPath: {{ ternary "/app" "/key" $portal }}, readOnly: true}
             - {name: app, mountPath: /opt/guacamole/entrypoint.d/800-private.sh, subPath: private.sh, readOnly: true}
         - name: guacd
-          image: {{ .Values.guacd }}
+          image: {{ $.Values.guacd }}
           command: [/opt/guacamole/sbin/guacd, -f, -b, "127.0.0.1", -L, info]
           securityContext: *guest
           env: [{name: HOME, value: /home/guacd}]
@@ -136,9 +201,15 @@ spec:
             limits: {cpu: "1", memory: 512Mi}
       volumes:
         - name: app
+{{- if $portal }}
+          configMap: {name: portal}
+        - name: schema
+          emptyDir: {medium: Memory, sizeLimit: 4Mi}
+{{- else }}
           configMap: {name: launch}
         - name: key
           emptyDir: {medium: Memory, sizeLimit: 1Mi}
+{{- end }}
         - name: session
           emptyDir: {medium: Memory, sizeLimit: 1Mi}
         - name: identity
@@ -146,15 +217,15 @@ spec:
 ---
 apiVersion: v1
 kind: Service
-metadata: {name: login}
+metadata: {name: {{ $service }}}
 spec:
-  selector: {app: guacamole}
+  selector: {app: {{ $app }}}
   ports: [{port: 4180, targetPort: login}]
 ---
 apiVersion: gateway.networking.k8s.io/v1
 kind: HTTPRoute
 metadata:
-  name: browser
+  name: {{ ternary "portal" "browser" $portal }}
   annotations: {external-dns.alpha.kubernetes.io/exclude: "true"}
 spec:
   parentRefs:
@@ -166,5 +237,6 @@ spec:
   hostnames: [{{ $host | quote }}]
   rules:
     - matches: [{path: {type: PathPrefix, value: /}}]
-      backendRefs: [{group: '', kind: Service, name: login, port: 4180, weight: 1}]
+      backendRefs: [{group: '', kind: Service, name: {{ $service }}, port: 4180, weight: 1}]
+{{- end }}
 {{- end }}

@@ -6,14 +6,15 @@ metadata:
 spec:
   podSelector: {}
   policyTypes: [Ingress, Egress]
+{{- range $service := list "login" "portal" }}
 ---
 apiVersion: cilium.io/v2
 kind: CiliumNetworkPolicy
 metadata:
-  name: login
+  name: {{ $service }}
   annotations: {argocd.argoproj.io/sync-wave: '-1'}
 spec:
-  endpointSelector: {matchLabels: {app: guacamole}}
+  endpointSelector: {matchLabels: {app: {{ ternary "guacamole-portal" "guacamole" (eq $service "portal") }}}}
   ingress:
     - fromEntities: [ingress]
       toPorts: [{ports: [{port: '4180', protocol: TCP}]}]
@@ -35,3 +36,12 @@ spec:
             k8s:io.kubernetes.pod.namespace: virtual-machines
             k8s:guest: arch-desktop
       toPorts: [{ports: [{port: "3389", protocol: TCP}]}]
+{{- if eq $service "portal" }}
+    - toEndpoints:
+        - matchLabels:
+            k8s:io.kubernetes.pod.namespace: cnpg-guacamole
+            cnpg.io/cluster: pg-guacamole
+            cnpg.io/instanceRole: primary
+      toPorts: [{ports: [{port: "5432", protocol: TCP}]}]
+{{- end }}
+{{- end }}
