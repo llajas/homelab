@@ -84,4 +84,4 @@ observability:
     - namespace: cnpg-keep
       name: pg-keep
       instances: 3
-      backups: false
+      backups: true
