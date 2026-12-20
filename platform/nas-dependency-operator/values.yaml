@@ -6,7 +6,7 @@ replicaCount: 1
 
 # Empty until a reviewed main push promotes both digests. Agent runs on Unraid.
 release:
-  agent: ""
+  agent: "registry.lajas.tech/nas-agent:0.0.313@sha256:8a488b400793041aa8b5927d6f3446042d2c01f5f72f1cc2ddbf72b340e1764b"
   observe: false
   alerts: false
   # Zero defers coverage alerts until registration/checker commissioning.
@@ -18,7 +18,7 @@ image:
   repository: registry.lajas.tech/nas-dependency-operator
   pullPolicy: IfNotPresent
   # Overrides the image tag whose default is the chart appVersion.
-  tag: "0.0.301@sha256:4824558de786ecd4bf722f5bd314b41889777c93674ee302afefe7c67e9a0572"
+  tag: "0.0.313@sha256:e20140ccfbc0194c6f84fde40d5a8a959098d66de85bc8eb37b6a0016e7b5eb8"
 
 imagePullSecrets: []
 nameOverride: ""
