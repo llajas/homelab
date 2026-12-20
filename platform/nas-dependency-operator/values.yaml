@@ -9,7 +9,7 @@ image:
   repository: registry.lajas.tech/nas-dependency-operator
   pullPolicy: IfNotPresent
   # Overrides the image tag whose default is the chart appVersion.
-  tag: "0.0.264"
+  tag: "0.0.301@sha256:4824558de786ecd4bf722f5bd314b41889777c93674ee302afefe7c67e9a0572"
 
 imagePullSecrets: []
 nameOverride: ""
