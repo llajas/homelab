@@ -1,3 +1,4 @@
+keepMirror: false
 namespace: honcho
 
 images:
