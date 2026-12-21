@@ -33,7 +33,8 @@ stacks:
           txtOwnerId: homelab-unifi
           domainFilters: [lajas.tech]
           excludeDomains: [vm.lajas.tech]  # Forward Domain owned by unifi-sdn
-          provider: {name: inmemory}  # A webhook can write even with --dry-run.
+          provider: {name: webhook}
+          extraArgs: []  # Clear the standalone chart’s in-memory preview flags.
   - name: platform
   - name: apps
   - name: ai
