@@ -47,7 +47,9 @@ server = values['config']['mcp_servers']['unifi']
 assert server['url']=='https://mcp.mcp-unifi.svc.cluster.local:8443/mcp'
 assert server['ssl_verify']==values['extraVolumeMounts'][0]['mountPath']+'/ca.crt'
 assert server['headers']=={'Authorization':'Bearer ${UNIFI_MCP_CALLER}'} and server['strict_redirect_headers']
-routes = {"unifi_list_firewall_zones", "unifi_list_firewall_policies", "unifi_get_firewall_policy_ordering",
-          "unifi_list_traffic_matching_lists", "unifi_get_traffic_matching_list"}
-assert sorted(server['tools']['include'])==sorted(routes) and len(routes)==5
+actual = yaml.safe_load((chart.parents[1]/"apps/hermes-agent/values.yaml").read_text())["hermes-agent"]
+assert actual["config"]["mcp_servers"]["unifi"] == server and server["trust"] == "full"
+routes = server["tools"]["include"]
+assert len(routes) == len(set(routes)) == 41
+assert all(re.fullmatch(r"unifi_(get|list)_[a-z_]+", name) for name in routes)
 print('PASS: disabled empty, three refusals, nine objects, pinned image, caller-only default fixture')

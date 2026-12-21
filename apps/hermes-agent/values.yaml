@@ -28,10 +28,47 @@ hermes-agent:
           resources: false
           prompts: false
           include:
-            - unifi_list_firewall_zones
-            - unifi_list_firewall_policies
+            - unifi_get_acl_rule
+            - unifi_get_acl_rule_ordering
+            - unifi_get_application_info
+            - unifi_get_client
+            - unifi_get_device
+            - unifi_get_device_statistics
+            - unifi_get_dns_policy
+            - unifi_get_firewall_policy
             - unifi_get_firewall_policy_ordering
+            - unifi_get_firewall_zone
+            - unifi_get_hotspot_guest
+            - unifi_get_lag
+            - unifi_get_mc_lag_domain
+            - unifi_get_network
+            - unifi_get_network_references
+            - unifi_get_site
+            - unifi_get_switch_stack
+            - unifi_get_traffic_matching_list
+            - unifi_get_wifi_broadcast
+            - unifi_list_acl_rules
+            - unifi_list_clients
+            - unifi_list_countries
+            - unifi_list_device_tags
+            - unifi_list_devices
+            - unifi_list_dns_policies
+            - unifi_list_dpi_applications
+            - unifi_list_dpi_categories
+            - unifi_list_firewall_policies
+            - unifi_list_firewall_zones
+            - unifi_list_hotspot_guests
+            - unifi_list_lags
+            - unifi_list_mc_lag_domains
+            - unifi_list_networks
+            - unifi_list_pending_devices
+            - unifi_list_radius_profiles
+            - unifi_list_site_to_site_tunnels
+            - unifi_list_switch_stacks
             - unifi_list_traffic_matching_lists
+            - unifi_list_vpn_servers
+            - unifi_list_wans
+            - unifi_list_wifi_broadcasts
       obsidian:
         url: https://mcp.obsidian.svc.cluster.local:8443/mcp
         protocol: legacy
