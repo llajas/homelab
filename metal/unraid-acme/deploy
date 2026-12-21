@@ -13,3 +13,12 @@ publish(){
     fi
     return 1
 }
+validate(){
+    local n
+    openssl x509 -in fullchain.pem -checkend 604800 -noout || return 1
+    for n in "$@"; do
+        openssl verify -purpose sslserver -verify_hostname "$n" -untrusted fullchain.pem fullchain.pem || return 1
+    done
+    openssl x509 -in fullchain.pem -pubkey -noout > leaf.pub &&
+        openssl pkey -in privkey.pem -pubout </dev/null | cmp -s leaf.pub -
+}

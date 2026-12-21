@@ -19,3 +19,12 @@ reload(){ cp bundle served; if [[ ! -e failed ]]; then touch failed; return 1; f
 if publish candidate bundle; then exit 1; fi
 grep -qx new bundle && cmp served bundle && test -f failed || exit 1
 echo rollback-ok
+openssl req -x509 -newkey ec -pkeyopt ec_paramgen_curve:P-256 -nodes -keyout privkey.pem -out fullchain.pem -days 60 -subj /CN=a.test -addext subjectAltName=DNS:a.test,DNS:b.test 2>/dev/null
+export SSL_CERT_FILE=$PWD/fullchain.pem
+validate(){ :; }
+source "$here/deploy"
+validate a.test b.test
+if validate a.test absent.test; then echo accepted-missing-name; exit 1; fi
+openssl genpkey -algorithm EC -pkeyopt ec_paramgen_curve:P-256 -out privkey.pem
+if validate a.test; then echo accepted-wrong-key; exit 1; fi
+echo validation-ok
