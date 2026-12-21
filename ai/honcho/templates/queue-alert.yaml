@@ -1,0 +1,60 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: honcho-queue-alert
+  namespace: {{ .Values.namespace }}
+  labels:
+    grafana_alert: "1"
+data:
+  honcho-queue.yaml: |
+    apiVersion: 1
+    groups:
+      - orgId: 1
+        name: Honcho
+        folder: Infrastructure Alerts
+        interval: 1m
+        rules:
+          - uid: honcho-queue-terminal
+            title: Honcho queue processing failed
+            condition: C
+            for: 0s
+            noDataState: OK
+            execErrState: KeepLast
+            labels: {service: honcho, severity: warning}
+            annotations:
+              summary: Honcho deriver logged a terminal processing error in the last 10 minutes.
+              description: Check failed queue IDs and Ollama availability. Confirm source and conclusion links before retrying a specific job.
+            notification_settings:
+              receiver: {{ ternary "Discord + Keep" "Discord" (eq .Values.keepMirror true) }}
+            data:
+              - refId: A
+                datasourceUid: P8E80F9AEF21F6940
+                queryType: instant
+                relativeTimeRange: {from: 600, to: 0}
+                model:
+                  datasource: {type: loki, uid: P8E80F9AEF21F6940}
+                  editorMode: code
+                  expr: 'sum(count_over_time({namespace="honcho",container="deriver"} |~ `Error processing ([a-z_]+ batch|queue item) for work unit` [10m])) or vector(0)'
+                  queryType: instant
+                  refId: A
+              - refId: B
+                datasourceUid: __expr__
+                model:
+                  datasource: {type: __expr__, uid: __expr__}
+                  expression: A
+                  reducer: last
+                  refId: B
+                  type: reduce
+              - refId: C
+                datasourceUid: __expr__
+                model:
+                  conditions:
+                    - evaluator: {params: [0], type: gt}
+                      operator: {type: and}
+                      query: {params: [C]}
+                      reducer: {params: [], type: last}
+                      type: query
+                  datasource: {type: __expr__, uid: __expr__}
+                  expression: B
+                  refId: C
+                  type: threshold

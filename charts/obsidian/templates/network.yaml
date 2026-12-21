@@ -34,7 +34,7 @@ spec:
     - toEndpoints: [{matchLabels: {app: obsidian-desktop}}]
       toPorts: [{ports: [{port: '3000', protocol: TCP}]}]
 {{- end }}
-{{- if or .Values.browser.enabled .Values.mcp.enabled .Values.git.enabled }}
+{{- if or .Values.browser.enabled .Values.mcp.enabled .Values.git.enabled .Values.sync.enabled }}
 ---
 apiVersion: cilium.io/v2
 kind: CiliumNetworkPolicy
@@ -57,7 +57,7 @@ spec:
       toPorts: [{ports: [{port: '8443', protocol: TCP}]}]
     {{- end }}
   {{- end }}
-  {{- if or .Values.mcp.enabled .Values.git.enabled }}
+  {{- if or .Values.git.enabled .Values.sync.enabled }}
   egress:
     - toEndpoints:
         - matchLabels:
@@ -69,20 +69,10 @@ spec:
             dns:
               - matchPattern: '*.svc.cluster.local'
               - matchPattern: '*.*.svc.cluster.local'
-              - matchName: github.com
-              - matchName: release-assets.githubusercontent.com
-    {{- if .Values.mcp.enabled }}
-    - toFQDNs:
-        - matchName: github.com
-        - matchName: release-assets.githubusercontent.com
-      toPorts: [{ports: [{port: '443', protocol: TCP}]}]
-    {{- end }}
-    {{- if .Values.git.enabled }}
     - toEndpoints:
         - matchLabels:
             k8s:io.kubernetes.pod.namespace: gitea
             k8s:app.kubernetes.io/name: gitea
       toPorts: [{ports: [{port: '2222', protocol: TCP}]}]
-    {{- end }}
   {{- end }}
 {{- end }}

@@ -1,2 +1,4 @@
+# Test the original Discord route here; validate-keep-mirror.py checks both states.
+keepMirror: false
 validation:
   renderFixtureSecret: true

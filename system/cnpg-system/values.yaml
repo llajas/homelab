@@ -1,3 +1,4 @@
+keepMirror: false
 cloudnative-pg:
   fullnameOverride: cnpg-operator
   replicaCount: 2
@@ -9,7 +10,7 @@ cloudnative-pg:
     clusterWide: false
     data:
       # Discover CNPG-I plugin Services in the operator namespace as well.
-      WATCH_NAMESPACE: cnpg-pilot,cnpg-system
+      WATCH_NAMESPACE: cnpg-paperless,cnpg-keep,cnpg-atuin,cnpg-system,cnpg-planka,cnpg-guacamole,cnpg-tenant-01
   resources:
     requests: {cpu: 100m, memory: 256Mi}
   podDisruptionBudget:
@@ -42,9 +43,9 @@ plugin-barman-cloud:
   crds:
     create: false # Retain the upstream schema in templates/barman-crd.yaml.
   rbac:
-    create: false # Use a pilot Role instead of the default ClusterRole.
+    create: false # One Role per database namespace, not a ClusterRole.
   additionalEnv:
-    - {name: WATCH_NAMESPACE, value: cnpg-pilot}
+    - {name: WATCH_NAMESPACE, value: "cnpg-paperless,cnpg-keep,cnpg-atuin,cnpg-planka,cnpg-guacamole,cnpg-tenant-01"}
   resources:
     requests: {cpu: 50m, memory: 128Mi}
   affinity:
@@ -65,8 +66,27 @@ plugin-barman-cloud:
 # Use a PodMonitor named after the Cluster, in the same namespace.
 observability:
   clusters:
-    - namespace: cnpg-pilot
-      name: pg-lab
+    - namespace: cnpg-atuin
+      name: pg-atuin
       instances: 3
-      # Enable with the Barman WAL archiver and daily backup schedule, not the plugin install.
-      backups: false
+      backups: true
+    - namespace: cnpg-paperless
+      name: pg-paperless
+      instances: 3
+      backups: true
+    - namespace: cnpg-planka
+      name: pg-planka
+      instances: 3
+      backups: true
+    - namespace: cnpg-guacamole
+      name: pg-guacamole
+      instances: 3
+      backups: true
+    - namespace: cnpg-keep
+      name: pg-keep
+      instances: 3
+      backups: true
+    - namespace: cnpg-tenant-01
+      name: pg-01
+      instances: 3
+      backups: true

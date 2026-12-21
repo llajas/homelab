@@ -19,9 +19,9 @@ env:
   PAPERLESS_USERNAME: paperless-ai
   AI_PROVIDER: ollama
   OLLAMA_API_URL: http://open-webui-ollama.open-webui.svc.cluster.local:11434
-  OLLAMA_MODEL: qwen3.5:9b-q4_K_M
+  OLLAMA_MODEL: honcho-qwen35:9b-ctx8192
   OLLAMA_THINK: "off"
-  OLLAMA_NUM_CTX: "4096"
+  OLLAMA_NUM_CTX: "8192"
   SCAN_INTERVAL: "*/30 * * * *"
   ADD_AI_PROCESSED_TAG: "yes"
   AI_PROCESSED_TAG_NAME: ai-processed

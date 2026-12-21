@@ -1,6 +1,10 @@
 {{- $python := printf "%s:%s" .Values.python.repository .Values.python.tag -}}
+{{- $desktop := printf "%s:%s" .Values.desktop.repository .Values.desktop.tag -}}
 {{- define "obsidian.startup" -}}
 {{ (.Files.Glob "files/*").AsConfig }}
+{{- if .Values.sync.enabled }}
+{{ (.Files.Glob "hosted/*").AsConfig }}
+{{- end }}
 {{- if .Values.git.enabled }}
 passwd: |
   root:x:0:0:root:/root:/bin/sh
@@ -9,6 +13,18 @@ passwd: |
 {{- end -}}
 {{- $mcp := .Values.mcp.enabled -}}
 {{- $startup := include "obsidian.startup" . -}}
+{{- if not (kindIs "bool" .Values.sync.enabled) }}{{ fail "sync.enabled must be boolean" }}{{ end -}}
+{{- if not (kindIs "bool" .Values.appearance.enabled) }}{{ fail "appearance.enabled must be boolean" }}{{ end -}}
+{{- if and .Values.appearance.enabled (not .Values.sync.enabled) }}{{ fail "appearance requires hosted sync" }}{{ end -}}
+{{- if .Values.sync.enabled }}
+{{- if .Values.git.enabled }}{{ fail "cannot combine snapshot and sync" }}{{ end }}
+apiVersion: onepassword.com/v1
+kind: OnePasswordItem
+metadata: {name: vault-sync}
+spec:
+  itemPath: vaults/{{ .Values.onePasswordVault }}/items/homelab-{{ .Release.Name }}-vault-sync
+---
+{{ end -}}
 apiVersion: v1
 kind: PersistentVolumeClaim
 metadata:
@@ -51,7 +67,6 @@ spec:
     spec:
       automountServiceAccountToken: false
       enableServiceLinks: false
-      # Resolve GitHub directly before musl tries search suffixes denied by Cilium.
       dnsConfig:
         options: [{name: ndots, value: '1'}]
       securityContext:
@@ -75,8 +90,17 @@ spec:
             - {name: startup, mountPath: /etc/passwd, subPath: passwd, readOnly: true}
         {{- end }}
         - name: initialize
-          image: {{ $python }}
-          command: [python, -B, /scripts/init.py, /config, /settings, /runtime, {{ $mcp | quote }}]
+          image: {{ $desktop }}
+          command:
+            - /lsiopy/bin/python3
+            - -B
+            - /opt/hosted/init.py
+            - /config
+            - /settings
+            - /runtime
+            - {{ $mcp | quote }}
+            - {{ .Values.sync.enabled | quote }}
+            - {{ .Values.appearance.enabled | quote }}
           securityContext: &restricted
             runAsNonRoot: true
             runAsUser: 1000
@@ -88,10 +112,9 @@ spec:
             - {name: profile, mountPath: /config}
             - {name: settings, mountPath: /settings}
             - {name: runtime, mountPath: /runtime}
-            - {name: startup, mountPath: /scripts, readOnly: true}
       containers:
         - name: obsidian
-          image: {{ .Values.desktop.repository }}:{{ .Values.desktop.tag }}
+          image: {{ $desktop }}
           securityContext:
             allowPrivilegeEscalation: false
             capabilities: {drop: [NET_RAW]}
@@ -115,7 +138,14 @@ spec:
             limits: {cpu: '2', memory: 3Gi}
           volumeMounts:
             - {name: profile, mountPath: /config}
+            {{- if .Values.sync.enabled }}
+            - {name: settings, mountPath: /config/Vault/.obsidian-hosted}
+            - {name: fallback, mountPath: /config/Vault/.obsidian}
+            - {name: identity, mountPath: /identity, readOnly: true}
+            - {name: startup, mountPath: /hosted, readOnly: true}
+            {{- else }}
             - {name: settings, mountPath: /config/Vault/.obsidian}
+            {{- end }}
             - {name: shm, mountPath: /dev/shm}
         {{- if $mcp }}
         - name: mcp
@@ -139,6 +169,18 @@ spec:
           configMap: {name: startup}
         - name: profile
           persistentVolumeClaim: {claimName: profile}
+        {{- if .Values.sync.enabled }}
+        - name: fallback
+          emptyDir: {medium: Memory, sizeLimit: 16Mi}
+        - name: identity
+          secret:
+            secretName: vault-sync
+            defaultMode: 0440
+            items:
+              - {key: repository, path: repository}
+              - {key: privateKey, path: privateKey}
+              - {key: knownHosts, path: knownHosts}
+        {{- end }}
         - name: shm
           emptyDir: {medium: Memory, sizeLimit: 1Gi}
         - name: settings

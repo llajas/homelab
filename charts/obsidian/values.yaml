@@ -1,6 +1,8 @@
 desktop:
-  repository: docker.io/linuxserver/obsidian
-  tag: v1.15.1-ls157@sha256:02c1c641a7dfb0e73e619d59d23516a394f255ace8731a6cccedafa73d8439fe
+  repository: registry.lajas.tech/obsidian-runtime
+  tag: 0.0.9@sha256:c106188d01a1de75e06bac9602cb8f4c28ddae08ffcfd2cc9d650981b293a459
+appearance:
+  enabled: false
 browser:
   enabled: false
 login:
@@ -20,3 +22,6 @@ mcp:
 git:
   enabled: false
   image: docker.io/alpine/git:2.49.1@sha256:c0280cf9572316299b08544065d3bf35db65043d5e3963982ec50647d2746e26
+# Installs upstream Git; attachment is a separate manual operation.
+sync:
+  enabled: false

@@ -1,14 +1,17 @@
-{{/*
-Env vars that redirect every Honcho LLM feature (chat + embeddings) to the
-in-cluster Ollama OpenAI-compatible endpoint. Shared by the api and deriver
-Deployments so the two containers can't drift out of sync.
-*/}}
+{{/* Shared generation credentials for API and deriver only. */}}
 {{- define "honcho.llmEnv" -}}
+- name: HONCHO_TERRA_KEY
+  valueFrom:
+    secretKeyRef:
+      name: honcho-openai
+      key: apiKey
 {{- range .Values.llm.chatFeatures }}
 - name: {{ . }}__MODEL
   value: {{ $.Values.llm.chatModel | quote }}
 - name: {{ . }}__OVERRIDES__BASE_URL
-  value: {{ $.Values.llm.baseUrl | quote }}
+  value: "https://api.openai.com/v1"
+- name: {{ . }}__OVERRIDES__API_KEY_ENV
+  value: "HONCHO_TERRA_KEY"
 - name: {{ . }}__OVERRIDES__PROVIDER_PARAMS__EXTRA_BODY__REASONING_EFFORT
   value: "none"
 {{- end }}
@@ -36,6 +39,8 @@ Deployments so the two containers can't drift out of sync.
   value: "4"
 - name: EMBEDDING_MAX_CONCURRENT_EMBEDDINGS
   value: "1"
+- name: EMBEDDING_MODEL_CONFIG__OVERRIDES__API_KEY
+  value: "ollama"
 - name: EMBEDDING_MODEL_CONFIG__MODEL
   value: {{ .Values.llm.embeddingModel | quote }}
 - name: EMBEDDING_MODEL_CONFIG__OVERRIDES__BASE_URL

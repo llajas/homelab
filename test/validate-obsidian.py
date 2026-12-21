@@ -16,10 +16,13 @@ class Chart(unittest.TestCase):
         names = [row['instance'] for row in instances]
         self.assertEqual(len(set(names)), len(names))
         self.assertIn('obsidian', names)
-        for row in instances + [{'instance': 'obsidian-test', 'plugin': 'false', 'clientNamespace': ''}]:
+        for row in instances + [{'instance': 'obsidian-test', 'plugin': 'false', 'clientNamespace': '', 'browser': 'false', 'sync': 'false', 'appearance': 'false'}]:
             name = row['instance']
             params = spec['template']['spec']['source']['helm']['parameters']
-            opts = [arg for x in params for arg in ('--set', x['name'] + '=' + x['value'].replace('{{.clientNamespace}}', row['clientNamespace']).replace('{{.plugin}}', row['plugin']).replace('{{.browser}}', row.get('browser','false')))]
+            opts = []
+            for param in params:
+                key = param['value'].removeprefix('{{.').removesuffix('}}')
+                opts.extend(['--set', param['name'] + '=' + row[key]])
             if row.get('browser') != 'true':
                 pilot = list(yaml.safe_load_all(sp.check_output(['helm','template',name,str(chart),'-n',name,*opts])))
                 self.assertFalse(any(o['kind'] in ('HTTPRoute','ExternalSecret') for o in pilot))
@@ -29,6 +32,7 @@ class Chart(unittest.TestCase):
             objs = list(yaml.safe_load_all(sp.check_output(['helm','template',name,str(chart),'-n',name,*opts])))
             resources = {(x['kind'],x['metadata']['name']):x for x in objs}
             self.assertEqual(len(resources),len(objs))
+            self.assertEqual(('OnePasswordItem', 'vault-sync') in resources, name == 'obsidian')
             route = resources['HTTPRoute','browser']['spec']
             self.assertEqual(route['hostnames'],[name+'.lajas.tech'])
             # Match admitted lists exactly: omitted defaults trigger continuous Argo self-heal.
@@ -62,6 +66,17 @@ class Chart(unittest.TestCase):
             pod = desk['template']['spec']
             self.assertEqual([o.get('value') for o in pod.get('dnsConfig', {}).get('options', [])
                               if o['name'] == 'ndots'], ['1'])
+            init, = pod['initContainers']
+            self.assertEqual(init['name'], 'initialize')
+            self.assertEqual(init['image'], pod['containers'][0]['image'])
+            self.assertRegex(init['image'], r'^registry\.lajas\.tech/obsidian-runtime:\d+\.\d+\.\d+@sha256:')
+            self.assertEqual(row['appearance'], 'true' if name == 'obsidian' else 'false')
+            self.assertEqual(init['command'], ['/lsiopy/bin/python3', '-B', '/opt/hosted/init.py',
+                                               '/config', '/settings', '/runtime',
+                                               row['plugin'], row['sync'], row['appearance']])
+            self.assertEqual(init['securityContext']['runAsUser'], 1000)
+            self.assertEqual({m['name'] for m in init['volumeMounts']}, {'profile', 'settings', 'runtime'})
+            self.assertNotIn('github.com', str(resources['CiliumNetworkPolicy', 'desktop']))
             for s in [pod, proxy]:
                 self.assertFalse(s['automountServiceAccountToken'])
                 for c in s['containers']+s['initContainers']:

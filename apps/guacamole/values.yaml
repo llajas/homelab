@@ -1,0 +1,14 @@
+# Enable only after Kanidm publishes both 1Password items.
+enabled: true
+login:
+  repository: quay.io/oauth2-proxy/oauth2-proxy
+  tag: v7.15.6@sha256:c3415e8660af553f5e18f5d90db050614c02493c0ac6260ac59442f6d9b12048
+onePasswordVault: z3emsr5qi5xqk33wthv5fpmfqa
+gatewayImage:
+  repository: registry.lajas.tech/guacamole-gateway
+  tag: "0.0.5@sha256:6f2dfaa9dab9efb6e052634f31e7d82abc3aca341ea66e00647f9766a92f5121"
+webImage:
+  repository: registry.lajas.tech/guacamole-runtime
+  tag: "0.0.5@sha256:4dff8febb4dd9e72ae5ac360d7cc8288889ebbedfe51453d455018aaf614a8df"
+guacd: docker.io/guacamole/guacd:1.6.0@sha256:8974eaa9ba32f713daf311e7cc8cd7e4cdfba1edea39eed75524e78ef4b08f4f
+psql: ghcr.io/cloudnative-pg/postgresql:17.12-system-trixie@sha256:77d53da7ca4eb23b05f287b7976f3228e7e1b8fbbfe6767ba21cc16e9fe79c7d

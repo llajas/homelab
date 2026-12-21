@@ -10,7 +10,19 @@ env:
   {{- end }}
   {{- end }}
 
-  {{- if .Values.postgresql.enabled }}
+  {{- if .Values.useCnpg }}
+  PAPERLESS_DBENGINE: postgresql
+  PAPERLESS_DBHOST: pg-paperless-rw.cnpg-paperless.svc.cluster.local
+  PAPERLESS_DBNAME: paperless
+  PAPERLESS_DBUSER: paperless
+  PAPERLESS_DBPASS:
+    secretKeyRef: {name: paperless-cnpg, key: password}
+  PAPERLESS_DBSSLMODE: verify-full
+  PAPERLESS_DBSSLROOTCERT: /etc/paperless-db/ca.crt
+  # The startup check uses pg_isready, not Django's settings.
+  PGSSLMODE: verify-full
+  PGSSLROOTCERT: /etc/paperless-db/ca.crt
+  {{- else if .Values.postgresql.enabled }}
   {{- with .Values.postgresql }}
   PAPERLESS_DBENGINE: postgresql
   PAPERLESS_DBHOST: {{ $.Release.Name }}-postgresql
@@ -43,7 +55,34 @@ env:
   PAPERLESS_REDIS: redis://{{ .auth.username }}:$(A_REDIS_PASSWORD)@{{ $.Release.Name }}-redis-master
   {{- end }}
   {{- end }}
+
+{{- if .Values.useCnpg }}
+podLabels:
+  cnpg-client: pg-paperless
+persistence:
+  db-ca:
+    enabled: true
+    type: secret
+    name: paperless-cnpg
+    items:
+      - {key: ca.crt, path: ca.crt}
+    mountPath: /etc/paperless-db
+    readOnly: true
+{{- end }}
 {{- end -}}
+{{- if not (kindIs "bool" .Values.useCnpg) }}
+  {{- fail "useCnpg must be a boolean" }}
+{{- end }}
+{{- if .Values.useCnpg }}
+  {{- if not (and (kindIs "bool" .Values.postgresql.enabled) .Values.postgresql.enabled) }}
+    {{- fail "keep postgresql.enabled=true for rollback" }}
+  {{- end }}
+  {{- range $key, $_ := .Values.env }}
+    {{- if or (hasPrefix "PAPERLESS_DB" $key) (hasPrefix "PGSSL" $key) }}
+      {{- fail "remove conflicting database environment overrides before enabling useCnpg" }}
+    {{- end }}
+  {{- end }}
+{{- end }}
 {{- $_ := merge .Values (include "healthchecks.harcodedValues" . | fromYaml) -}}
 
 {{/* Render the templates */}}

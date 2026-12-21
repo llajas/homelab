@@ -27,6 +27,7 @@ spec:
       {{- end }}
       labels:
         {{- include "planka.selectorLabels" . | nindent 8 }}
+        planka.lajas.tech/cnpg-client: "true"
     spec:
       {{- with .Values.imagePullSecrets }}
       imagePullSecrets:
@@ -54,6 +55,9 @@ spec:
               path: /
               port: http
           volumeMounts:
+            - name: cnpg-ca
+              mountPath: /etc/planka-db
+              readOnly: true
             - mountPath: /app/public/favicons
               subPath: favicons
               name: planka
@@ -88,26 +92,13 @@ spec:
           {{- end }}
           {{- end }}
           {{- end }}
-          {{/* NEW LOGIC: always honor explicit secret/url first */}}
-          {{- if .Values.existingDburlSecret }}
             - name: DATABASE_URL
               valueFrom:
-                secretKeyRef:
-                  name: {{ .Values.existingDburlSecret }}
-                  key: uri
-          {{- else if .Values.dburl }}
-            - name: DATABASE_URL
-              value: {{ .Values.dburl | quote }}
-          {{- else if .Values.postgresql.enabled }}
-            - name: DATABASE_URL
+                secretKeyRef: {name: planka-cnpg, key: uri}
+            # Sails needs the PEM itself; Knex reads the file specified in the URI.
+            - name: sails_datastores__default__ssl__ca
               valueFrom:
-                secretKeyRef:
-                  name: {{ include "planka.fullname" . }}-postgresql-svcbind-custom-user
-                  key: uri
-          {{- else }}
-            - name: DATABASE_URL
-              value: {{ required "If the included postgresql deployment is disabled you need to provide an existing secret in .Values.existingDburlSecret or define a Database URL in 'dburl'" .Values.dburl }}
-          {{- end }}
+                secretKeyRef: {name: planka-cnpg, key: ca.crt}
             - name: BASE_URL
               {{- if .Values.baseUrl }}
               value: {{ .Values.baseUrl }}
@@ -208,6 +199,10 @@ spec:
         {{- toYaml . | nindent 8 }}
       {{- end }}
       volumes:
+        - name: cnpg-ca
+          secret:
+            secretName: planka-cnpg
+            items: [{key: ca.crt, path: ca.crt}]
         - name: planka
     {{- if .Values.persistence.enabled }}
           persistentVolumeClaim:

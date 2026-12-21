@@ -102,6 +102,9 @@ persistence:
     driver: "smb.csi.k8s.io"
     secretName: cifs.creds.smb
 
+# Switch only after the frozen import is verified. Keep PostgreSQL 16 for rollback.
+useCnpg: true
+
 # -- Enable and configure postgresql database subchart under this key.
 #    If enabled, the app's db envs will be set for you.
 #    [[ref]](https://github.com/bitnami/charts/tree/main/bitnami/postgresql)
@@ -155,12 +158,15 @@ redis:
   master:
     persistence:
       enabled: true
+      size: 2Gi
     resources:
       limits:
         memory: 1Gi
       requests:
         memory: 512Mi
   replica:
+    persistence:
+      size: 2Gi
     replicaCount: 3
     resources:
       limits:

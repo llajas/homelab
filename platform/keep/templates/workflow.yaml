@@ -1,0 +1,9 @@
+{{- if .Values.investigation }}
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: keep-workflows
+data:
+  honcho.yaml: |
+    {{- .Files.Get "files/honcho.yaml" | nindent 4 }}
+{{- end }}
