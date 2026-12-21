@@ -28,3 +28,14 @@ if validate a.test absent.test; then echo accepted-missing-name; exit 1; fi
 openssl genpkey -algorithm EC -pkeyopt ec_paramgen_curve:P-256 -out privkey.pem
 if validate a.test; then echo accepted-wrong-key; exit 1; fi
 echo validation-ok
+echo "    ssl_ecdh_curve secp384r1;" > nginx.conf
+if [[ -f $here/curves ]]; then source "$here/curves"; else adjust(){ :; }; fi
+adjust nginx.conf
+grep -q "secp384r1:X25519;" nginx.conf
+cp nginx.conf once
+adjust nginx.conf
+cmp nginx.conf once
+echo "    ssl_ecdh_curve auto;" > nginx.conf
+adjust nginx.conf
+grep -qx "    ssl_ecdh_curve auto;" nginx.conf
+echo curves-ok
