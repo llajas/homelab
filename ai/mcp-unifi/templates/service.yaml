@@ -1,0 +1,96 @@
+{{- if not (kindIs "bool" .Values.enabled) }}{{ fail "enabled must be boolean" }}{{ end }}
+{{- if .Values.enabled }}
+{{- if ne .Release.Namespace "mcp-unifi" }}{{ fail "expected mcp-unifi namespace" }}{{ end }}
+{{- $ip := required "consoleIP" .Values.consoleIP }}
+{{- if not (regexMatch "^([0-9]{1,3}\\.){3}[0-9]{1,3}$" $ip) }}{{ fail "expected one IPv4 address" }}{{ end }}
+{{- if eq .Values.backendItem .Values.callerItem }}{{ fail "separate items required" }}{{ end }}
+{{- if not (regexMatch "^0[.]0[.][0-9]+@sha256:[a-f0-9]{64}$" .Values.image.tag) }}{{ fail "expected numbered image with digest" }}{{ end }}
+{{- range $name, $id := dict "backend" .Values.backendItem "caller" .Values.callerItem }}
+---
+apiVersion: onepassword.com/v1
+kind: OnePasswordItem
+metadata: {name: {{ $name }}}
+spec:
+  itemPath: vaults/z3emsr5qi5xqk33wthv5fpmfqa/items/{{ required $name $id }}
+{{- end }}
+---
+apiVersion: cert-manager.io/v1
+kind: Certificate
+metadata: {name: mcp}
+spec:
+  secretName: mcp-tls
+  privateKey: {rotationPolicy: Always}
+  usages: [digital signature, server auth]
+  dnsNames: [mcp.mcp-unifi.svc.cluster.local]
+  issuerRef: {name: unifi-serving, kind: Issuer, group: cert-manager.io}
+---
+apiVersion: v1
+kind: Service
+metadata: {name: mcp}
+spec:
+  type: ClusterIP
+  selector: {app: mcp-unifi}
+  ports: [{port: 8443, targetPort: 8443}]
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: firewall-only
+  annotations: {argocd.argoproj.io/sync-wave: "-1"}
+spec:
+  podSelector: {}
+  policyTypes: [Ingress, Egress]
+  ingress:
+    - from:
+        - namespaceSelector: {matchLabels: {kubernetes.io/metadata.name: hermes-agent}}
+          podSelector: {matchLabels: {app.kubernetes.io/name: hermes-agent, app.kubernetes.io/instance: hermes-agent}}
+      ports: [{protocol: TCP, port: 8443}]
+  egress:
+    - to: [{ipBlock: {cidr: {{ $ip }}/32}}]
+      ports: [{protocol: TCP, port: 443}]
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata: {name: mcp-unifi}
+spec:
+  replicas: 1
+  selector: {matchLabels: {app: mcp-unifi}}
+  template:
+    metadata:
+      labels: {app: mcp-unifi}
+    spec:
+      automountServiceAccountToken: false
+      enableServiceLinks: false
+      nodeSelector: {kubernetes.io/arch: amd64}
+      hostAliases:
+        - ip: {{ $ip | quote }}
+          hostnames: [{{ required "consoleHost" .Values.consoleHost | quote }}]
+      securityContext: {runAsNonRoot: true, runAsUser: 10000, runAsGroup: 10000, fsGroup: 10000, seccompProfile: {type: RuntimeDefault}}
+      containers:
+        - name: gateway
+          image: {{ printf "%s:%s" .Values.image.repository .Values.image.tag | quote }}
+          env:
+            - name: CONSOLE_HOST
+              value: {{ .Values.consoleHost | quote }}
+          resources: {requests: {cpu: 20m, memory: 96Mi}, limits: {cpu: 500m, memory: 256Mi}}
+          securityContext: {readOnlyRootFilesystem: true, allowPrivilegeEscalation: false, capabilities: {drop: [ALL]}}
+          readinessProbe: {tcpSocket: {port: 8443}}
+          volumeMounts:
+            - {name: auth, mountPath: /run/auth, readOnly: true}
+            - {name: tls, mountPath: /run/tls, readOnly: true}
+      volumes:
+        - name: tls
+          secret: {secretName: mcp-tls, defaultMode: 0440}
+        - name: auth
+          projected:
+            defaultMode: 0440
+            sources:
+              - secret:
+                  name: backend
+                  items:
+                    - {key: UNIFI_API_KEY, path: UNIFI_API_KEY}
+                    - {key: UNIFI_SITE_ID, path: UNIFI_SITE_ID}
+              - secret:
+                  name: caller
+                  items: [{key: UNIFI_MCP_CALLER, path: UNIFI_MCP_CALLER}]
+{{- end }}

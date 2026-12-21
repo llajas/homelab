@@ -1,0 +1,26 @@
+{{- if .Values.enabled }}
+apiVersion: cert-manager.io/v1
+kind: Issuer
+metadata: {name: unifi-bootstrap}
+spec:
+  selfSigned: {}
+---
+apiVersion: cert-manager.io/v1
+kind: Certificate
+metadata: {name: unifi-root}
+spec:
+  secretName: unifi-root
+  isCA: true
+  commonName: mcp-unifi-root
+  duration: 87600h
+  renewBefore: 8760h
+  privateKey: {algorithm: ECDSA, size: 256, rotationPolicy: Never}
+  usages: [cert sign, crl sign, digital signature]
+  issuerRef: {name: unifi-bootstrap, kind: Issuer, group: cert-manager.io}
+---
+apiVersion: cert-manager.io/v1
+kind: Issuer
+metadata: {name: unifi-serving}
+spec:
+  ca: {secretName: unifi-root}
+{{- end }}

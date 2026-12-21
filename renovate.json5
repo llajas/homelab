@@ -22,6 +22,7 @@
         "registry.lajas.tech/start-game-identity-portal",
         "registry.lajas.tech/charts/nas-dependency-operator",
         "registry.lajas.tech/hermes-agent-runtime",
+        "registry.lajas.tech/mcp-unifi-runtime",
         "registry.lajas.tech/obsidian-runtime",
         "registry.lajas.tech/unifi-browser-runtime"
       ],
