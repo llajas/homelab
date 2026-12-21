@@ -4,6 +4,7 @@ when:
       include:
         - "{ai,apps,bootstrap,platform,system}/*/**"
         - charts/obsidian/**
+        - charts/external-dns-unifi/**
         - renovate.json5
         - ci/changed-charts.sh
         - .woodpecker/changed-charts.yaml
@@ -14,6 +15,14 @@ steps:
     commands:
       - sh ci/changed-charts.sh
       - yq -r '.renovate.renovate.config' platform/renovate/values.yaml > .renovate-global.json
+  - name: gpu-operator-render
+    image: alpine/helm:3.16.3@sha256:ed9dfc49d43d034df3f9880eb777caf0183e5156508672478b80412c63f3db4f
+    when:
+      - path:
+          include: [system/gpu-operator/**, renovate.json5, .woodpecker/changed-charts.yaml]
+    commands:
+      - apk add --no-cache python3 py3-yaml
+      - python3 -I system/gpu-operator/test/validate-render.py system/gpu-operator
   - name: renovate-config
     image: ghcr.io/renovatebot/renovate:44.263.5
     when:

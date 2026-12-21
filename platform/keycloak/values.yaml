@@ -1,3 +1,5 @@
+useCnpg: false
+
 app-template:
   controllers:
     keycloak:

@@ -29,13 +29,30 @@ assert "arch-desktop" not in inventory(off)
 assert [d for d in live if d["kind"] in ("Service", "VirtualMachine", "DataVolume")] == [
     d for d in off if d["kind"] in ("Service", "VirtualMachine", "DataVolume")]
 vm = yaml.safe_load((chart / "values.yaml").read_text())["machines"]["arch-desktop"]
-vm["access"]["hostname"] = "second.vm.lajas.tech"
+vm.update(macAddress="02:00:00:00:00:02", seedSecret="second-seed")
+vm["access"].update(hostname="second.vm.lajas.tech", ip="192.0.2.2")
+vm["access"]["guacamole"].pop("power", None)
 second = render("--set-json", "machines.second=" + json.dumps(vm))
 assert inventory(second)["second"]["hostname"] == "second.vm.lajas.tech"
+assert not inventory(second)["second"].get("power")
+assert not any(d["kind"] in ("Role", "RoleBinding") for d in off)
+for enabled in (True, False):
+    rendered = render("--set-json", "machines.second=" + json.dumps(vm), "--set", base + "power=" + str(enabled).lower())
+    assert bool(inventory(rendered)["arch-desktop"].get("power")) == enabled
+    roles = {d["metadata"]["name"]: d["rules"] for d in rendered if d["kind"] == "Role"}
+    expected = {"guacamole-status": [{"apiGroups":["kubevirt.io"], "resources":["virtualmachines"],
+                 "verbs":["get"], "resourceNames":["arch-desktop", "second"]}]}
+    if enabled:
+        expected["guacamole-power"] = [{"apiGroups":["subresources.kubevirt.io"],"resources":["virtualmachines/start","virtualmachines/stop"],
+                                        "verbs":["update"],"resourceNames":["arch-desktop"]}]
+    assert roles == expected, roles
+    bindings = [d for d in rendered if d["kind"] == "RoleBinding"]
+    assert {b["roleRef"]["name"] for b in bindings} == set(expected)
+    assert all(b["subjects"] == [{"kind":"ServiceAccount","name":"guest-inventory","namespace":"guacamole"}] for b in bindings)
 policy = next(d for d in second if d["metadata"]["name"] == "browser-second")
 assert policy["spec"]["egress"][0]["toEndpoints"][0]["matchLabels"]["k8s:guest"] == "second"
 assert policy["spec"]["egress"][0]["toPorts"][0]["ports"] == [{"port": "3389", "protocol": "TCP"}]
-for opt in ("fingerprint=bad", "rdpUser=<bad>", "enabled=notabool"):
+for opt in ("power=true", "fingerprint=bad", "rdpUser=<bad>", "enabled=notabool"):
     assert subprocess.run(["helm", "template", "test", str(chart), "--set-string", base + opt],
                           capture_output=True).returncode != 0
 print("PASS: opt-in, native resources unchanged, second VM, egress, invalid settings")
@@ -69,5 +86,18 @@ for d in docs:
         assert all(m["mountPath"] != "/app" for m in containers[name]["volumeMounts"])
     if role == "portal":
         assert containers["schema"]["image"] == web
-        assert "--upstream=http://127.0.0.1:3100/kubevirt/" in containers["login"]["args"]
-print("PASS: shared inventory, loopback proxy and image-backed runtimes")
+        assert "--alpha-config=/proxy/proxy.yaml" in containers["login"]["args"]
+        assert pod["serviceAccountName"] == "guest-inventory"
+        proxy = yaml.safe_load(configs["portal-proxy"]["proxy.yaml"])
+        upstream = proxy["upstreamConfig"]["upstreams"][0]
+        assert upstream["path"] == "/kubevirt/" and upstream["uri"] == "unix:///control/api.sock" and not upstream["proxyWebSockets"]
+        assert proxy["providers"][0]["oidcConfig"]["emailClaim"] == "sub"
+        assert next(h for h in proxy["injectRequestHeaders"] if h["name"] == "Cookie")["values"] == [{"secretSource":{"value":"ignored=1"}}]
+        assert {h["name"] for h in proxy["injectRequestHeaders"] if not h["preserveRequestValue"]} == {"Cookie", "X-Forwarded-Email"}
+        assert [v["projected"]["sources"][0]["serviceAccountToken"]["expirationSeconds"] for v in pod["volumes"] if "projected" in v] == [600]
+    else:
+        assert "serviceAccountName" not in pod and not any("projected" in v for v in pod["volumes"])
+    for volume, allowed in [("control", {"inventory", "login"}), ("kube", {"inventory"})]:
+        actual = {n for n,c in containers.items() if any(m["name"] == volume for m in c.get("volumeMounts", []))}
+        assert actual == (allowed if role == "portal" else set())
+print("PASS: scoped VM permissions, isolated socket and projected token, image-backed runtimes")

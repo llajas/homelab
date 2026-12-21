@@ -27,7 +27,6 @@ Kubernetes: `>=1.22.0-0`
 |------------|------|---------|
 | <https://bjw-s.github.io/helm-charts> | common | 1.5.1 |
 | <https://charts.bitnami.com/bitnami> | mariadb | 16.0.2 |
-| <https://charts.bitnami.com/bitnami> | postgresql | 14.0.5 |
 | <https://charts.bitnami.com/bitnami> | redis | 18.6.4 |
 
 ## Installing the Chart
@@ -79,11 +78,11 @@ helm install paperless-ngx gabe565/paperless-ngx -f values.yaml
 
 ## Custom configuration
 
-### Database Installation
+### Database
 
-Paperless-ngx supports PostgreSQL and MariaDB.
-This chart can install PostgreSQL or MariaDB and configure Paperless-ngx automatically.
-See each database section in [`values.yaml`](./values.yaml) for configuration examples.
+Paperless connects to `pg-paperless-rw.cnpg-paperless.svc.cluster.local` with
+`verify-full` TLS. The `paperless-cnpg` ExternalSecret supplies the password
+and pinned CA. Keep `paperless-secret` for application and Redis settings.
 
 ## Values
 
@@ -97,12 +96,11 @@ See each database section in [`values.yaml`](./values.yaml) for configuration ex
 | image.repository | string | `"ghcr.io/paperless-ngx/paperless-ngx"` | Image repository |
 | image.tag | string | `"2.11.6"` | Image tag |
 | ingress.main | object | See [values.yaml](./values.yaml) | Enable and configure ingress settings for the chart under this key. |
-| mariadb | object | See [values.yaml](./values.yaml) | Enable and configure mariadb database subchart under this key.    If enabled, the app's db envs will be set for you.    [[ref]](https://github.com/bitnami/charts/tree/main/bitnami/mariadb) |
+| mariadb | object | See [values.yaml](./values.yaml) | Enable and configure mariadb database subchart under this key.    This does not change the Paperless connection to CloudNativePG.    [[ref]](https://github.com/bitnami/charts/tree/main/bitnami/mariadb) |
 | persistence.consume | object | See [values.yaml](./values.yaml) | Configure consume volume settings for the chart under this key. |
 | persistence.data | object | See [values.yaml](./values.yaml) | Configure data volume settings for the chart under this key. |
 | persistence.export | object | See [values.yaml](./values.yaml) | Configure export volume settings for the chart under this key. |
 | persistence.media | object | See [values.yaml](./values.yaml) | Configure media volume settings for the chart under this key. |
-| postgresql | object | See [values.yaml](./values.yaml) | Enable and configure postgresql database subchart under this key.    If enabled, the app's db envs will be set for you.    [[ref]](https://github.com/bitnami/charts/tree/main/bitnami/postgresql) |
 | redis | object | See [values.yaml](./values.yaml) | Enable and configure redis subchart under this key.    If enabled, the app's Redis env will be set for you.    [[ref]](https://github.com/bitnami/charts/tree/main/bitnami/redis) |
 | service.main | object | See [values.yaml](./values.yaml) | Configures service settings for the chart. |
 

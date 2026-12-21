@@ -1,0 +1,29 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: keep-auth
+data:
+  AUTH_TYPE: OIDC
+  KEEP_OIDC_CLIENT_ID: keep
+  KEEP_OIDC_ISSUER: https://auth.lajas.tech/oauth2/openid/keep
+  KEEP_OIDC_SCOPES: openid email profile
+  KEEP_OIDC_TOKEN_TYPE: id_token
+  KEEP_OIDC_GROUPS_CLAIM: groups
+  KEEP_OIDC_ADMIN_ROLES: admin
+  PUSHER_DISABLED: 'true'
+  POSTHOG_DISABLED: 'true'
+  KEEP_NO_ANALYTICS: 'true'
+  SENTRY_DISABLED: 'true'
+{{- $items := dict "keep-session" "keep-session" "keep-alert-ingest" "keep-alert-ingest" "keep-kanidm-oidc" "homelab-kanidm-keep-oidc-client-secret" }}
+{{- if .Values.investigation }}
+{{- $_ := set $items "keep-investigator-trigger" "keep-investigator-trigger" }}
+{{- end }}
+{{- range $name, $title := $items }}
+---
+apiVersion: onepassword.com/v1
+kind: OnePasswordItem
+metadata:
+  name: {{ $name }}
+spec:
+  itemPath: vaults/z3emsr5qi5xqk33wthv5fpmfqa/items/{{ $title }}
+{{- end }}

@@ -10,30 +10,17 @@ env:
   {{- end }}
   {{- end }}
 
-  {{- if .Values.postgresql.enabled }}
-  {{- with .Values.postgresql }}
   PAPERLESS_DBENGINE: postgresql
-  PAPERLESS_DBHOST: {{ $.Release.Name }}-postgresql
-  PAPERLESS_DBNAME: {{ .auth.database }}
-  PAPERLESS_DBUSER: {{ default "postgres" .auth.username }}
+  PAPERLESS_DBHOST: pg-paperless-rw.cnpg-paperless.svc.cluster.local
+  PAPERLESS_DBNAME: paperless
+  PAPERLESS_DBUSER: paperless
   PAPERLESS_DBPASS:
-    secretKeyRef:
-      name: {{ $.Release.Name }}-postgresql
-      key: {{ if not .auth.password }}postgres-{{ end }}password
-  {{- end }}
-  {{- else if .Values.mariadb.enabled }}
-  {{- with .Values.mariadb}}
-  PAPERLESS_DBENGINE: mariadb
-  PAPERLESS_DBHOST: {{ $.Release.Name }}-mariadb
-  PAPERLESS_DBNAME: {{ .auth.database }}
-  PAPERLESS_DBUSER: {{ .auth.username }}
-  PAPERLESS_DBPASS:
-    secretKeyRef:
-      name: {{ $.Release.Name }}-mariadb
-      key: mariadb-password
-  {{- end }}
-  {{- end }}
-
+    secretKeyRef: {name: paperless-cnpg, key: password}
+  PAPERLESS_DBSSLMODE: verify-full
+  PAPERLESS_DBSSLROOTCERT: /etc/paperless-db/ca.crt
+  # The startup check uses pg_isready, not Django's settings.
+  PGSSLMODE: verify-full
+  PGSSLROOTCERT: /etc/paperless-db/ca.crt
   {{- if .Values.redis.enabled }}
   {{- with .Values.redis }}
   A_REDIS_PASSWORD:
@@ -43,7 +30,24 @@ env:
   PAPERLESS_REDIS: redis://{{ .auth.username }}:$(A_REDIS_PASSWORD)@{{ $.Release.Name }}-redis-master
   {{- end }}
   {{- end }}
+
+podLabels:
+  cnpg-client: pg-paperless
+persistence:
+  db-ca:
+    enabled: true
+    type: secret
+    name: paperless-cnpg
+    items:
+      - {key: ca.crt, path: ca.crt}
+    mountPath: /etc/paperless-db
+    readOnly: true
 {{- end -}}
+{{- range $key, $_ := .Values.env }}
+  {{- if or (hasPrefix "PAPERLESS_DB" $key) (hasPrefix "PGSSL" $key) }}
+    {{- fail "remove conflicting database environment overrides" }}
+  {{- end }}
+{{- end }}
 {{- $_ := merge .Values (include "healthchecks.harcodedValues" . | fromYaml) -}}
 
 {{/* Render the templates */}}

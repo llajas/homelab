@@ -32,8 +32,9 @@ spec:
           env:
             - name: TZ
               value: America/Chicago
-            - name: CRON_SCHEDULE
-              value: {{ .Values.recyclarr.schedule | quote }}
+            # v9 syncs at local midnight by default. Only the in-pod CLI needs the API.
+            - name: ASPNETCORE_URLS
+              value: http://127.0.0.1:7982
             - name: SONARR_BASE_URL
               value: {{ .Values.recyclarr.sonarrUrl | quote }}
             - name: RADARR_BASE_URL

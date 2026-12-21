@@ -1,3 +1,4 @@
+keepMirror: false
 cloudnative-pg:
   fullnameOverride: cnpg-operator
   replicaCount: 2
@@ -9,7 +10,7 @@ cloudnative-pg:
     clusterWide: false
     data:
       # Discover CNPG-I plugin Services in the operator namespace as well.
-      WATCH_NAMESPACE: cnpg-keep,cnpg-atuin,cnpg-system,cnpg-planka,cnpg-guacamole
+      WATCH_NAMESPACE: cnpg-paperless,cnpg-keycloak,cnpg-keep,cnpg-atuin,cnpg-system,cnpg-planka,cnpg-guacamole,cnpg-tenant-01
   resources:
     requests: {cpu: 100m, memory: 256Mi}
   podDisruptionBudget:
@@ -44,7 +45,7 @@ plugin-barman-cloud:
   rbac:
     create: false # One Role per database namespace, not a ClusterRole.
   additionalEnv:
-    - {name: WATCH_NAMESPACE, value: "cnpg-keep,cnpg-atuin,cnpg-planka,cnpg-guacamole"}
+    - {name: WATCH_NAMESPACE, value: "cnpg-paperless,cnpg-keycloak,cnpg-keep,cnpg-atuin,cnpg-planka,cnpg-guacamole,cnpg-tenant-01"}
   resources:
     requests: {cpu: 50m, memory: 128Mi}
   affinity:
@@ -69,6 +70,14 @@ observability:
       name: pg-atuin
       instances: 3
       backups: true
+    - namespace: cnpg-paperless
+      name: pg-paperless
+      instances: 3
+      backups: true
+    - namespace: cnpg-keycloak
+      name: pg-keycloak
+      instances: 3
+      backups: true
     - namespace: cnpg-planka
       name: pg-planka
       instances: 3
@@ -80,4 +89,8 @@ observability:
     - namespace: cnpg-keep
       name: pg-keep
       instances: 3
-      backups: false
+      backups: true
+    - namespace: cnpg-tenant-01
+      name: pg-01
+      instances: 3
+      backups: true

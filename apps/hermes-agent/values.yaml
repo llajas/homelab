@@ -1,7 +1,9 @@
 hermes-agent:
+  podLabels:
+    obsidian-client: obsidian
   image:
     repository: registry.lajas.tech/hermes-agent-runtime
-    tag: "0.0.65@sha256:6f020c1ac22f4c93b78b8e2f54173245cb4c522e30d2c87ed7033de9b0a43e61"
+    tag: "0.0.66@sha256:b74bb1193601326c399cf99c8d778040466eb7be115e3e3b867534697428d481"
   fullnameOverride: hermes-agent
   resources:
     requests:
@@ -14,6 +16,19 @@ hermes-agent:
     kanban:
       max_in_progress: 3
     mcp_servers:
+      obsidian:
+        url: https://mcp.obsidian.svc.cluster.local:8443/mcp
+        protocol: legacy
+        ssl_verify: /run/obsidian/server.crt
+        strict_redirect_headers: true
+        headers:
+          Authorization: "Bearer ${OBSIDIAN_MCP_CALLER}"
+        trust: untrusted
+        sampling: {enabled: false}
+        tools:
+          resources: false
+          prompts: false
+          include: [vault_read, vault_get_document_map, search_simple, tag_list, active_file_get_path]
       grafana:
         url: http://mcp-grafana.mcp-grafana.svc:8000/mcp
         headers:
@@ -77,6 +92,8 @@ hermes-agent:
     - secretRef:
         name: hermes-agent-secrets
   extraVolumes:
+    - name: obsidian-trust
+      configMap: {name: obsidian-trust}
     - name: unraid-client
       secret:
         secretName: mcp-unraid-client
@@ -86,10 +103,16 @@ hermes-agent:
           - {key: CLIENT_CERT, path: client.crt}
           - {key: CLIENT_KEY, path: client.key}
   extraVolumeMounts:
+    - name: obsidian-trust
+      mountPath: /run/obsidian
+      readOnly: true
     - name: unraid-client
       mountPath: /run/unraid
       readOnly: true
   extraEnv:
+    - name: OBSIDIAN_MCP_CALLER
+      valueFrom:
+        secretKeyRef: {name: obsidian-mcp-caller, key: password}
     - name: UNRAID_MCP_BEARER_TOKEN
       valueFrom:
         secretKeyRef:
@@ -111,6 +134,40 @@ hermes-agent:
           name: hermes-agent-oidc-client-id
           key: client_id
   extraResources:
+    - apiVersion: onepassword.com/v1
+      kind: OnePasswordItem
+      metadata:
+        name: obsidian-mcp-caller
+        namespace: "{{ .Release.Namespace }}"
+      spec:
+        itemPath: vaults/z3emsr5qi5xqk33wthv5fpmfqa/items/homelab-obsidian-mcp-caller
+    # Public leaf only. Refresh this pin at cert-manager renewal before restarting the bridge.
+    - apiVersion: v1
+      kind: ConfigMap
+      metadata:
+        name: obsidian-trust
+        namespace: "{{ .Release.Namespace }}"
+      data:
+        server.crt: |
+          -----BEGIN CERTIFICATE-----
+          MIIC/zCCAeegAwIBAgIUBKR6Uzgf/PDF8Dxe7aXVjJv3OL8wDQYJKoZIhvcNAQEL
+          BQAwEzERMA8GA1UEChMIb2JzaWRpYW4wHhcNMjYxMjE5MDg1MjM5WhcNMjcwMzE5
+          MDg1MjM5WjATMREwDwYDVQQKEwhvYnNpZGlhbjCCASIwDQYJKoZIhvcNAQEBBQAD
+          ggEPADCCAQoCggEBAKnBEJ+jnQJjmPvOLybsFVARqSg06ejwIotKgzX8QOPx38os
+          ZRnSLiqwh2oNMT4sQdhgOPXHnmfnP1Acy5nZnBO8b1ghpIyyXdKaBmGIolMrnAgP
+          j600JDIy43kbdhtCiQmaSVU2RrkD6Qk0byblFAs+KHADq7FWhM04gusicJfJGGHS
+          VmKGR3GkVnwzw0tKSvFymfaoLgxbo/pyH1fYhEWt2uy3NC3BBq3WPJWUwTvILFOJ
+          /WlAe4DWccuhVrTYdHYLkQV1J4ILfPNTFGG159WdnpSPb08aTnhudznuM8sMgDo0
+          7ptU8Okj8Pm818IC1zcm26ERPAy1uEykZAl4JrMCAwEAAaNLMEkwDgYDVR0PAQH/
+          BAQDAgWgMAwGA1UdEwEB/wQCMAAwKQYDVR0RBCIwIIIebWNwLm9ic2lkaWFuLnN2
+          Yy5jbHVzdGVyLmxvY2FsMA0GCSqGSIb3DQEBCwUAA4IBAQCTV5KvEuzJx2OjqC0G
+          3SUfQyIEgR/Hz5zOOYyTECBnNhpfWMfMRmcDAvUMnd4yhVuUvThiRR+umPl7paRI
+          zmnSZB8KUYj4Nq78r+5quE9XOT+nIPf/wYnkvXIingWWG2cJ9TzioM5Of6RManCM
+          ei9z/9CcP1QjU08cef5UzaoaP6rCPEQucYf8k/ohwVixppoQYI72GLqREQD46QRn
+          F1Ye6npldNNCZ9YGAYGHMUptz6qjzp6PlTRGr9Qmtre/p60O77LVfGO6NVmpMKGv
+          UBRGAdZWU99T3OZf15lpfRO5uXSTICvvqWJrX8kgFJ2gZUF/nCHG72FQENTYfMf0
+          GZWw
+          -----END CERTIFICATE-----
     - apiVersion: onepassword.com/v1
       kind: OnePasswordItem
       metadata:
@@ -199,6 +256,11 @@ hermes-agent:
                   - port: "9119"
                     protocol: TCP
         egress:
+          - toEndpoints:
+              - matchLabels:
+                  k8s:io.kubernetes.pod.namespace: obsidian
+                  k8s:app: obsidian-desktop
+            toPorts: [{ports: [{port: "8443", protocol: TCP}]}]
           - toCIDR:
               - 10.33.0.5/32
             toPorts:

@@ -3,7 +3,7 @@
 set -eu
 : "${CI_PIPELINE_FILES:?missing PR change list; check the Woodpecker file limit}"
 yq -en 'strenv(CI_PIPELINE_FILES) | from_json | (tag == "!!seq" and length > 0 and all_c(tag == "!!str"))' >/dev/null
-charts=$(yq -rn 'strenv(CI_PIPELINE_FILES) | from_json | map(select(test("^(ai|apps|bootstrap|platform|system)/[a-z0-9-]+/|^charts/obsidian/")) | split("/") | .[0]+"/"+.[1]) | unique | .[]')
+charts=$(yq -rn 'strenv(CI_PIPELINE_FILES) | from_json | map(select(test("^(ai|apps|bootstrap|platform|system)/[a-z0-9-]+/|^charts/(obsidian|external-dns-unifi)/")) | split("/") | .[0]+"/"+.[1]) | unique | .[]')
 work=$(mktemp -d)
 trap 'rm -rf "$work"' EXIT
 for chart in $charts; do

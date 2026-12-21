@@ -7,4 +7,41 @@ data:
 {{ required "missing CNPG CA" (.Files.Get "files/pg-guacamole-ca.crt") | indent 4 }}
   bootstrap.sql: |
 {{ .Files.Get "files/bootstrap.sql" | indent 4 }}
+---
+apiVersion: v1
+kind: ServiceAccount
+metadata: {name: guest-inventory}
+automountServiceAccountToken: false
+---
+apiVersion: v1
+kind: ConfigMap
+metadata: {name: portal-proxy}
+data:
+  proxy.yaml: |
+    server: {bindAddress: '0.0.0.0:4180'}
+    providers:
+      - id: kanidm
+        provider: oidc
+        name: Kanidm
+        clientID: {{ .Release.Name | quote }}
+        clientSecretFile: /identity/client
+        scope: openid profile email
+        code_challenge_method: S256
+        oidcConfig:
+          issuerURL: https://auth.lajas.tech/oauth2/openid/{{ .Release.Name }}
+          emailClaim: sub
+          enabledSigningAlgs: [ES256]
+          insecureSkipNonce: false
+    injectRequestHeaders:
+      - name: X-Forwarded-Email
+        preserveRequestValue: false
+        values: [{claimSource: {claim: email}}]
+      # Replace cookies after authentication so web cannot replay them.
+      - name: Cookie
+        preserveRequestValue: false
+        values: [{secretSource: {value: "ignored=1"}}]
+    upstreamConfig:
+      upstreams:
+        - {id: inventory, path: /kubevirt/, uri: 'unix:///control/api.sock', proxyWebSockets: false, passHostHeader: true}
+        - {id: web, path: /, uri: 'http://127.0.0.1:8080/', proxyWebSockets: true, passHostHeader: true}
 {{- end }}

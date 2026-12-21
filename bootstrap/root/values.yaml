@@ -5,6 +5,35 @@ stacks:
   - name: bootstrap
     namespace: argocd  # Override default value
   - name: system
+    # Keep release identities under the same ApplicationSet during the handoff.
+    externalDNS:
+      external-dns:
+        path: system/external-dns
+        values:
+          provider: cloudflare
+          interval: 5m
+          txtOwnerId: homelab
+      ednsp-1:
+        path: system/ednsp-1
+        installCRDs: true
+        piholeServer: http://pihole-web.pihole.svc.cluster.local
+        values: &pihole
+          provider: pihole
+          interval: 24h
+          registry: noop
+      ednsp-2:
+        path: system/ednsp-2
+        piholeServer: http://10.0.0.3
+        values: *pihole
+      external-dns-unifi:
+        path: charts/external-dns-unifi
+        manual: true  # Auto-sync and provider selection are independent.
+        values:
+          interval: 5m
+          txtOwnerId: homelab-unifi
+          domainFilters: [lajas.tech]
+          excludeDomains: [vm.lajas.tech]  # Forward Domain owned by unifi-sdn
+          provider: {name: inmemory}  # A webhook can write even with --dry-run.
   - name: platform
   - name: apps
   - name: ai

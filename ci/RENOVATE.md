@@ -14,7 +14,10 @@ Woodpecker runs the same check for changed stack charts and `charts/obsidian`, u
 On bot configuration changes CI also validates the global config extracted from Helm values. The two internal HTTPS origins belong in the trusted CronJob config, not repository policy. For a credential-free NVIDIA lookup in a disposable checkout, use the deployed Renovate image:
 
 ```sh
-LOG_LEVEL=debug renovate --platform=local --dry-run=lookup --include-paths=system/gpu-operator/values.yaml
+LOG_LEVEL=debug renovate --platform=local --dry-run=lookup --include-paths=system/gpu-operator/values.yaml,system/gpu-operator/test/validate-render.py
+python3 -I system/gpu-operator/test/validate-render.py system/gpu-operator
 ```
+
+When a Toolkit update exists, expect both `nvcr.io/nvidia/k8s/container-toolkit` pins on one branch. The regex manager mirrors `config:recommended` exclusions except for `test/validate-render.py`; only the GPU validator matches the rule. Woodpecker runs the second command (requires PyYAML) on GPU chart, Renovate policy or workflow changes. If the pins differ, fix the missing edit in the same PR; do not relax the assertion.
 
 Check for `nvcr.io/nvidia/` lookups, not bare Docker Hub names. The operator assembles some tags with an OS suffix; a successful lookup does not approve an operand version. Review the next scheduled run and dashboard for lookup/migration warnings and branch names. To roll back, revert the policy PR through review, then check the synced CronJob config and next run. Reverting does not undo separately merged upgrades.

@@ -9,9 +9,9 @@ Paperless-ngx
 {{- define "custom.custom.configuration" -}}
 {{ template "custom.custom.configuration.header" . }}
 
-### Database Installation
+### Database
 
-Paperless-ngx supports PostgreSQL and MariaDB.
-This chart can install PostgreSQL or MariaDB and configure Paperless-ngx automatically.
-See each database section in [`values.yaml`](./values.yaml) for configuration examples.
+Paperless connects to `pg-paperless-rw.cnpg-paperless.svc.cluster.local` with
+`verify-full` TLS. The `paperless-cnpg` ExternalSecret supplies the password
+and pinned CA. Keep `paperless-secret` for application and Redis settings.
 {{- end -}}
