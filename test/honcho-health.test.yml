@@ -1,0 +1,41 @@
+rule_files: [rules.yml]
+evaluation_interval: 1m
+tests:
+  - interval: 1m
+    input_series:
+      - series: 'kube_deployment_status_replicas_available{namespace="honcho",deployment="honcho-api"}'
+        values: '0 0 0 0 1'
+    alert_rule_test:
+      - {eval_time: 2m, alertname: HonchoApiUnavailable, exp_alerts: []}
+      - eval_time: 3m
+        alertname: HonchoApiUnavailable
+        exp_alerts:
+          - exp_labels: {service: honcho, namespace: grafana, source_namespace: honcho, severity: critical}
+            exp_annotations: {summary: 'Honcho API has no available replica or readiness telemetry for 3m.'}
+      - {eval_time: 4m, alertname: HonchoApiUnavailable, exp_alerts: []}
+  - interval: 1m
+    input_series:
+      - series: 'kube_deployment_status_replicas_available{namespace="other",deployment="honcho-api"}'
+        values: '1+0x4'
+    alert_rule_test:
+      - eval_time: 4m
+        alertname: HonchoApiUnavailable
+        exp_alerts:
+          - exp_labels: {service: honcho, namespace: grafana, source_namespace: honcho, severity: critical}
+            exp_annotations: {summary: 'Honcho API has no available replica or readiness telemetry for 3m.'}
+  - interval: 1m
+    input_series:
+      - series: 'kube_pod_container_status_last_terminated_timestamp{namespace="open-webui",pod="open-webui-ollama-a",container="ollama",uid="a"}'
+        values: '60+0x12'
+      - series: 'kube_pod_container_status_last_terminated_reason{namespace="open-webui",pod="open-webui-ollama-a",container="ollama",uid="a",reason="OOMKilled"}'
+        values: '1+0x12'
+      - series: 'kube_pod_container_status_last_terminated_timestamp{namespace="open-webui",pod="open-webui-ollama-b",container="ollama",uid="b"}'
+        values: '600+0x12'
+    alert_rule_test:
+      - {eval_time: 0m, alertname: HonchoOllamaOOM, exp_alerts: []}
+      - eval_time: 2m
+        alertname: HonchoOllamaOOM
+        exp_alerts:
+          - exp_labels: {service: honcho, namespace: grafana, source_namespace: open-webui, severity: warning}
+            exp_annotations: {summary: 'Shared Ollama container was OOMKilled within 10m. Check RAM and inference latency.'}
+      - {eval_time: 11m, alertname: HonchoOllamaOOM, exp_alerts: []}

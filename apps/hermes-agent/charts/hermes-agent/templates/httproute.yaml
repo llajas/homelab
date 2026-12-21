@@ -35,10 +35,10 @@ spec:
       backendRefs:
         {{- range .backendRefs }}
         - name: {{ .name | default (include "hermes-agent.fullname" $) }}
+          group: ""
+          kind: Service
           port: {{ .port }}
-        {{- with .weight }}
-          weight: {{ . }}
-        {{- end }}
+          weight: {{ if hasKey . "weight" }}{{ .weight }}{{ else }}1{{ end }}
         {{- end }}
     {{- end }}
   {{- end }}

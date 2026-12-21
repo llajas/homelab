@@ -1,0 +1,13 @@
+{{- if and .Values.orchestrator.enabled .Values.orchestrator.enableGrafanaDashboard (ne .Release.Namespace "monitoring-system") }}
+# Grafana watches monitoring-system only. Reuse the orchestrator's dashboard source.
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: {{ .Release.Name }}-playback-dashboard
+  namespace: monitoring-system
+  labels:
+    grafana_dashboard: "1"
+data:
+  clusterplex.json: |-
+    {{- tpl (.Files.Get "files/orchestrator-grafana-dashboard.json") . | nindent 4 }}
+{{- end }}

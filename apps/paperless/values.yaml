@@ -11,7 +11,7 @@ image:
   # -- Image pull policy
   pullPolicy: IfNotPresent
   # -- Image tag
-  tag: "2.20"
+  tag: "3.6.2@sha256:c73251886e7a45378371a3995a8dd29868e2e0473b02caf8c1da40f24df52628"
 
 # -- Environment variables [[ref]](https://docs.paperless-ngx.com/configuration/)
 # @default -- See [values.yaml](./values.yaml)
@@ -22,7 +22,14 @@ env:
   PAPERLESS_PORT: 8000
   PAPERLESS_ADMIN_USER: root
   PAPERLESS_URL: https://paperless.lajas.tech
-  PAPERLESS_CONSUMER_POLLING: 10
+  PAPERLESS_CONSUMER_POLLING_INTERVAL: 10
+  # Generated once on the data PVC, mode 0600, owned by UID 1000.
+  PAPERLESS_SECRET_KEY_FILE: /usr/src/paperless/data/.django-secret-key
+
+probes:
+  startup:
+    spec:
+      failureThreshold: 120
 
 envFrom:
   - secretRef:
@@ -95,28 +102,8 @@ persistence:
     driver: "smb.csi.k8s.io"
     secretName: cifs.creds.smb
 
-# -- Enable and configure postgresql database subchart under this key.
-#    If enabled, the app's db envs will be set for you.
-#    [[ref]](https://github.com/bitnami/charts/tree/main/bitnami/postgresql)
-# @default -- See [values.yaml](./values.yaml)
-postgresql:
-  enabled: true
-  auth:
-    database: paperless
-    #postgresPassword: changeme
-    existingSecret: paperless-secret
-    existingSecretPasswordKey: postgres-password
-  primary:
-    persistence:
-      enabled: true
-      storageClass: ""
-      size: 8Gi
-  image:
-    repository: bitnamilegacy/postgresql
-    tag: 16.2.0-debian-11-r1
-
 # -- Enable and configure mariadb database subchart under this key.
-#    If enabled, the app's db envs will be set for you.
+#    This does not change the Paperless connection to CloudNativePG.
 #    [[ref]](https://github.com/bitnami/charts/tree/main/bitnami/mariadb)
 # @default -- See [values.yaml](./values.yaml)
 mariadb:
@@ -148,12 +135,15 @@ redis:
   master:
     persistence:
       enabled: true
+      size: 2Gi
     resources:
       limits:
         memory: 1Gi
       requests:
         memory: 512Mi
   replica:
+    persistence:
+      size: 2Gi
     replicaCount: 3
     resources:
       limits:
@@ -173,9 +163,6 @@ opSecrets:
   redis:
     item: "k4k4iiq2soj5bjxtya35c3bxx4"
     secretName: "paperless-redis"
-  postgres:
-    item: "k4k4iiq2soj5bjxtya35c3bxx4"
-    secretName: "paperless-postgresql"
   paperless:
     item: "k4k4iiq2soj5bjxtya35c3bxx4"
     secretName: "paperless-secret"

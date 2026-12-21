@@ -1,0 +1,11 @@
+# Direct Windows host certificates
+
+Use `mstsc /v:sector-nu.home.lajas.tech` or `mstsc /v:aku.home.lajas.tech` after listener deployment. Pi-hole forwards home.lajas.tech to UniFi. A DNS search suffix does not make a bare name valid for TLS. Public CAs cannot issue bare names; do not connect by IP either. The separate `<host>.lajas.tech` HTTPS names terminate on vibepollo-access, not Windows. Keep those keys, upstream pins and Moonlight pairing identities separate.
+
+## Add a machine
+
+1. Confirm the trusted LAN reservation and `Resolve-DnsName <host>.home.lajas.tech` point directly to the intended PC. Use a unique lowercase DNS label. Names are public in Certificate Transparency; Cloudflare DNS-01 only needs temporary public TXT records. Do not add public address records, routes or port forwards.
+2. Copy sector-nu.yaml to `<host>.yaml`, replacing all three occurrences of sector-nu. Commit to master; the platform ApplicationSet syncs this directory. No controller changes. Check `kubectl -n gaming-certs wait --for=condition=Ready certificate/<host> --timeout=10m` and `kubectl -n gaming-certs get certificate/<host> -o jsonpath='{.status.renewalTime}'`. For pending challenges check public authoritative TXT separately from split DNS.
+3. Enroll only this host in delivery. Restrict the delivery identity to get on Secret `gaming-certs/<host>-tls` by resourceNames, no list/watch, pod creation or issuer credentials. Read one Secret version over authenticated TLS. Decode `tls.crt` (PEM leaf then intermediates) and `tls.key` (unencrypted RSA PKCS#8 PEM) in protected memory. Never log or commit either payload. Package together as password-protected PFX locally for Windows if needed. Require a matching key, exact DNS SAN, current validity, Server Authentication and chain to an independently trusted public root (current Windows root store); send intermediates, never trust a supplied root. Do not require ca.crt.
+
+[cert-manager Certificate](https://cert-manager.io/docs/usage/certificate/) renews with 33% of actual lifetime remaining and replaces the key each issuance. Delivery must reconcile fingerprint changes on reconnect and keep the previous working binding on failure. Removing the manifest stops renewal; revoke access and check for retained Secrets separately.

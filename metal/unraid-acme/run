@@ -1,0 +1,46 @@
+#!/bin/bash
+set -euo pipefail
+umask 077
+case ${1:-} in staging|issue|apply|verify) ;; *) exit 64;; esac
+p=/boot/.unraid-acme
+bundle=/boot/config/ssl/certs/unraid_unraid_bundle.pem
+names=(unraid.mgmt.lajas.tech unraid.lajas.tech pkmn-box.johto.lajas.tech nas-01.storage.lajas.tech)
+ips=(10.33.0.5 10.33.0.5 10.137.0.155 10.8.0.8)
+cd "$p"
+[[ $(stat -c %u:%a .) == 0:700 && $(stat -c %u:%a cf.ini) == 0:600 ]]
+exec 9>/run/unraid-acme.lock
+flock -n 9
+source ./deploy
+reload(){ nginx -t && nginx -s reload && sleep 2; }
+check(){
+    local i n ip
+    for i in "${!names[@]}"; do
+        n=${names[i]}; ip=${ips[i]}
+        [[ $(curl --noproxy "*" -fsS --max-time 6 --resolve "$n:443:$ip" -o /dev/null -w "%{http_code}" "https://$n/login") == 200 ]] || return 1
+        timeout 6 openssl s_client -connect "$ip:443" -servername "$n" </dev/null 2>/dev/null | openssl x509 | cmp -s - <(openssl x509 -in "$1") || return 1
+    done
+}
+if [[ $1 == verify ]]; then check "$bundle"; exit; fi
+if [[ $1 == apply ]]; then fromdos < /boot/config/ident.cfg | grep -qxF USE_SSL=\"yes\"; test -s state.tar; fi
+d=$(mktemp -d /run/unraid-acme.XXXXXXXX)
+trap "rm -rf -- $d" EXIT
+mkdir "$d/le"
+args=()
+if [[ $1 == staging ]]; then args+=(--dry-run); elif [[ -f state.tar ]]; then tar -xf state.tar -C "$d/le"; fi
+for n in "${names[@]}"; do args+=(-d "$n"); done
+img=certbot/dns-cloudflare@sha256:bdc6f1fc86e60a534cafb5720b507b1534445662b900e8265a1fb293bd5d97fc
+docker run --rm --pull=never --read-only --cap-drop ALL --security-opt no-new-privileges \
+    --tmpfs /tmp --tmpfs /var/lib/letsencrypt --tmpfs /var/log/letsencrypt \
+    -v "$d/le:/etc/letsencrypt" -v "$p/cf.ini:/cf.ini:ro" "$img" certonly \
+    --cert-name unraid --keep-until-expiring --non-interactive --agree-tos --register-unsafely-without-email \
+    --dns-cloudflare --dns-cloudflare-credentials /cf.ini "${args[@]}"
+if [[ $1 == staging ]]; then exit 0; fi
+(cd "$d/le/live/unraid"; validate "${names[@]}"; rm leaf.pub; cat fullchain.pem privkey.pem > "$d/candidate")
+if ! cmp -s "$d/candidate" candidate.pem || [[ ! -s state.tar ]]; then
+    tar -cf "$d/state.tar" -C "$d/le" .
+    replace "$d/state.tar" state.tar
+    replace "$d/candidate" candidate.pem
+fi
+if [[ $1 == issue ]]; then openssl x509 -in candidate.pem -noout -issuer -dates -ext subjectAltName; exit 0; fi
+publish candidate.pem "$bundle"
+check "$bundle"

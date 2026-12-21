@@ -1,0 +1,42 @@
+external-dns:
+  provider:
+    name: webhook
+    webhook:
+      image:
+        repository: ghcr.io/home-operations/external-dns-unifi-webhook
+        tag: 0.11.0@sha256:663442f116d7b45546782bdf7ace50d05ac15cc630c7236d443d69593845e992
+      securityContext:
+        allowPrivilegeEscalation: false
+        readOnlyRootFilesystem: true
+        runAsNonRoot: true
+        runAsUser: 65532
+        capabilities:
+          drop: [ALL]
+      env:
+        - name: UNIFI_HOST
+          value: https://unifi-atx.lajas.tech
+        - name: UNIFI_API_KEY
+          valueFrom:
+            secretKeyRef:
+              name: external-dns-unifi
+              key: UNIFI_API_KEY
+      extraVolumeMounts:
+        - name: controller-hosts
+          mountPath: /etc/hosts
+          subPath: hosts
+          readOnly: true
+      readinessProbe:
+        httpGet:
+          path: /readyz
+          port: http-webhook
+  extraVolumes:
+    - name: controller-hosts
+      configMap:
+        name: controller-hosts
+  sources: [service, ingress, gateway-httproute, gateway-grpcroute, gateway-tcproute]
+  annotationFilter: external-dns.alpha.kubernetes.io/target notin (homelab-tunnel.lajas.tech),external-dns.kubernetes.io/target notin (homelab-tunnel.lajas.tech)
+  managedRecordTypes: [A]
+  registry: txt
+  txtPrefix: k8s.unifi.%{record_type}-
+  policy: upsert-only
+  extraArgs: [--dry-run]

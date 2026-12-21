@@ -8,6 +8,8 @@ metadata:
 spec:
   parentRefs:
   - name: public-gateway
+    group: gateway.networking.k8s.io
+    kind: Gateway
     namespace: kube-system
     sectionName: https
   hostnames:
@@ -19,4 +21,7 @@ spec:
         value: /
     backendRefs:
     - name: speedtest-openspeedtest
+      group: ""
+      kind: Service
+      weight: 1
       port: 3000

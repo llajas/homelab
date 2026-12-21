@@ -42,11 +42,24 @@ spec:
                 items:
                   - key: tls.crt
                     path: ca.crt
+            - name: mac-client-ca
+              secret:
+                secretName: openshell-mac-client-ca
+                items:
+                  - key: tls.crt
+                    path: ca.crt
           extraVolumeMounts:
             - name: private-oidc-ca
               mountPath: /etc/openshell-oidc-ca
               readOnly: true
+            - name: mac-client-ca
+              mountPath: /etc/openshell-mac-ca
+              readOnly: true
           extraEnv:
+            - name: OPENSHELL_TLS_CLIENT_CA
+              value: /etc/openshell-mac-ca/ca.crt
+            - name: OPENSHELL_ENABLE_MTLS_AUTH
+              value: "true"
             - name: OPENSHELL_OIDC_AUDIENCE
               valueFrom:
                 secretKeyRef:
@@ -58,6 +71,7 @@ spec:
               namespace: openshell-credentials
               createNamespace: true
           tls:
+            # Keep chart peer PKI out of client trust; use only the Mac CA above.
             enableMtls: false
             clientCaSecretName: ""
         gatewayConfig:

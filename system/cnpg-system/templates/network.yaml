@@ -1,0 +1,57 @@
+apiVersion: cilium.io/v2
+kind: CiliumNetworkPolicy
+metadata:
+  name: cnpg-operator
+  annotations:
+    argocd.argoproj.io/sync-wave: "-1"
+spec:
+  endpointSelector:
+    matchLabels: {app.kubernetes.io/name: cloudnative-pg}
+  ingress:
+    - fromEntities: [kube-apiserver, host, remote-node]
+      toPorts:
+        - ports: [{port: "9443", protocol: TCP}]
+    - fromEndpoints:
+        - matchLabels:
+            k8s:io.kubernetes.pod.namespace: monitoring-system
+            app.kubernetes.io/name: prometheus
+      toPorts:
+        - ports: [{port: "8080", protocol: TCP}]
+  egress:
+    - toEntities: [kube-apiserver]
+      toPorts:
+        - ports: [{port: "6443", protocol: TCP}, {port: "443", protocol: TCP}]
+    - toEndpoints:
+        - matchLabels:
+            k8s:io.kubernetes.pod.namespace: kube-system
+            k8s-app: kube-dns
+      toPorts:
+        - ports: [{port: "53", protocol: ANY}]
+    - toEndpoints:
+        - matchLabels:
+            k8s:io.kubernetes.pod.namespace: cnpg-atuin
+            cnpg.io/cluster: pg-atuin
+        - matchLabels:
+            k8s:io.kubernetes.pod.namespace: cnpg-paperless
+            cnpg.io/cluster: pg-paperless
+        - matchLabels:
+            k8s:io.kubernetes.pod.namespace: cnpg-keycloak
+            cnpg.io/cluster: pg-keycloak
+        - matchLabels:
+            k8s:io.kubernetes.pod.namespace: cnpg-keep
+            cnpg.io/cluster: pg-keep
+        - matchLabels:
+            k8s:io.kubernetes.pod.namespace: cnpg-planka
+            cnpg.io/cluster: pg-planka
+        - matchLabels:
+            k8s:io.kubernetes.pod.namespace: cnpg-guacamole
+            cnpg.io/cluster: pg-guacamole
+        - matchLabels:
+            k8s:io.kubernetes.pod.namespace: cnpg-tenant-01
+            cnpg.io/cluster: pg-01
+      toPorts:
+        - ports: [{port: "8000", protocol: TCP}, {port: "5432", protocol: TCP}]
+    - toEndpoints:
+        - matchLabels: {app.kubernetes.io/name: plugin-barman-cloud}
+      toPorts:
+        - ports: [{port: "9090", protocol: TCP}]

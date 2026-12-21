@@ -1,0 +1,39 @@
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata:
+  name: guacamole-cnpg-reader
+rules:
+  - apiGroups: [""]
+    resources: [secrets]
+    resourceNames: [pg-guacamole-app]
+    verbs: [get]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  name: guacamole-cnpg-reader
+subjects:
+  - kind: ServiceAccount
+    name: guacamole-cnpg-reader
+    namespace: guacamole
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: Role
+  name: guacamole-cnpg-reader
+---
+apiVersion: cilium.io/v2
+kind: CiliumNetworkPolicy
+metadata:
+  name: guacamole-cnpg
+spec:
+  endpointSelector:
+    matchLabels:
+      cnpg.io/cluster: pg-guacamole
+      cnpg.io/instanceRole: primary
+  ingress:
+    - fromEndpoints:
+        - matchLabels:
+            k8s:io.kubernetes.pod.namespace: guacamole
+            app: guacamole-portal
+      toPorts:
+        - ports: [{port: "5432", protocol: TCP}]

@@ -1,0 +1,32 @@
+{{- if and .Values.orchestrator.enabled .Values.orchestrator.prometheusServiceMonitor.enabled }}
+# The operator enforces namespace=grafana and resolves only the credential key
+# locally. Never replicate Grafana's composite admin Secret into another namespace.
+apiVersion: monitoring.coreos.com/v1alpha1
+kind: AlertmanagerConfig
+metadata:
+  name: clusterplex-discord
+  namespace: grafana
+spec:
+  route:
+    receiver: discord-infrastructure
+    groupBy: [service, alertname]
+    groupWait: 30s
+    groupInterval: 1m
+    repeatInterval: 12h
+    matchers:
+      - name: service
+        matchType: '='
+        value: clusterplex
+      - name: alertname
+        matchType: '=~'
+        value: '^(ClusterPlexNoWorkers|ClusterPlexJobFailures|PlexSustainedBuffering|PlexConnectivityLost|TautulliCollectorFailed|TautulliLibraryStale|ClusterPlexWorkerStatsStale|ClusterPlexReleaseStalled|ClusterPlexReleaseFailed)$'
+  receivers:
+    - name: discord-infrastructure
+      discordConfigs:
+        - apiURL:
+            name: grafana-onepassword
+            key: credential
+          sendResolved: true
+          title: '{{ `{{ .Status | toUpper }} · Plex · {{ .CommonLabels.alertname }}` }}'
+          message: '{{ `{{ .CommonAnnotations.summary }}` }}'
+{{- end }}

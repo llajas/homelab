@@ -1,0 +1,78 @@
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: default-deny
+  annotations: {argocd.argoproj.io/sync-wave: '-2'}
+spec:
+  podSelector: {}
+  policyTypes: [Ingress, Egress]
+{{- if .Values.browser.enabled }}
+---
+apiVersion: cilium.io/v2
+kind: CiliumNetworkPolicy
+metadata:
+  name: login
+  annotations: {argocd.argoproj.io/sync-wave: '-1'}
+spec:
+  endpointSelector: {matchLabels: {app: obsidian-login}}
+  ingress:
+    - fromEntities: [ingress]
+      toPorts: [{ports: [{port: '4180', protocol: TCP}]}]
+  egress:
+    - toEndpoints:
+        - matchLabels:
+            k8s:io.kubernetes.pod.namespace: kube-system
+            k8s:k8s-app: kube-dns
+      toPorts: [{ports: [{port: '53', protocol: ANY}]}]
+    - toEntities: [ingress]
+      toPorts: [{ports: [{port: '443', protocol: TCP}]}]
+    - toEndpoints:
+        - matchLabels:
+            k8s:io.kubernetes.pod.namespace: kanidm
+            k8s:app.kubernetes.io/name: kanidm-http-bridge
+      toPorts: [{ports: [{port: '8080', protocol: TCP}]}]
+    - toEndpoints: [{matchLabels: {app: obsidian-desktop}}]
+      toPorts: [{ports: [{port: '3000', protocol: TCP}]}]
+{{- end }}
+{{- if or .Values.browser.enabled .Values.mcp.enabled .Values.git.enabled .Values.sync.enabled }}
+---
+apiVersion: cilium.io/v2
+kind: CiliumNetworkPolicy
+metadata:
+  name: desktop
+  annotations: {argocd.argoproj.io/sync-wave: '-1'}
+spec:
+  endpointSelector: {matchLabels: {app: obsidian-desktop}}
+  {{- if or .Values.browser.enabled (and .Values.mcp.enabled .Values.mcp.clientNamespace) }}
+  ingress:
+    {{- if .Values.browser.enabled }}
+    - fromEndpoints: [{matchLabels: {app: obsidian-login}}]
+      toPorts: [{ports: [{port: '3000', protocol: TCP}]}]
+    {{- end }}
+    {{- if and .Values.mcp.enabled .Values.mcp.clientNamespace }}
+    - fromEndpoints:
+        - matchLabels:
+            k8s:io.kubernetes.pod.namespace: {{ .Values.mcp.clientNamespace | quote }}
+            k8s:obsidian-client: {{ .Release.Name | quote }}
+      toPorts: [{ports: [{port: '8443', protocol: TCP}]}]
+    {{- end }}
+  {{- end }}
+  {{- if or .Values.git.enabled .Values.sync.enabled }}
+  egress:
+    - toEndpoints:
+        - matchLabels:
+            k8s:io.kubernetes.pod.namespace: kube-system
+            k8s:k8s-app: kube-dns
+      toPorts:
+        - ports: [{port: '53', protocol: ANY}]
+          rules:
+            dns:
+              - matchPattern: '*.svc.cluster.local'
+              - matchPattern: '*.*.svc.cluster.local'
+    - toEndpoints:
+        - matchLabels:
+            k8s:io.kubernetes.pod.namespace: gitea
+            k8s:app.kubernetes.io/name: gitea
+      toPorts: [{ports: [{port: '2222', protocol: TCP}]}]
+  {{- end }}
+{{- end }}

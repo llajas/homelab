@@ -1,0 +1,36 @@
+{{- if .Values.enabled }}
+{{- $name := .Release.Name -}}
+{{- range $suffix := list "oidc-client-secret" "owner" }}
+---
+apiVersion: onepassword.com/v1
+kind: OnePasswordItem
+metadata:
+  namespace: global-secrets
+  name: {{ $name }}-{{ $suffix }}
+spec:
+  itemPath: vaults/{{ $.Values.onePasswordVault }}/items/homelab-kanidm-{{ $name }}-{{ $suffix }}
+{{- end }}
+---
+apiVersion: external-secrets.io/v1beta1
+kind: ExternalSecret
+metadata: {name: browser-identity}
+spec:
+  secretStoreRef: {kind: ClusterSecretStore, name: global-secrets}
+  refreshInterval: 1h
+  target: {name: browser-identity, creationPolicy: Owner, deletionPolicy: Retain}
+  data:
+    - secretKey: client
+      remoteRef:
+        key: {{ $name }}-oidc-client-secret
+        property: password
+        conversionStrategy: Default
+        decodingStrategy: None
+        metadataPolicy: None
+    - secretKey: owner
+      remoteRef:
+        key: {{ $name }}-owner
+        property: password
+        conversionStrategy: Default
+        decodingStrategy: None
+        metadataPolicy: None
+{{- end }}

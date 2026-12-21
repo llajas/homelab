@@ -1,0 +1,1 @@
+17 3,15 * * * /bin/bash /boot/.unraid-acme/run apply >/dev/null 2>&1 || /usr/local/emhttp/webGui/scripts/notify -e "Unraid ACME" -s "Certificate reconciliation failed" -d "Check Docker, DNS and WebGUI certificate expiry" -i warning

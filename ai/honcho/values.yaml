@@ -1,3 +1,4 @@
+keepMirror: true
 namespace: honcho
 
 images:
@@ -9,14 +10,11 @@ runtimeSecret: honcho-runtime
 validation:
   renderFixtureSecret: false
 
-# All Honcho LLM features route to the in-cluster Ollama service instead of
-# a real OpenAI key. LLM_OPENAI_API_KEY in the runtime Secret only needs to
-# be a non-empty placeholder (e.g. "ollama") -- Honcho checks it for
-# truthiness only when a feature's BASE_URL override is set.
+# Local vector space; only generation uses OpenAI.
 llm:
   baseUrl: http://open-webui-ollama.open-webui.svc.cluster.local:11434/v1
-  chatModel: "qwen3.5:9b-q4_K_M"
-  embeddingModel: "nomic-embed-text"
+  chatModel: "gpt-6.1-terra"
+  embeddingModel: "qwen3-embedding:4b"
   # Every text-generation feature Honcho has; each defaults to openai/gpt-5.4-mini
   # and must be redirected individually -- there is no single global override.
   chatFeatures:

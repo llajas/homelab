@@ -1,0 +1,9 @@
+apiVersion: monitoring.coreos.com/v1
+kind: PodMonitor
+metadata:
+  name: pg-keep
+spec:
+  selector:
+    matchLabels: {cnpg.io/cluster: pg-keep}
+  podMetricsEndpoints:
+    - port: metrics

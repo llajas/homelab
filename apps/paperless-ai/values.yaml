@@ -1,199 +1,27 @@
-# Default values for paperless-ai.
-# This is a YAML-formatted file.
-# Declare variables to be passed into your templates.
-
-# This will set the replicaset count more information can be found here: https://kubernetes.io/docs/concepts/workloads/controllers/replicaset/
-# Please keep this value to 1, while many instances running a crontab could lead to unknown results.
-replica:
-  replicaCount: 1
-  strategy:
-    type: Recreate
-
-# This sets the container image more information can be found here: https://kubernetes.io/docs/concepts/containers/images/
-image:
-  repository: clusterzx/paperless-ai
-  # This sets the pull policy for images.
-  pullPolicy: IfNotPresent
-  # Overrides the image tag whose default is the chart appVersion.
-  # Use latest or nightly to be up2date.
-  tag: ""
-
-# This is for the secretes for pulling an image from a private repository more information can be found here: https://kubernetes.io/docs/tasks/configure-pod-container/pull-image-private-registry/
-imagePullSecrets: []
-# This is to override the chart name.
-nameOverride: ""
-fullnameOverride: ""
-
-# This is for setting Kubernetes Annotations to a Pod.
-# For more information checkout: https://kubernetes.io/docs/concepts/overview/working-with-objects/annotations/
 podAnnotations:
   operator.1password.io/item-path: "vaults/z3emsr5qi5xqk33wthv5fpmfqa/items/n5k7mdhztvvkbyfejk4gcwz7ri"
   operator.1password.io/item-name: "paperless-ai-api-key"
-# This is for setting Kubernetes Labels to a Pod.
-# For more information checkout: https://kubernetes.io/docs/concepts/overview/working-with-objects/labels/
-podLabels: {}
-
-podSecurityContext: {}
-  # fsGroup: 2000
-
-securityContext: {}
-  # capabilities:
-  #   drop:
-  #   - ALL
-  # readOnlyRootFilesystem: true
-  # runAsNonRoot: true
-  # runAsUser: 1000
-
-# This is for setting up a service more information can be found here: https://kubernetes.io/docs/concepts/services-networking/service/
+image:
+  repository: clusterzx/paperless-ai
+  digest: sha256:f864b2e214fe2afa216fe249f6b90f8beb39536c5775be508048b9774dbfabce
 service:
-  # This sets the service type more information can be found here: https://kubernetes.io/docs/concepts/services-networking/service/#publishing-services-service-types
   type: ClusterIP
-  # This sets the ports more information can be found here: https://kubernetes.io/docs/concepts/services-networking/service/#field-spec-ports
   port: 3000
-
-# This block is for setting up the ingress for more information can be found here: https://kubernetes.io/docs/concepts/services-networking/ingress/
-ingress:
-  enabled: false  # Migrated to Gateway API HTTPRoute
-  # className: nginx  # Migrated to Gateway API
-  annotations:
-    cert-manager.io/cluster-issuer: "letsencrypt-prod"
-    nginx.ingress.kubernetes.io/proxy-read-timeout: "300"
-    nginx.ingress.kubernetes.io/proxy-send-timeout: "300"
-    nginx.ingress.kubernetes.io/proxy-connect-timeout: "300"
-    # kubernetes.io/ingress.class: nginx
-    # kubernetes.io/tls-acme: "true"
-  hosts:
-    - host: paperless-ai.lajas.tech
-      paths:
-        - path: /
-          pathType: ImplementationSpecific
-  tls:
-    - secretName: paperlessai-tls-certificate
-      hosts:
-        - paperless-ai.lajas.tech
-
-resources: {}
-  # We usually recommend not to specify default resources and to leave this as a conscious
-  # choice for the user. This also increases chances charts run on environments with little
-  # resources, such as Minikube. If you do want to specify resources, uncomment the following
-  # lines, adjust them as necessary, and remove the curly braces after 'resources:'.
-  # limits:
-  #   cpu: 100m
-  #   memory: 128Mi
-  # requests:
-  #   cpu: 100m
-  #   memory: 128Mi
-
-# This is to setup the liveness and readiness probes more information can be found here: https://kubernetes.io/docs/tasks/configure-pod-container/configure-liveness-readiness-startup-probes/
-livenessProbe:
-  initialDelaySeconds: 90
-  httpGet:
-    path: /
-#    path: /health
-    port: http
-readinessProbe:
-  initialDelaySeconds: 90
-  httpGet:
-    path: /
-#    path: /health
-    port: http
-
-# paperless-ai config
-paperless:
-  # The paperless-ngx API base URL (include /api suffix)
-  apiUrl: "https://paperless.lajas.tech/api"
-  apiToken: ""
-
-ai:
-  provider: "ollama"
-  # Be sure that the below is wrapped in quotes to avoid issues with the yaml parser setting it as 'true' or 'false'
-  addProcessedTag: "yes"
-  processedTagName: ai-processed
-  initialSetup: "yes"
-
-prompt:
-  # Be sure that the below is wrapped in quotes to avoid issues with the yaml parser setting it as 'true' or 'false'
-  useTags: "no"
-  tags: Bill,Bank-Statement,Contract,Employer,Invoice,Receipt,Tax-Document,paystub,other
-
-openAi:
-  apiKey:
-  model: ""
-
-ollama:
-  apiUrl: "http://open-webui-ollama.open-webui.svc.cluster.local:11434"
-  model: "llama3.2-vision:11b"
-
-# External API configuration (for enriching prompts with external data)
-externalApi:
-  enabled: "no"
-  url: ""
-  method: "GET"
-  headers: "{}"
-  body: "{}"
-  timeout: "5000"
-  transform: ""
-
-scanInterval: "*/30 * * * *"
-
-systemPrompt: "Return ONLY JSON with keys: title, correspondent, tags (array), document_date (YYYY-MM-DD), language."
-processPredefinedDocuments: "no"
-tags: "indexed,indexed2"
-
-# additional envs, if neccessary
-envs:
-  - name: PAPERLESS_USERNAME
-    value: "paperless-ai"
-  - name: PAPERLESS_API_TOKEN
-    valueFrom:
-      secretKeyRef:
-        name: paperless-ai-api-key
-        key: apiKey
-  - name: API_KEY
-    valueFrom:
-      secretKeyRef:
-        name: paperless-ai-api-key
-        key: aiApiKey
-  - name: CONFIG_PATH
-    value: "/app/config"
-  - name: PAPERLESS_AI_PORT
-    value: "3000"
-  - name: TZ
-    value: "America/Chicago"
-  - name: CUSTOM_FIELDS
-    value: '{"custom_fields": []}'
-  - name: NODE_OPTIONS
-    value: "--require dotenv/config"
-  - name: DOTENV_CONFIG_PATH
-    value: "/app/.env"
-  - name: SYSTEM_PROMPT
-    value: "Return ONLY JSON with keys: title, correspondent, tags (array), document_date (YYYY-MM-DD), language."
-  - name: AI_PROMPT_TEMPLATE
-    value: "Summarize and extract fields from the document below. Return ONLY the JSON object described in SYSTEM_PROMPT.\n\n{{CONTENT}}"
-  - name: AI_TAGS_TEMPLATE
-    value: "From the following text, extract 3–5 short tags (lowercase, hyphenated). Return a comma-separated list only.\n\n{{CONTENT}}"
-  - name: PROMPT_TEMPLATE
-    value: "Summarize and extract fields from the document below. Return ONLY the JSON object described in SYSTEM_PROMPT.\n\n{{CONTENT}}"
-  - name: PROMPT
-    value: "Summarize and extract fields from the document below. Return ONLY the JSON object described in SYSTEM_PROMPT.\n\n{{CONTENT}}"
-  - name: TAGS_PROMPT
-    value: "From the following text, extract 3–5 short tags (lowercase, hyphenated). Return a comma-separated list only.\n\n{{CONTENT}}"
-  - name: PAPERLESS_AI_INITIAL_SETUP
-    value: "yes"
-
-nodeSelector: {}
-
-tolerations: []
-
-affinity: {}
-
-# persistence volumes needed for configuration and processing data directory
 persistence:
-  envfile:
-    mountPath: "/app/data/.env"
-    subPath: ".env"
   data:
     enabled: true
-    size: 1Gi
     storageClass: longhorn
-    mountPath: "/app/data"
+    size: 1Gi
+env:
+  TZ: America/Chicago
+  PAPERLESS_AI_PORT: "3000"
+  PAPERLESS_API_URL: https://paperless.lajas.tech/api
+  PAPERLESS_USERNAME: paperless-ai
+  AI_PROVIDER: ollama
+  OLLAMA_API_URL: http://open-webui-ollama.open-webui.svc.cluster.local:11434
+  OLLAMA_MODEL: honcho-qwen35:9b-ctx8192
+  OLLAMA_THINK: "off"
+  OLLAMA_NUM_CTX: "8192"
+  SCAN_INTERVAL: "*/30 * * * *"
+  ADD_AI_PROCESSED_TAG: "yes"
+  AI_PROCESSED_TAG_NAME: ai-processed

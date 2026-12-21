@@ -93,7 +93,7 @@ affinity:
 runtimeClassName: "nvidia"
 
 persistence:
-  size: 10Gi
+  size: 2Gi
 
 raspberry:
   hardware: false

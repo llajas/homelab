@@ -1,4 +1,7 @@
-overseerr: {}
+overseerr:
+  persistence:
+    config:
+      size: 1Gi
 
 prowlarr: {}
 
@@ -8,7 +11,10 @@ rdtclient: {}
 
 sabnzbd: {}
 
-sonarr: {}
+sonarr:
+  persistence:
+    config:
+      size: 5Gi
 
 tautulli: {}
 
