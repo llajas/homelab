@@ -7,8 +7,14 @@ import yaml
 def render(chart, *flags):
     name = chart.split('/')[-1]
     args = ['helm', 'template', name, chart, '-n', name]
-    for flag in flags:
-        args.extend(['--set', flag + '=true'])
+    # Exercise both states independently of the site's deployed flags.
+    switches = ('keepMirror',)
+    if chart == 'platform/grafana':
+        switches = tuple('grafana.' + key for key in (
+            'keepStage', 'keepMirror', 'keepRemoveContact', 'keepUnraid', 'keepKubernetes'))
+    assert set(flags) <= set(switches)
+    for flag in switches:
+        args.extend(['--set', flag + '=' + str(flag in flags).lower()])
     docs = yaml.safe_load_all(subprocess.check_output(args))
     return {(d['kind'], d['metadata']['name']): d for d in docs if d}
 

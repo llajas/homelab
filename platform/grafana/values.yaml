@@ -7,7 +7,7 @@ onepassword:
 
 grafana:
   keepStage: true
-  keepMirror: false
+  keepMirror: true
   keepRemoveContact: false
   keepUnraid: false
   keepKubernetes: false
