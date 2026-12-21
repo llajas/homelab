@@ -1,9 +1,25 @@
 loki:
   # Deployment mode: SingleBinary for homelab (small scale, up to a few tens of GB/day)
   deploymentMode: SingleBinary
+  # Reserve the GPU node for inference; bound the disposable chunk cache on metal.
+  chunksCache:
+    allocatedMemory: 3072
+    affinity:
+      nodeAffinity:
+        requiredDuringSchedulingIgnoredDuringExecution:
+          nodeSelectorTerms:
+            - matchExpressions:
+                - key: kubernetes.io/hostname
+                  operator: NotIn
+                  values: [virtual0]
 
   # Loki configuration
   loki:
+    # Track OSS patches independently of the chart's appVersion.
+    image:
+      repository: grafana/loki
+      tag: "3.6.23@sha256:2ec89e3d043b0d2a869f3db6747a417869cb9ee28b32904615bedc0f4bca87d8"
+
     # Disable multi-tenant mode for homelab
     auth_enabled: false
 
@@ -102,8 +118,6 @@ loki:
       annotations:
         cert-manager.io/cluster-issuer: letsencrypt-prod
         nginx.ingress.kubernetes.io/proxy-body-size: "50m"
-        hajimari.io/appName: Loki
-        hajimari.io/icon: file-document-multiple
       hosts:
         - host: loki.lajas.tech
           paths:

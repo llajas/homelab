@@ -1,0 +1,113 @@
+{{- if not (regexMatch `^[0-9]+\.[0-9]+\.[0-9]+@sha256:[0-9a-f]{64}$` .Values.image.tag) -}}
+{{- fail "pin the numbered image to its verified manifest digest" -}}
+{{- end }}
+{{- $used := dict .Values.credentials.archive true }}
+---
+apiVersion: onepassword.com/v1
+kind: OnePasswordItem
+metadata:
+  name: vibepollo-archive
+  namespace: {{ .Release.Namespace }}
+spec:
+  itemPath: vaults/{{ .Values.credentials.vault }}/items/{{ .Values.credentials.archive }}
+{{- range $host, $item := .Values.credentials.api }}
+{{- if or (not $item) (hasKey $used $item) }}{{ fail "each host needs a distinct API credential" }}{{ end }}
+{{- $_ := set $used $item true }}
+{{- $suffix := include "vibepollo.suffix" $host }}
+{{- $name := printf "vibepollo-exporter%s" $suffix }}
+---
+apiVersion: onepassword.com/v1
+kind: OnePasswordItem
+metadata:
+  name: vibepollo-api{{ $suffix }}
+  namespace: {{ $.Release.Namespace }}
+spec:
+  itemPath: vaults/{{ $.Values.credentials.vault }}/items/{{ $item }}
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: {{ $name }}
+  namespace: {{ $.Release.Namespace }}
+spec:
+  replicas: 1
+  strategy:
+    type: Recreate
+  selector:
+    matchLabels: {app: {{ $name }}}
+  template:
+    metadata:
+      labels: {app: {{ $name }}}
+    spec:
+      automountServiceAccountToken: false
+      enableServiceLinks: false
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 10001
+        runAsGroup: 10001
+        fsGroup: 10001
+        seccompProfile: {type: RuntimeDefault}
+      containers:
+        - name: exporter
+          image: "{{ $.Values.image.repository }}:{{ $.Values.image.tag }}"
+          imagePullPolicy: IfNotPresent
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities: {drop: [ALL]}
+          resources:
+            requests: {cpu: 10m, memory: 32Mi}
+            limits: {memory: 384Mi}
+          ports:
+            - {name: http, containerPort: 8080, protocol: TCP}
+          livenessProbe:
+            httpGet: {path: /healthz, port: http}
+            periodSeconds: 20
+          readinessProbe:
+            httpGet: {path: /healthz, port: http}
+            periodSeconds: 5
+          env:
+            - {name: VIBE_HOST, value: {{ $host | quote }}}
+            - {name: VIBE_INSTANCE, value: "01"}
+            - {name: S3_BUCKET, value: vibepollo-history}
+            - {name: S3_ENDPOINT, value: "http://nas-01.storage.lajas.tech:9000"}
+            - {name: S3_REGION, value: garage}
+            {{- range $key := list "S3_ACCESS_KEY_ID" "S3_SECRET_ACCESS_KEY" }}
+            - name: {{ $key }}
+              valueFrom:
+                secretKeyRef: {name: vibepollo-archive, key: {{ $key }}}
+            {{- end }}
+          volumeMounts:
+            - {name: api, mountPath: /var/run/vibe, readOnly: true}
+      volumes:
+        - name: api
+          secret:
+            secretName: vibepollo-api{{ $suffix }}
+            optional: true
+            defaultMode: 0440
+            items:
+              - {key: VIBE_TOKEN, path: token}
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: {{ $name }}
+  namespace: {{ $.Release.Namespace }}
+  labels: {app: {{ $name }}}
+spec:
+  type: ClusterIP
+  selector: {app: {{ $name }}}
+  ports:
+    - {name: http, port: 8080, targetPort: http, protocol: TCP}
+---
+apiVersion: monitoring.coreos.com/v1
+kind: ServiceMonitor
+metadata:
+  name: {{ $name }}
+  namespace: {{ $.Release.Namespace }}
+spec:
+  selector:
+    matchLabels: {app: {{ $name }}}
+  endpoints:
+    - {port: http, path: /metrics, interval: 15s, scrapeTimeout: 5s}
+{{- end }}

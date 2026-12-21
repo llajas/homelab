@@ -16,10 +16,39 @@
     mode: 0644
   register: iso
 
+- name: Select a media directory for this ISO
+  ansible.builtin.set_fact:
+    pxe_media_name: "os-{{ iso_checksum.split(':')[1][:16] }}"
+    pxe_remote_stage: "/mnt/user/isos/pxe-{{ iso_checksum.split(':')[1][:16] }}"
+
+- name: Check extraction completion
+  ansible.builtin.stat:
+    path: "{{ role_path }}/files/data/{{ pxe_media_name }}/.extracted"
+  register: pxe_media_marker
+
+- name: Remove incomplete extraction for this ISO
+  ansible.builtin.file:
+    path: "{{ role_path }}/files/data/{{ pxe_media_name }}"
+    state: absent
+  when: not pxe_media_marker.stat.exists
+
 - name: Extract boot image
   ansible.builtin.command:
-    cmd: "xorriso -osirrox on -indev {{ iso.dest }} -extract / {{ role_path }}/files/data/os"
-    creates: "{{ role_path }}/files/data/os/.treeinfo"
+    cmd: "xorriso -osirrox on -indev {{ iso.dest }} -extract / {{ role_path }}/files/data/{{ pxe_media_name }}"
+  when: not pxe_media_marker.stat.exists
+
+- name: Mark successful extraction
+  ansible.builtin.file:
+    path: "{{ role_path }}/files/data/{{ pxe_media_name }}/.extracted"
+    state: touch
+    mode: "0644"
+  when: not pxe_media_marker.stat.exists
+
+- name: Make extracted boot media readable by PXE services
+  ansible.builtin.file:
+    path: "{{ role_path }}/files/data/{{ pxe_media_name }}"
+    mode: a+rX
+    recurse: true
 
 - name: Generate dnsmasq config
   ansible.builtin.template:
@@ -39,6 +68,17 @@
     dest: "{{ role_path }}/files/data/init-config/{{ hostvars[item]['mac'] }}.ks"
     mode: 0644
   loop: "{{ groups['metal'] }}"
+
+- name: Make PXE asset directories traversable
+  ansible.builtin.file:
+    path: "{{ item }}"
+    state: directory
+    mode: "0755"
+  loop:
+    - "{{ role_path }}/files"
+    - "{{ role_path }}/files/data"
+    - "{{ role_path }}/files/data/init-config"
+    - "{{ role_path }}/files/data/pxe-config"
 
 # Detect whether DOCKER_HOST is remote (ssh:// or tcp://). If not set, treat as local.
 - name: Detect DOCKER_HOST and whether it's remote
@@ -71,13 +111,24 @@
 # Stage the role's files/ tree onto the remote docker host so bind mounts resolve there.
 - name: Ensure PXE staging dir on remote daemon host
   ansible.builtin.command: >
-    ssh {{ docker_remote_user }}@{{ docker_remote_host }} "mkdir -p /root/pxe"
+    ssh {{ docker_remote_user }}@{{ docker_remote_host }} "mkdir -p {{ pxe_remote_stage }}"
   when: docker_is_remote
   changed_when: false
 
 - name: Rsync PXE files to remote daemon host
   ansible.builtin.command: >
-    rsync -az --delete "{{ role_path }}/files/" "{{ docker_remote_user }}@{{ docker_remote_host }}:/root/pxe/"
+    rsync -a --exclude=data/iso/ --exclude='data/os*' "{{ role_path }}/files/" "{{ docker_remote_user }}@{{ docker_remote_host }}:{{ pxe_remote_stage }}/"
+  when: docker_is_remote
+
+- name: Ensure remote media directory exists
+  ansible.builtin.command: >-
+    ssh {{ docker_remote_user }}@{{ docker_remote_host }} "mkdir -p {{ pxe_remote_stage }}/data/{{ pxe_media_name }}"
+  when: docker_is_remote
+  changed_when: false
+
+- name: Copy selected media to remote daemon
+  ansible.builtin.command: >-
+    rsync -a "{{ role_path }}/files/data/{{ pxe_media_name }}/" "{{ docker_remote_user }}@{{ docker_remote_host }}:{{ pxe_remote_stage }}/data/{{ pxe_media_name }}/"
   when: docker_is_remote
 
 # Start containers on the REMOTE engine (directory mounts to avoid file/dir mismatch)
@@ -92,8 +143,8 @@
     docker_host: "{{ docker_host_env }}"
     pull: yes
     volumes:
-      - "/root/pxe/data/os:/usr/share/nginx/html/os:ro"
-      - "/root/pxe/data/init-config:/usr/share/nginx/html/init-config:ro"
+      - "{{ pxe_remote_stage }}/data/{{ pxe_media_name }}:/usr/share/nginx/html/os:ro"
+      - "{{ pxe_remote_stage }}/data/init-config:/usr/share/nginx/html/init-config:ro"
   when: docker_is_remote
 
 - name: Start dnsmasq on remote daemon (dir mounts; avoids file-vs-dir issues)
@@ -110,9 +161,9 @@
       sh -lc 'apk add --no-cache dnsmasq &&
               exec dnsmasq -k --conf-file=/pxe/dnsmasq.conf'
     volumes:
-      - "/root/pxe/data/pxe-config:/pxe:ro"
-      - "/root/pxe/data/os:/tftp:ro"
-      - "/root/pxe/data/pxe-config/grub.cfg:/tftp/EFI/BOOT/grub.cfg:ro"
+      - "{{ pxe_remote_stage }}/data/pxe-config:/pxe:ro"
+      - "{{ pxe_remote_stage }}/data/{{ pxe_media_name }}:/tftp:ro"
+      - "{{ pxe_remote_stage }}/data/pxe-config/grub.cfg:/tftp/EFI/BOOT/grub.cfg:ro"
   when: docker_is_remote
 
 # Local fallback: keep your original Compose flow when the engine is local
@@ -121,6 +172,8 @@
     project_src: "{{ role_path }}/files"
     state: present
     build: always
+  environment:
+    PXE_MEDIA_NAME: "{{ pxe_media_name }}"
   when: not docker_is_remote
 
 # === END PATCH ===

@@ -14,10 +14,6 @@ from selenium import webdriver
 
 apps = [
     {
-        'name': 'home',
-        'url': 'https://home.lajas.tech'
-    },
-    {
         'name': 'gitea',
         'url': 'https://git.lajas.tech/ops/homelab'
     },

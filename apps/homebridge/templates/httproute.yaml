@@ -5,8 +5,6 @@ metadata:
   namespace: homebridge
   annotations:
     cert-manager.io/cluster-issuer: letsencrypt-prod
-    hajimari.io/appName: Homebridge
-    hajimari.io/icon: home-automation
 spec:
   parentRefs:
   - name: public-gateway

@@ -1,0 +1,20 @@
+# Merge into values.yaml only after the investigator is ready.
+investigation: true
+app-template:
+  controllers:
+    api:
+      containers:
+        app:
+          env:
+            HERMES_TOKEN:
+              valueFrom: {secretKeyRef: {name: keep-investigator-trigger, key: token}}
+            KEEP_PROVIDERS: '{"hermes":{"type":"webhook","install_webhook":false,"authentication":{"method":"POST","api_key":"$(HERMES_TOKEN)","url":"http://keep-investigator.keep-investigator.svc.cluster.local:8080/investigate"}}}'
+            KEEP_WORKFLOWS_DIRECTORY: /etc/keep-workflows
+  persistence:
+    workflows:
+      type: configMap
+      name: keep-workflows
+      advancedMounts:
+        api:
+          app:
+            - {path: /etc/keep-workflows, readOnly: true}

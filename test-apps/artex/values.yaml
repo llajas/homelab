@@ -1,0 +1,3 @@
+# Existing dedicated PVC containing the static mock export at its root.
+# Empty means no resources are rendered.
+previewClaim: ""

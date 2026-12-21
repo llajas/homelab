@@ -1,12 +1,25 @@
 renovate:
   cronjob:
     schedule: '0 9 * * *'  # Everyday at 09:00
+  envFrom:
+    - secretRef:
+        name: renovate-github-token
   renovate:
     config: |
       {
         "platform": "gitea",
         "endpoint": "https://git.lajas.tech/api/v1",
         "gitAuthor": "Renovate Bot <bot@renovateapp.com>",
-        "autodiscover": true
+        "hostRules": [
+          {"matchHost": "https://registry.lajas.tech/", "allowInternal": true},
+          {"matchHost": "https://git.lajas.tech/", "allowInternal": true}
+        ],
+        "autodiscover": true,
+        "autodiscoverFilter": ["ops/*", "llajas/*"]
       }
   existingSecret: renovate-secret
+
+# This 1Password item must contain a read-only PAT in a field named RENOVATE_GITHUB_COM_TOKEN.
+onepassword:
+  vault: z3emsr5qi5xqk33wthv5fpmfqa
+  githubTokenItem: 7x4ngfwdyybkwvp4q7tgyipc3m

@@ -1,0 +1,77 @@
+{{- $name := .Release.Name -}}
+{{- if .Values.browser.enabled }}
+{{- range $suffix := list "oidc-client-secret" "owner" }}
+---
+apiVersion: onepassword.com/v1
+kind: OnePasswordItem
+metadata:
+  namespace: global-secrets
+  name: {{ $name }}-{{ $suffix }}
+spec:
+  itemPath: vaults/{{ $.Values.onePasswordVault }}/items/homelab-kanidm-{{ $name }}-{{ $suffix }}
+{{- end }}
+---
+apiVersion: external-secrets.io/v1beta1
+kind: ExternalSecret
+metadata: {name: browser-identity}
+spec:
+  secretStoreRef: {kind: ClusterSecretStore, name: global-secrets}
+  refreshInterval: 1h
+  target: {name: browser-identity, creationPolicy: Owner, deletionPolicy: Retain}
+  data:
+    - secretKey: client
+      remoteRef:
+        key: {{ $name }}-oidc-client-secret
+        property: password
+        conversionStrategy: Default
+        decodingStrategy: None
+        metadataPolicy: None
+    - secretKey: owner
+      remoteRef:
+        key: {{ $name }}-owner
+        property: password
+        conversionStrategy: Default
+        decodingStrategy: None
+        metadataPolicy: None
+{{- end }}
+{{- if .Values.mcp.enabled }}
+---
+apiVersion: cert-manager.io/v1
+kind: Issuer
+metadata: {name: local}
+spec:
+  selfSigned: {}
+---
+apiVersion: cert-manager.io/v1
+kind: Certificate
+metadata: {name: mcp}
+spec:
+  secretName: mcp-tls
+  subject: {organizations: [{{ $name }}]}
+  dnsNames: [mcp.{{ .Release.Namespace }}.svc.cluster.local]
+  issuerRef: {name: local, kind: Issuer}
+  privateKey: {rotationPolicy: Always}
+---
+apiVersion: v1
+kind: Service
+metadata: {name: mcp}
+spec:
+  selector: {app: obsidian-desktop}
+  ports: [{port: 8443, targetPort: mcp}]
+{{- if .Values.mcp.clientNamespace }}
+---
+apiVersion: onepassword.com/v1
+kind: OnePasswordItem
+metadata: {name: mcp-caller}
+spec:
+  itemPath: vaults/{{ .Values.onePasswordVault }}/items/homelab-{{ $name }}-mcp-caller
+{{- end }}
+{{- end }}
+{{- if .Values.git.enabled }}
+---
+apiVersion: onepassword.com/v1
+kind: OnePasswordItem
+metadata: {name: vault-git}
+spec:
+  itemPath: vaults/{{ .Values.onePasswordVault }}/items/homelab-{{ $name }}-vault-git
+{{- end }}

@@ -3,8 +3,9 @@ cluster-init: true
 {% else %}
 server: https://{{ control_plane_endpoint }}:6443
 {% endif %}
-token-file: {{ k3s_token_file }}
+token-file: {{ k3s_join_token_file }}
 {% if 'masters' in group_names %}
 {{ k3s_server_config | to_nice_yaml }}
 {% endif %}
+data-dir: {{ k3s_data_dir | to_json }}
 snapshotter: stargz

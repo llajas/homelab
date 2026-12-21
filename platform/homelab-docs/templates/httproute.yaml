@@ -16,6 +16,8 @@ metadata:
 spec:
   parentRefs:
   - name: public-gateway
+    group: gateway.networking.k8s.io
+    kind: Gateway
     namespace: kube-system
     sectionName: https
   hostnames:
@@ -27,4 +29,7 @@ spec:
         value: /
     backendRefs:
     - name: homelab-docs
+      group: ""
+      kind: Service
+      weight: 1
       port: 80

@@ -1,0 +1,228 @@
+app-template:
+  defaultPodOptions:
+    automountServiceAccountToken: false
+    securityContext:
+      runAsNonRoot: true
+      runAsUser: 65532
+      runAsGroup: 65532
+      seccompProfile:
+        type: RuntimeDefault
+  controllers:
+    start-game:
+      replicas: 3
+      strategy: RollingUpdate
+      rollingUpdate:
+        maxSurge: 1
+        maxUnavailable: 0
+      annotations:
+        operator.1password.io/auto-restart: "true"
+        operator.1password.io/item-path: "vaults/z3emsr5qi5xqk33wthv5fpmfqa/items/zuq3a6zafyzcxknpfmd6xw6yue"
+        operator.1password.io/item-name: start-game-secrets
+      containers:
+        app:
+          image:
+            repository: registry.lajas.tech/start-game-identity-portal
+            tag: "0.0.46@sha256:339c763e1664dc2b57cbedc78f8f699d1aab5ed5e30cfefe5b5f82f25e06f65b"
+            pullPolicy: Always
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop:
+                - ALL
+          env:
+            GITEA_API_BASE_URL: https://git.lajas.tech/api/v1
+            IDENTITY_OWNER: ops
+            IDENTITY_REPO: homelab-identity
+            IDENTITY_BOT_OWNER: identity-intake-bot
+            IDENTITY_BOT_REPO: homelab-identity
+            LISTEN_ADDR: ":8080"
+            GITEA_API_TOKEN:
+              valueFrom:
+                secretKeyRef:
+                  name: start-game-secrets
+                  key: Gitea-API-Token
+          probes:
+            startup:
+              enabled: true
+              custom: true
+              spec:
+                httpGet:
+                  path: /healthz
+                  port: 8080
+                failureThreshold: 30
+                periodSeconds: 10
+            readiness:
+              enabled: true
+              custom: true
+              spec:
+                httpGet:
+                  path: /healthz
+                  port: 8080
+                periodSeconds: 10
+            liveness:
+              enabled: true
+              custom: true
+              spec:
+                httpGet:
+                  path: /healthz
+                  port: 8080
+                periodSeconds: 10
+          resources:
+            requests:
+              cpu: 100m
+              memory: 128Mi
+            limits:
+              cpu: 500m
+              memory: 512Mi
+    portal-admin:
+      replicas: 1
+      strategy: Recreate
+      pod:
+        securityContext:
+          fsGroup: 65532
+          fsGroupChangePolicy: OnRootMismatch
+      containers:
+        app:
+          image:
+            repository: registry.lajas.tech/start-game-identity-portal
+            tag: "0.0.46@sha256:339c763e1664dc2b57cbedc78f8f699d1aab5ed5e30cfefe5b5f82f25e06f65b"
+            pullPolicy: IfNotPresent
+          command:
+            - /app/portal-admin
+          env:
+            ADMIN_LISTEN_ADDR: ":8081"
+            ADMIN_PUBLIC_ORIGIN: https://portal-admin.lajas.tech
+            ADMIN_OIDC_ISSUER: https://auth.lajas.tech/oauth2/openid/identity-portal-admin
+            ADMIN_OIDC_CLIENT_ID: identity-portal-admin
+            ADMIN_OIDC_REDIRECT_URL: https://portal-admin.lajas.tech/auth/callback
+            ADMIN_TOKEN_STORE_PATH: /var/lib/portal-admin/onboarding-tokens.enc
+            ADMIN_OIDC_CLIENT_SECRET:
+              valueFrom:
+                secretKeyRef:
+                  name: identity-portal-admin-client-secret
+                  key: password
+            ADMIN_OIDC_ADMIN_SUBJECT:
+              valueFrom:
+                secretKeyRef:
+                  name: portal-admin-secrets
+                  key: OIDC-Admin-Subject
+            ADMIN_COOKIE_KEY:
+              valueFrom:
+                secretKeyRef:
+                  name: portal-admin-secrets
+                  key: Cookie-Key
+            ADMIN_RECOVERY_PASSWORD_BCRYPT:
+              valueFrom:
+                secretKeyRef:
+                  name: portal-admin-recovery-password
+                  key: Recovery-Password-Bcrypt
+            ADMIN_RECOVERY_TOTP_SECRET:
+              valueFrom:
+                secretKeyRef:
+                  name: portal-admin-recovery-totp
+                  key: Recovery-TOTP-Secret
+            ADMIN_HANDOFF_TOKEN:
+              valueFrom:
+                secretKeyRef:
+                  name: portal-admin-secrets
+                  key: Handoff-Token
+            ADMIN_TOKEN_STORE_KEY:
+              valueFrom:
+                secretKeyRef:
+                  name: portal-admin-secrets
+                  key: Token-Store-Key
+          probes:
+            startup:
+              enabled: true
+              custom: true
+              spec:
+                httpGet:
+                  path: /healthz
+                  port: 8081
+                failureThreshold: 30
+                periodSeconds: 10
+            readiness:
+              enabled: true
+              custom: true
+              spec:
+                httpGet:
+                  path: /healthz
+                  port: 8081
+                periodSeconds: 10
+            liveness:
+              enabled: true
+              custom: true
+              spec:
+                httpGet:
+                  path: /healthz
+                  port: 8081
+                periodSeconds: 20
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop:
+                - ALL
+          resources:
+            requests:
+              cpu: 25m
+              memory: 48Mi
+            limits:
+              cpu: 250m
+              memory: 128Mi
+  service:
+    start-game:
+      controller: start-game
+      type: ClusterIP
+      ports:
+        http:
+          port: 8080
+    portal-admin:
+      controller: portal-admin
+      type: ClusterIP
+      ports:
+        http:
+          port: 8081
+
+  persistence:
+    portal-admin-tokens:
+      type: persistentVolumeClaim
+      forceRename: start-game-portal-admin-tokens
+      accessMode: ReadWriteOnce
+      size: 1Gi
+      retain: true
+      advancedMounts:
+        portal-admin:
+          app:
+            - path: /var/lib/portal-admin
+
+opSecrets:
+  vault: z3emsr5qi5xqk33wthv5fpmfqa
+  secrets:
+    - item: zuq3a6zafyzcxknpfmd6xw6yue
+      secretName: start-game-secrets
+    - item: lcfgmcgg4vn5qavtxi6lm3g3fq
+      secretName: portal-admin-secrets
+    - item: 5maulcb5dmfsazunisisq2y6ae
+      secretName: identity-portal-admin-client-secret
+    - item: 3arx7h5go22dp42ybvw4goofbi
+      secretName: portal-admin-recovery-password
+    - item: ngmqzyogl2z4ix4bfdyozit53y
+      secretName: portal-admin-recovery-totp
+
+httpRoute:
+  host: register.lajas.tech
+  backendService: start-game
+  backendPort: 8080
+  gateway:
+    name: public-gateway
+    namespace: kube-system
+
+httpRouteAdmin:
+  host: portal-admin.lajas.tech
+  backendService: start-game-portal-admin
+  backendPort: 8081
+  gateway:
+    name: public-gateway
+    namespace: kube-system

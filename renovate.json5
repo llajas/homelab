@@ -1,19 +1,209 @@
 {
   "$schema": "https://docs.renovatebot.com/renovate-schema.json",
   "extends": [
-    "config:base"
+    "config:recommended"
+  ],
+  "hostRules": [
+    {"matchHost": "https://nvcr.io/", "timeout": 60000, "concurrentRequestLimit": 3}
   ],
   "packageRules": [
     {
-      "matchPackagePatterns": [
-        "*"
+      "matchDatasources": [
+        "docker"
       ],
-      "matchUpdateTypes": [
-        "minor",
-        "patch"
+      "matchPackageNames": [
+        "registry.lajas.tech/foodtrack",
+        "registry.lajas.tech/homelab-documentation",
+        "registry.lajas.tech/geyser",
+        "registry.lajas.tech/soleless-app",
+        "registry.lajas.tech/clusterplex-orchestrator",
+        "registry.lajas.tech/clusterplex-pms-dockermod",
+        "registry.lajas.tech/clusterplex-worker-dockermod",
+        "registry.lajas.tech/start-game-identity-portal",
+        "registry.lajas.tech/charts/nas-dependency-operator",
+        "registry.lajas.tech/hermes-agent-runtime",
+        "registry.lajas.tech/obsidian-runtime",
+        "registry.lajas.tech/unifi-browser-runtime"
       ],
-      "groupName": "all non-major dependencies",
-      "groupSlug": "all-minor-patch"
+      "versioning": "semver"
+    },
+    {
+      "matchDatasources": [
+        "docker"
+      ],
+      "matchPackageNames": [
+        "ghcr.io/vacuula/vacuula"
+      ],
+      "versioning": "semver"
+    },
+    {
+      "matchManagers": ["helmv3", "helm-values"],
+      "matchFileNames": ["apps/*/Chart.yaml", "apps/*/values.yaml", "ai/*/Chart.yaml", "ai/*/values.yaml"],
+      "matchUpdateTypes": ["minor", "patch"],
+      "groupName": "{{parentDir}} non-major dependencies"
+    },
+    {
+      "description": "NVIDIA separates registry, image and version; use the scoped regex manager instead of bare Docker Hub names",
+      "matchManagers": ["helm-values"],
+      "matchFileNames": ["system/gpu-operator/values.yaml"],
+      "enabled": false
+    },
+    {
+      "matchManagers": ["helm-values"],
+      "matchFileNames": ["apps/telemetry/values.yaml"],
+      "matchDatasources": ["docker"],
+      "matchPackageNames": ["registry.lajas.tech/homelab-telemetry"],
+      "versioning": "semver",
+      "pinDigests": true,
+      "groupName": "telemetry image",
+      "groupSlug": "telemetry-image",
+      "branchConcurrentLimit": 0,
+      "prConcurrentLimit": 0,
+      "prHourlyLimit": 0
+    },
+    {
+      "matchManagers": ["helm-values"],
+      "matchFileNames": ["apps/telemetry/values.yaml"],
+      "matchDatasources": ["docker"],
+      "matchPackageNames": ["registry.lajas.tech/homelab-telemetry"],
+      "matchUpdateTypes": ["major", "minor", "patch", "digest", "pinDigest"],
+      "automerge": true,
+      "automergeType": "pr",
+      "platformAutomerge": false,
+      "ignoreTests": false
+    },
+    {
+      "description": "Hold both portal images until the enrollment transition is verified and public rollout is approved",
+      "matchFileNames": ["apps/start-game/values.yaml"],
+      "matchDatasources": ["docker"],
+      "matchPackageNames": ["registry.lajas.tech/start-game-identity-portal"],
+      "enabled": false
+    },
+    {
+      "description": "Qualify Plex in a non-deploying file before promoting the shared PMS/worker pin",
+      "matchFileNames": ["apps/clusterplex/values.yaml"],
+      "matchPackageNames": ["linuxserver/plex"],
+      "enabled": false
+    },
+    {
+      "matchFileNames": ["ci/plex/candidate.txt"],
+      "matchPackageNames": ["linuxserver/plex"],
+      "pinDigests": true,
+      "groupName": "Plex candidate",
+      "groupSlug": "plex-candidate",
+      "separateMajorMinor": false,
+      "automerge": false,
+      "platformAutomerge": false
+    },
+    {
+      "matchManagers": ["helm-values"],
+      "matchFileNames": ["apps/guacamole/values.yaml"],
+      "matchDatasources": ["docker"],
+      "matchPackageNames": ["registry.lajas.tech/guacamole-runtime", "registry.lajas.tech/guacamole-gateway"],
+      "versioning": "semver",
+      "pinDigests": true,
+      "groupName": "Guacamole runtimes",
+      "groupSlug": "guacamole-runtimes",
+      "minimumGroupSize": 2,
+      "automerge": false
+    },
+    {
+      "matchFileNames": ["apps/clusterplex/values.yaml"],
+      "matchPackageNames": ["registry.lajas.tech/clusterplex-orchestrator"],
+      "groupName": "ClusterPlex fork",
+      "groupSlug": "clusterplex-fork",
+      "automerge": false,
+      "platformAutomerge": false
+    }
+  ],
+  "regex": {
+    "ignorePaths": [
+      "**/node_modules/**", "**/bower_components/**", "**/vendor/**", "**/examples/**",
+      "**/__tests__/**", "**/test/!(validate-render.py)", "**/test/*/**", "**/tests/**",
+      "**/__fixtures__/**", "**/.mise/locks/**", "**/.config/mise/locks/**"
+    ]
+  },
+  "customManagers": [
+    {
+      "customType": "regex",
+      "managerFilePatterns": ["/^system/gpu-operator/values\\.yaml$/"],
+      "matchStrings": ["repository: (?<registry>nvcr\\.io/nvidia[^\\s]*)\\s+image: (?<image>[a-z0-9-]+)\\s+version: (?<currentValue>[^\\s]+)"],
+      "depNameTemplate": "{{{registry}}}/{{{image}}}",
+      "datasourceTemplate": "docker"
+    },
+    {
+      "customType": "regex",
+      "managerFilePatterns": ["/^system/gpu-operator/test/validate-render\\.py$/"],
+      "matchStrings": ["assert cp\\['toolkit'\\]\\['version'\\]\\s*==\\s*'(?<currentValue>v\\d+\\.\\d+\\.\\d+)'"],
+      "depNameTemplate": "nvcr.io/nvidia/k8s/container-toolkit",
+      "datasourceTemplate": "docker"
+    },
+    {
+      "customType": "regex",
+      "managerFilePatterns": ["/^charts/obsidian/values\\.yaml$/"],
+      "matchStrings": ["desktop:\\s+repository: (?<depName>registry\\.lajas\\.tech/obsidian-runtime)\\s+tag: (?<currentValue>[^@\\s]+)@(?<currentDigest>sha256:[a-f0-9]{64})"],
+      "datasourceTemplate": "docker"
+    },
+    {
+      "customType": "regex",
+      "managerFilePatterns": ["/^ci/plex/candidate\\.txt$/"],
+      "matchStrings": ["linuxserver/plex:(?<currentValue>[^@\\s]+)@(?<currentDigest>sha256:[a-f0-9]{64})"],
+      "depNameTemplate": "linuxserver/plex",
+      "datasourceTemplate": "docker",
+      "versioningTemplate": "regex:^(?<major>\\d+)\\.(?<minor>\\d+)\\.(?<patch>\\d+)\\.(?<build>\\d+)-[a-f0-9]+-ls(?<revision>\\d+)$"
+    },
+    {
+      "customType": "regex",
+      "managerFilePatterns": [
+        "/(^|/)apps/(foodtracker|soleless|start-game)/values\\.yaml$/",
+        "/(^|/)platform/homelab-docs/values\\.yaml$/"
+      ],
+      "matchStrings": [
+        "(?<repoIndent>[ \\t]*)repository:[ \\t]*(?<depName>registry\\.lajas\\.tech/[^\\s]+)[ \\t]*\\r?\\n(?<tagIndent>[ \\t]*)tag:[ \\t]*['\\\"]?(?<legacyTag>latest|sha-[A-Za-z0-9._-]+)['\\\"]?"
+      ],
+      "datasourceTemplate": "docker",
+      "versioningTemplate": "semver",
+      "currentValueTemplate": "0.0.0",
+      "autoReplaceStringTemplate": "{{{repoIndent}}}repository: {{{depName}}}\n{{{tagIndent}}}tag: \"{{{newValue}}}\""
+    },
+    {
+      "customType": "regex",
+      "managerFilePatterns": [
+        "/(^|/)apps/(minecraft|grindcraft)/values\\.yaml$/"
+      ],
+      "matchStrings": [
+        "(?<imageIndent>[ \\t]*)image:[ \\t]*['\\\"](?<depName>registry\\.lajas\\.tech/geyser):(?<legacyTag>latest|sha-[A-Za-z0-9._-]+)['\\\"]"
+      ],
+      "datasourceTemplate": "docker",
+      "versioningTemplate": "semver",
+      "currentValueTemplate": "0.0.0",
+      "autoReplaceStringTemplate": "{{{imageIndent}}}image: \"{{{depName}}}:{{{newValue}}}\""
+    },
+    {
+      "customType": "regex",
+      "managerFilePatterns": [
+        "/(^|/)apps/hermes-agent/values\\.yaml$/"
+      ],
+      "matchStrings": [
+        "(?<repoIndent>[ \\t]*)repository:[ \\t]*(?<depName>registry\\.lajas\\.tech/hermes-agent-runtime)[ \\t]*\\r?\\n(?<tagIndent>[ \\t]*)tag:[ \\t]*['\\\"]?(?<currentValue>v?\\d+\\.\\d+\\.\\d+(?:-[0-9A-Za-z.-]+)?)['\\\"]?"
+      ],
+      "datasourceTemplate": "docker",
+      "versioningTemplate": "semver",
+      "autoReplaceStringTemplate": "{{{repoIndent}}}repository: {{{depName}}}\\n{{{tagIndent}}}tag: \\\"{{{newValue}}}\\\""
+    },
+    {
+      "customType": "regex",
+      "managerFilePatterns": [
+        "/(^|/)apps/clusterplex/values\\.yaml$/"
+      ],
+      "matchStrings": [
+        "(?<versionIndent>[ \\t]*)clusterplexVersion:[ \\t]*['\\\"]?(?:(?<legacyTag>sha-[A-Za-z0-9._-]+)|(?<currentValue>v?\\d+\\.\\d+\\.\\d+(?:-[0-9A-Za-z.-]+)?))['\\\"]?"
+      ],
+      "depNameTemplate": "registry.lajas.tech/clusterplex-orchestrator",
+      "datasourceTemplate": "docker",
+      "versioningTemplate": "semver",
+      "currentValueTemplate": "{{#if legacyTag}}0.0.0{{else}}{{{currentValue}}}{{/if}}",
+      "autoReplaceStringTemplate": "{{{versionIndent}}}clusterplexVersion: {{{newValue}}}"
     }
   ]
 }

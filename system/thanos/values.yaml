@@ -43,8 +43,6 @@ thanos:
       hostname: thanos.lajas.tech
       annotations:
         cert-manager.io/cluster-issuer: letsencrypt-prod
-        hajimari.io/appName: Thanos
-        hajimari.io/icon: database-search
       tls: true
 
   # Query Frontend - caching layer for queries

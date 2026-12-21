@@ -1,0 +1,11 @@
+when:
+  # Every PR needs a status for Renovate automerge.
+  - event: pull_request
+
+steps:
+  - name: telemetry-helm-render
+    image: alpine/helm:3.16.3@sha256:ed9dfc49d43d034df3f9880eb777caf0183e5156508672478b80412c63f3db4f
+    commands:
+      - helm dependency update apps/telemetry
+      - helm lint apps/telemetry
+      - helm template telemetry apps/telemetry --namespace telemetry > /dev/null

@@ -8,7 +8,7 @@ replicaCount: 1
 image:
   repository: ghcr.io/home-assistant/home-assistant
   pullPolicy: IfNotPresent
-  tag: 2026.8.2
+  tag: 2026.12.2
 
 imagePullSecrets: []
 
@@ -45,10 +45,10 @@ httpRoute:
   labels: {}
   annotations:
     cert-manager.io/cluster-issuer: letsencrypt-prod
-    hajimari.io/appName: Home-Assistant
-    hajimari.io/icon: home-assistant
   parentRefs:
     - name: public-gateway
+      group: gateway.networking.k8s.io
+      kind: Gateway
       namespace: kube-system
       sectionName: https
   hostnames:
@@ -182,12 +182,14 @@ configuration:
       touch /config/scenes.yaml
     fi
 
-    if [ -d /config-austin-dumpster-fire ]; then
-      echo "Syncing Austin Dumpster Fire package files from ConfigMap"
+    # /config persists across chart releases, so clear the retired package copies.
+    rm -f /config/packages/austin_dumpster_fire.yaml /config/austin_dumpster_fire_poll.py
+
+    if [ -d /config-austin-dumpster-fire-status ]; then
       mkdir -p /config/packages
-      cp /config-austin-dumpster-fire/austin_dumpster_fire.yaml /config/packages/austin_dumpster_fire.yaml
-      cp /config-austin-dumpster-fire/austin_dumpster_fire_poll.py /config/austin_dumpster_fire_poll.py
-      chmod +x /config/austin_dumpster_fire_poll.py
+      cp /config-austin-dumpster-fire-status/austin_dumpster_fire_status.yaml /config/packages/austin_dumpster_fire_status.yaml
+    else
+      rm -f /config/packages/austin_dumpster_fire_status.yaml
     fi
   initContainer:
     name: setup-config
@@ -306,4 +308,4 @@ deploymentAnnotations: {}
 deploymentStrategy: Recreate
 
 austinDumpsterFire:
-  enabled: true
+  statusEnabled: true

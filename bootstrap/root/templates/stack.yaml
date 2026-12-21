@@ -12,6 +12,47 @@ spec:
         revision: {{ $.Values.gitops.revision }}
         directories:
           - path: {{ $stack.name }}/*
+          {{- range $name, $release := $stack.externalDNS }}
+          {{- if hasPrefix (printf "%s/" $stack.name) $release.path }}
+          - path: {{ $release.path }}
+            exclude: true
+          {{- end }}
+          {{- end }}
+    {{- range $name, $release := $stack.externalDNS }}
+    - list:
+        elements:
+          - path: {{ $release.path }}
+            path.basename: {{ $name }}
+        template:
+          metadata:
+            labels:
+              app.kubernetes.io/part-of: external-dns
+          spec:
+            project: default
+            destination:
+              name: in-cluster
+              namespace: {{ $name }}
+            source:
+              repoURL: {{ $.Values.gitops.repo }}
+              helm:
+                skipCrds: {{ not $release.installCRDs }}
+                values: |
+                  external-dns:
+                    policy: upsert-only
+                    triggerLoopOnEvent: true
+                    {{- toYaml $release.values | nindent 20 }}
+                    {{- with $release.piholeServer }}
+                    extraArgs:
+                      - --pihole-server={{ . }}
+                      - --pihole-api-version=6
+                      - --annotation-filter=external-dns.alpha.kubernetes.io/target notin (homelab-tunnel.lajas.tech)
+                    {{- end }}
+            {{- if $release.manual }}
+            syncPolicy:
+              automated:
+                enabled: false
+            {{- end }}
+    {{- end }}
   template:
     metadata:
       name: '{{ `{{path.basename}}` }}'
@@ -61,4 +102,11 @@ spec:
           kind: HTTPRoute
           jqPathExpressions:
             - '.metadata.annotations."argocd.argoproj.io/tracking-id"'
+        # Registry GC toggles read-only mode while its worker runs.
+        - group: apps
+          kind: Deployment
+          name: registry-docker-registry
+          namespace: registry
+          jqPathExpressions:
+            - '.spec.template.spec.containers[]? | select(.name == "docker-registry").env[]? | select(.name == "REGISTRY_MAINTENANCE_READONLY_ENABLED")'
 {{- end }}

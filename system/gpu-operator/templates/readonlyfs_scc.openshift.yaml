@@ -7,7 +7,7 @@ metadata:
     app.kubernetes.io/component: "gpu-operator"
   annotations:
     kubernetes.io/description: restricted denies access to all host features and requires
-      pods to be run with a UID, read-only root filesystem and SELinux context that are
+      pods to be run with a UID, read-only root filesystem and SELinux context that are 
       allocated to the namespace.  This SCC is more restrictive than the default
       restrictive SCC and it is used by default for authenticated users and operators and operands.
   name: restricted-readonly
@@ -37,7 +37,7 @@ seLinuxContext:
   type: MustRunAs
 supplementalGroups:
   type: RunAsAny
-users:
+users: 
 - system:serviceaccount:{{ $.Release.Namespace }}:gpu-operator
 volumes:
 - configMap

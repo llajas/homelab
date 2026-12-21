@@ -1,0 +1,95 @@
+{{- $seen := dict }}
+{{- range $name, $vm := .Values.machines }}
+{{- $a := $vm.access | default dict }}
+{{- $mac := lower (required "pin a unique MAC for guest network persistence" $vm.macAddress) }}
+{{- $seed := required "seedSecret is required" $vm.seedSecret }}
+{{- if not (regexMatch "^([0-9a-f]{2}:){5}[0-9a-f]{2}$" $mac) }}{{ fail "expected colon-separated macAddress" }}{{ end }}
+{{- if not (and (regexMatch "^[a-z]([a-z0-9-]*[a-z0-9])?$" $name) (le (len $name) 63)) }}{{ fail "invalid guest name" }}{{ end }}
+{{- if $a.ip }}
+{{- if ne (len (splitList "." $a.ip)) 4 }}{{ fail "expected one IPv4 VIP" }}{{ end }}
+{{- range $octet := splitList "." $a.ip }}
+{{- if or (not (regexMatch "^(0|[1-9][0-9]{0,2})$" $octet)) (gt (atoi $octet) 255) }}{{ fail "expected one IPv4 VIP" }}{{ end }}
+{{- end }}
+{{- end }}
+{{- range $field, $value := dict "macAddress" $mac "seedSecret" $seed "hostname" $a.hostname "ip" $a.ip }}
+  {{- if $value }}
+    {{- $key := printf "%s:%s" $field $value }}
+    {{- if hasKey $seen $key }}{{ fail (printf "duplicate %s for %s and %s" $field (get $seen $key) $name) }}{{ end }}
+    {{- $_ := set $seen $key $name }}
+  {{- end }}
+{{- end }}
+{{- $source := $vm }}
+{{- if hasKey $vm "imageProfile" }}
+  {{- /* Helm merges maps by name: never overlay a scaffold onto an existing image owner. */}}
+  {{- if or (hasKey $vm "image") (hasKey $vm "checksum") }}{{ fail (printf "duplicate guest name or conflicting image for %s" $name) }}{{ end }}
+  {{- if ne $vm.imageProfile "arch-desktop" }}{{ fail "unknown imageProfile" }}{{ end }}
+  {{- $source = index $.Values.machines $vm.imageProfile }}
+  {{- if not (and $source (regexMatch "^https://.+/v[0-9.]+/Arch-Linux-.+[.]qcow2$" ($source.image | default "")) (regexMatch "^sha256:[0-9a-fA-F]{64}$" ($source.checksum | default ""))) }}
+    {{- fail "expected a versioned, checksum-pinned Arch image" }}
+  {{- end }}
+{{- end }}
+---
+apiVersion: cdi.kubevirt.io/v1beta1
+kind: DataVolume
+metadata:
+  name: {{ $name }}-root
+  namespace: {{ $.Release.Namespace }}
+  annotations:
+    argocd.argoproj.io/sync-options: Prune=false,Delete=false
+spec:
+  source:
+    http:
+      url: {{ required "image is required" $source.image | quote }}
+      checksum: {{ required "checksum is required" $source.checksum | quote }}
+  storage:
+    storageClassName: longhorn-virtual-machine
+    accessModes: [ReadWriteMany]
+    volumeMode: Block
+    resources:
+      requests:
+        storage: {{ $vm.disk }}
+---
+apiVersion: kubevirt.io/v1
+kind: VirtualMachine
+metadata:
+  name: {{ $name }}
+  namespace: {{ $.Release.Namespace }}
+spec:
+  runStrategy: Manual
+  template:
+    metadata:
+      labels:
+        guest: {{ $name }}
+    spec:
+      evictionStrategy: LiveMigrate
+      domain:
+        cpu:
+          cores: {{ $vm.cores }}
+        memory:
+          guest: {{ $vm.memory }}
+        resources:
+          requests:
+            cpu: {{ default "500m" $vm.cpuRequest | quote }}
+            memory: {{ $vm.memory }}
+        devices:
+          interfaces:
+            - name: default
+              masquerade: {}
+              macAddress: {{ $vm.macAddress | quote }}
+          disks:
+            - name: root
+              disk: {bus: virtio}
+            - name: seed
+              disk: {bus: virtio}
+      networks:
+        - name: default
+          pod: {}
+      volumes:
+        - name: root
+          dataVolume:
+            name: {{ $name }}-root
+        - name: seed
+          cloudInitNoCloud:
+            secretRef:
+              name: {{ $seed }}
+{{- end }}

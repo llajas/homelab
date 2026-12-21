@@ -3,7 +3,10 @@ app-template:
     automountServiceAccountToken: false
 
   serviceAccount:
-    opencode: {}
+    opencode:
+      forceRename: opencode
+      automountServiceAccountToken: false
+      staticToken: true
 
   controllers:
     opencode:
@@ -17,34 +20,11 @@ app-template:
           fsGroupChangePolicy: OnRootMismatch
           seccompProfile:
             type: RuntimeDefault
-      initContainers:
-        prepare-tmux-ssh:
-          image:
-            repository: busybox
-            tag: "1.37"
-          command:
-            - sh
-            - -c
-            - |
-              set -eu
-              cp /tmux-ssh-source/id_ed25519 /tmux-ssh/id_ed25519
-              cp /tmux-ssh-source/known_hosts /tmux-ssh/known_hosts
-              chmod 0600 /tmux-ssh/id_ed25519
-              chmod 0644 /tmux-ssh/known_hosts
-              chown 1000:1000 /tmux-ssh/id_ed25519 /tmux-ssh/known_hosts
-          securityContext:
-            allowPrivilegeEscalation: false
-            capabilities:
-              drop:
-                - ALL
-              add:
-                - CHOWN
-            runAsUser: 0
       containers:
         app:
           image:
             repository: registry.lajas.tech/opencode
-            tag: "sha-74f0c1ae@sha256:5eea4dee9b7b2f00f90ed12e30125e83cf25e25dd087c9f2df6193c345366939"
+            tag: "0.0.15"
             pullPolicy: IfNotPresent
           args:
             - serve
@@ -60,6 +40,51 @@ app-template:
             XDG_DATA_HOME: /home/opencode/.local/share
             XDG_STATE_HOME: /home/opencode/.local/state
             OPENCODE_CONFIG: /etc/opencode-managed/opencode.json
+            GITEA_INSTANCE_URL: https://git.lajas.tech
+            OPENCODE_API_KEY:
+              valueFrom:
+                secretKeyRef:
+                  name: opencode-server-auth
+                  key: OPENCODE_API_KEY
+            MCP_TMUX_API_KEY:
+              valueFrom:
+                secretKeyRef:
+                  name: mcp-tmux-auth
+                  key: MCP_TMUX_API_KEY
+            KUBERNETES_TOKEN:
+              valueFrom:
+                secretKeyRef:
+                  name: opencode-server-auth
+                  key: kubernetes_token
+            GITEA_TOKEN:
+              valueFrom:
+                secretKeyRef:
+                  name: opencode-server-auth
+                  key: gitea_token
+            GH_TOKEN:
+              valueFrom:
+                secretKeyRef:
+                  name: opencode-server-auth
+                  key: github_token
+            WOODPECKER_TOKEN:
+              valueFrom:
+                secretKeyRef:
+                  name: opencode-server-auth
+                  key: woodpecker_token
+            CONTEXT7_API_KEY:
+              valueFrom:
+                secretKeyRef:
+                  name: opencode-server-auth
+                  key: context7_token
+            GIT_CONFIG_COUNT: "3"
+            GIT_CONFIG_KEY_0: "url.https://git.lajas.tech/.insteadOf"
+            GIT_CONFIG_VALUE_0: "ssh://git@git.lajas.tech/"
+            GIT_CONFIG_KEY_1: "url.https://git.lajas.tech/.insteadOf"
+            GIT_CONFIG_VALUE_1: "git@git.lajas.tech:"
+            GIT_CONFIG_KEY_2: "credential.https://git.lajas.tech.helper"
+            GIT_CONFIG_VALUE_2: >-
+              !f() { if [ "$1" = get ] && [ -n "$GITEA_TOKEN" ]; then
+              printf 'username=llajas\npassword=%s\n' "$GITEA_TOKEN"; fi; }; f
           securityContext:
             allowPrivilegeEscalation: false
             capabilities:
@@ -84,6 +109,7 @@ app-template:
                     - http://127.0.0.1:4097/global/health
                 failureThreshold: 30
                 periodSeconds: 5
+                timeoutSeconds: 5
             liveness:
               enabled: true
               custom: true
@@ -97,7 +123,9 @@ app-template:
                     - --output
                     - /dev/null
                     - http://127.0.0.1:4097/global/health
+                failureThreshold: 6
                 periodSeconds: 15
+                timeoutSeconds: 10
             readiness:
               enabled: true
               custom: true
@@ -112,6 +140,7 @@ app-template:
                     - /dev/null
                     - http://127.0.0.1:4097/global/health
                 periodSeconds: 5
+                timeoutSeconds: 5
           resources:
             requests:
               cpu: 500m
@@ -208,28 +237,6 @@ app-template:
           app:
             - path: /etc/opencode-managed
               readOnly: true
-    tmux-ssh:
-      type: secret
-      name: opencode-tmux-ssh
-      defaultMode: 0440
-      items:
-        - key: private-key
-          path: id_ed25519
-        - key: known_hosts
-          path: known_hosts
-      advancedMounts:
-        opencode:
-          prepare-tmux-ssh:
-            - path: /tmux-ssh-source
-              readOnly: true
-    tmux-ssh-runtime:
-      type: emptyDir
-      advancedMounts:
-        opencode:
-          prepare-tmux-ssh:
-            - path: /tmux-ssh
-          app:
-            - path: /home/opencode/.ssh/tmux-mcp
     proxy-auth:
       type: secret
       name: opencode-server-auth
@@ -255,8 +262,8 @@ opSecrets:
   secrets:
     - item: 4msntvjd4yesnjuli2ywrkic5i
       secretName: opencode-server-auth
-    - item: 4akfuxcnmy4ittsanxbnnyz6xi
-      secretName: opencode-tmux-ssh
+    - item: b4bssjzx57co4k5tybu4k3cqx4
+      secretName: mcp-tmux-auth
 
 httpRoute:
   host: opencode.lajas.tech

@@ -1,0 +1,10 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: dumpster-fire-controller-dashboard
+  namespace: {{ .Release.Namespace }}
+  labels:
+    grafana_dashboard: "1"
+data:
+  dumpster-fire-controller.json: |-
+{{ .Files.Get "files/dumpster-fire-controller-dashboard.json" | indent 4 }}

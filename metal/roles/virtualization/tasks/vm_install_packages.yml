@@ -2,8 +2,27 @@
 ---
 # tasks file for vm_install_packages
 
+# Avoid invoking DNF on VMs that already have the guest agent.
+- name: Check qemu-guest-agent installation on Fedora VMs
+  ansible.builtin.command: rpm -q qemu-guest-agent
+  register: vm_guest_agent_rpm
+  changed_when: false
+  failed_when: vm_guest_agent_rpm.rc not in [0, 1]
+  when:
+    - ansible_distribution == "Fedora"
+    - inventory_hostname in groups['metal']
+    - hostvars[inventory_hostname].virtual | default(false)
+
 # Ensure qemu-guest-agent is installed
-- name: Ensure qemu-guest-agent is installed on Fedora VMs
+- name: Install qemu-guest-agent on Fedora 45
+  ansible.builtin.command: dnf5 -y install qemu-guest-agent
+  become: true
+  when:
+    - ansible_distribution == "Fedora"
+    - ansible_distribution_major_version | int >= 45
+    - vm_guest_agent_rpm.rc | default(0) == 1
+
+- name: Ensure qemu-guest-agent is installed on older Fedora VMs
   dnf:
     name: qemu-guest-agent
     state: present
@@ -12,6 +31,8 @@
     - ansible_distribution == "Fedora"
     - inventory_hostname in groups['metal']
     - hostvars[inventory_hostname].virtual | default(false)
+    - vm_guest_agent_rpm.rc == 1
+    - ansible_distribution_major_version | int < 45
 
 # Ensure qemu-guest-agent service is started and enabled
 - name: Ensure qemu-guest-agent service is running

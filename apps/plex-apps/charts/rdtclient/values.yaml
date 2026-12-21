@@ -12,7 +12,7 @@ image:
   repository: rogerfar/rdtclient
   pullPolicy: IfNotPresent
   # Overrides the image tag whose default is the chart appVersion.
-  tag: 2.0.142
+  tag: 2.0.143
 
 replicaCount: 1
 
@@ -32,8 +32,6 @@ ingress:
     ingressclassName: nginx
     annotations:
       certManagerClusterIssuer: letsencrypt-prod
-      hajimariAppName: RDT-Client
-      hajimariIcon: cloud-download
     host: rdclient.lajas.tech
     path: /
     pathType: Prefix

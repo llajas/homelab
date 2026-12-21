@@ -1,0 +1,108 @@
+apiVersion: external-secrets.io/v1beta1
+kind: ExternalSecret
+metadata:
+  name: openshell-reconciler-oauth
+  namespace: openshell
+spec:
+  secretStoreRef:
+    kind: ClusterSecretStore
+    name: global-secrets
+  target:
+    name: openshell-reconciler-oauth
+    creationPolicy: Owner
+  data:
+    - secretKey: clientSecret
+      remoteRef:
+        key: keycloak-openshell-reconciler-oauth-source
+        property: password
+        conversionStrategy: Default
+        decodingStrategy: None
+        metadataPolicy: None
+---
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: openshell-reconciler-script
+  namespace: openshell
+data:
+  reconcile.sh: |
+    #!/bin/sh
+    set -eu
+
+    apt-get -qq update
+    apt-get -qq install -y --no-install-recommends curl ca-certificates openssh-client
+
+    # Match the gateway release; never pipe a mutable installer into this Job.
+    umask 077
+    cd "$HOME"
+    curl -fsSL --proto =https --max-time 90 -o cli.tgz https://github.com/ai-openshell/openshell/releases/download/v0.1.10/openshell-x86_64-unknown-linux-musl.tar.gz
+    echo '2467a09d839bb9af43bf1d649d72e77e596578cbd8e567b6e55a0c504c222f5f  cli.tgz' | sha256sum -c -
+    tar xzf cli.tgz -C /usr/local/bin openshell
+
+    # Private issuer and gateway share this public CA.
+    export SSL_CERT_FILE=/etc/openshell-backend-ca/ca.crt
+    p="$HOME/.config/openshell/gateways/openshell/mtls"
+    mkdir -p "$p"
+    cp "$SSL_CERT_FILE" "$p/ca.crt"
+    export OPENSHELL_WORKSPACE=automation
+    export OPENSHELL_NO_BROWSER=1
+    OPENSHELL_OIDC_CLIENT_SECRET="$(cat /var/run/secrets/reconciler/clientSecret)"
+    export OPENSHELL_OIDC_CLIENT_SECRET
+
+    openshell gateway add https://openshell.lajas.tech \
+      --name openshell \
+      --oidc-issuer https://keycloak.lajas.tech/realms/openshell \
+      --oidc-client-id openshell-reconciler \
+      --oidc-audience openshell-cli
+    unset OPENSHELL_OIDC_CLIENT_SECRET
+
+    openshell sandbox template get hermes-task >/dev/null
+    echo "--- hermes sandbox smoke test ---"
+    openshell sandbox create --no-auto-providers --no-keep --timeout 900 --template hermes-task -- sh -c 'id && hermes --version'
+---
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: hermes-sandbox-smoke-test
+  namespace: openshell
+spec:
+  backoffLimit: 1
+  template:
+    spec:
+      restartPolicy: Never
+      serviceAccountName: default
+      automountServiceAccountToken: false
+      containers:
+        - name: reconciler
+          image: debian:bookworm-slim
+          command: ["sh", "/scripts/reconcile.sh"]
+          env:
+            - name: HOME
+              value: /tmp
+          volumeMounts:
+            - name: script
+              mountPath: /scripts
+            - name: backend-ca
+              mountPath: /etc/openshell-backend-ca
+              readOnly: true
+            - name: reconciler-secret
+              mountPath: /var/run/secrets/reconciler
+              readOnly: true
+            - name: tmp
+              mountPath: /tmp
+      volumes:
+        - name: script
+          configMap:
+            name: openshell-reconciler-script
+            defaultMode: 0755
+        - name: backend-ca
+          secret:
+            secretName: openshell-gateway-ca
+            items:
+              - key: ca.crt
+                path: ca.crt
+        - name: reconciler-secret
+          secret:
+            secretName: openshell-reconciler-oauth
+        - name: tmp
+          emptyDir: {}

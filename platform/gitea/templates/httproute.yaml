@@ -5,11 +5,11 @@ metadata:
   namespace: gitea
   annotations:
     cert-manager.io/cluster-issuer: letsencrypt-prod
-    hajimari.io/appName: Gitea
-    hajimari.io/icon: git
 spec:
   parentRefs:
   - name: public-gateway
+    group: gateway.networking.k8s.io
+    kind: Gateway
     namespace: kube-system
     sectionName: https
   hostnames:
@@ -21,4 +21,7 @@ spec:
         value: /
     backendRefs:
     - name: gitea-http
+      group: ""
+      kind: Service
+      weight: 1
       port: 3000

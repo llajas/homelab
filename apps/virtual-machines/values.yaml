@@ -1,0 +1,22 @@
+machines:
+  arch-desktop:
+    cores: 2
+    memory: 4Gi
+    disk: 40Gi
+    seedSecret: arch-desktop-seed
+    image: https://geo.mirror.pkgbuild.com/images/v20261215.640028/Arch-Linux-x86_64-cloudimg-20261215.640028.qcow2
+    checksum: sha256:3de1de012f79d1a1f7b06be245563f37074f02502361016419e3dcb35e64cb29
+    macAddress: "1e:07:47:f6:16:1b"
+    access:
+      hostname: arch.vm.lajas.tech
+      ip: 10.138.0.235
+      clients: ["10.13.33.129/32"] # sector-nu
+      ssh: true
+      rdp: true
+      guacamole:
+        enabled: true
+        power: true  # Manual start and normal shutdown for the portal owner only
+        sshUser: arch  # Native, key-only SSH
+        rdpUser: desktop
+        rdpSecurity: tls
+        fingerprint: "sha256:39:82:E4:FA:3D:12:98:83:4A:7B:BF:6F:4A:7A:22:0A:0A:65:73:53:80:03:E9:FE:DA:AE:BE:AB:01:D4:00:50"

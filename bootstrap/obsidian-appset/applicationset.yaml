@@ -1,0 +1,51 @@
+apiVersion: argoproj.io/v1alpha1
+kind: ApplicationSet
+metadata:
+  name: obsidian-instances
+  namespace: argocd
+spec:
+  goTemplate: true
+  goTemplateOptions: ['missingkey=error']
+  generators:
+    - list:
+        elements:
+          - instance: obsidian
+            plugin: 'true'
+            clientNamespace: hermes-agent
+            # obsidian.lajas.tech: publish only after the private client and owner are applied.
+            browser: 'true'
+            sync: 'true'
+            appearance: 'true'
+  template:
+    metadata:
+      name: '{{.instance}}'
+    spec:
+      project: default
+      destination:
+        name: in-cluster
+        namespace: '{{.instance}}'
+      source:
+        repoURL: http://gitea-http.gitea:3000/ops/homelab
+        targetRevision: master
+        path: charts/obsidian
+        helm:
+          releaseName: '{{.instance}}'
+          parameters:
+            - name: browser.enabled
+              value: '{{.browser}}'
+            - name: sync.enabled
+              value: '{{.sync}}'
+            - name: appearance.enabled
+              value: '{{.appearance}}'
+            - name: mcp.enabled
+              value: '{{.plugin}}'
+            - name: mcp.clientNamespace
+              value: '{{.clientNamespace}}'
+      syncPolicy:
+        automated:
+          prune: true
+          selfHeal: true
+        syncOptions:
+          - CreateNamespace=true
+          - ApplyOutOfSyncOnly=true
+          - ServerSideApply=true

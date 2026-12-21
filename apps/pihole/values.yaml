@@ -149,8 +149,6 @@ ingress:
   # -- Annotations for the ingress
   annotations:
     cert-manager.io/cluster-issuer: letsencrypt-prod
-    hajimari.io/appName: Pihole
-    hajimari.io/icon: pi-hole
   path: /
   pathType: ImplementationSpecific
   hosts:
