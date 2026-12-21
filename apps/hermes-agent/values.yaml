@@ -18,6 +18,7 @@ hermes-agent:
     mcp_servers:
       obsidian:
         url: https://mcp.obsidian.svc.cluster.local:8443/mcp
+        protocol: legacy
         ssl_verify: /run/obsidian/server.crt
         strict_redirect_headers: true
         headers:
