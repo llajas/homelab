@@ -48,7 +48,7 @@ docker-registry:
     enabled: true
     # Recreated as RWX; registry images are disposable and will be rebuilt.
     existingClaim: registry-docker-registry-rwx
-    size: 50Gi
+    size: 32Gi
   garbageCollect:
     # The read-only coordinator below replaces the chart's online GC CronJob.
     enabled: false
