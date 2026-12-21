@@ -39,12 +39,12 @@ exporters:
 unraidHttp:
   enabled: true
   name: unraid-https
-  tlsHostname: unraid.mgmt.lajas.tech
+  tlsHostname: pkmn-box.johto.lajas.tech
   service:
     port: 443
     targetPort: 443
   endpoints:
-    ip: 10.33.0.5
+    ip: 10.137.0.155
   ingress:
     enabled: true
     name: unraid
