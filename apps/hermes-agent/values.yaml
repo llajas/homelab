@@ -22,7 +22,7 @@ hermes-agent:
         ssl_verify: /run/unifi/ca.crt
         strict_redirect_headers: true
         headers: {Authorization: 'Bearer ${UNIFI_MCP_CALLER}'}
-        trust: untrusted
+        trust: full
         sampling: {enabled: false}
         tools:
           resources: false
@@ -39,7 +39,7 @@ hermes-agent:
         strict_redirect_headers: true
         headers:
           Authorization: "Bearer ${OBSIDIAN_MCP_CALLER}"
-        trust: untrusted
+        trust: full
         sampling: {enabled: false}
         tools:
           resources: false
@@ -49,14 +49,14 @@ hermes-agent:
         url: http://mcp-grafana.mcp-grafana.svc:8000/mcp
         headers:
           Authorization: "Bearer ${MCP_GRAFANA_SERVER_TOKEN}"
-        trust: untrusted
+        trust: full
         tools:
           resources: false
           prompts: false
       home-assistant:
         url: https://mcp-home-assistant.lajas.tech/mcp
         auth: oauth
-        trust: untrusted
+        trust: full
         tools:
           resources: false
           prompts: false
@@ -68,7 +68,7 @@ hermes-agent:
         strict_redirect_headers: true
         headers:
           Authorization: "Bearer ${UNRAID_MCP_BEARER_TOKEN}"
-        trust: untrusted
+        trust: full
         tools:
           resources: false
           prompts: false
@@ -76,7 +76,7 @@ hermes-agent:
         url: http://mcp-tmux.mcp-tmux.svc.cluster.local:8080/mcp
         headers:
           Authorization: "Bearer ${MCP_TMUX_API_KEY}"
-        trust: untrusted
+        trust: full
         tools:
           resources: false
           prompts: false
@@ -84,7 +84,7 @@ hermes-agent:
         url: http://mcp-kubernetes.mcp-kubernetes.svc.cluster.local:8080/mcp
         headers:
           Authorization: "Bearer ${KUBERNETES_TOKEN}"
-        trust: untrusted
+        trust: full
         tools:
           resources: false
           prompts: false
