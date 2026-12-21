@@ -1,3 +1,4 @@
+keepMirror: false
 cloudnative-pg:
   fullnameOverride: cnpg-operator
   replicaCount: 2
