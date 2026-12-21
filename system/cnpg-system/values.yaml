@@ -10,7 +10,7 @@ cloudnative-pg:
     clusterWide: false
     data:
       # Discover CNPG-I plugin Services in the operator namespace as well.
-      WATCH_NAMESPACE: cnpg-paperless,cnpg-keep,cnpg-atuin,cnpg-system,cnpg-planka,cnpg-guacamole,cnpg-tenant-01
+      WATCH_NAMESPACE: cnpg-paperless,cnpg-keycloak,cnpg-keep,cnpg-atuin,cnpg-system,cnpg-planka,cnpg-guacamole,cnpg-tenant-01
   resources:
     requests: {cpu: 100m, memory: 256Mi}
   podDisruptionBudget:
@@ -45,7 +45,7 @@ plugin-barman-cloud:
   rbac:
     create: false # One Role per database namespace, not a ClusterRole.
   additionalEnv:
-    - {name: WATCH_NAMESPACE, value: "cnpg-paperless,cnpg-keep,cnpg-atuin,cnpg-planka,cnpg-guacamole,cnpg-tenant-01"}
+    - {name: WATCH_NAMESPACE, value: "cnpg-paperless,cnpg-keycloak,cnpg-keep,cnpg-atuin,cnpg-planka,cnpg-guacamole,cnpg-tenant-01"}
   resources:
     requests: {cpu: 50m, memory: 128Mi}
   affinity:
@@ -72,6 +72,10 @@ observability:
       backups: true
     - namespace: cnpg-paperless
       name: pg-paperless
+      instances: 3
+      backups: true
+    - namespace: cnpg-keycloak
+      name: pg-keycloak
       instances: 3
       backups: true
     - namespace: cnpg-planka

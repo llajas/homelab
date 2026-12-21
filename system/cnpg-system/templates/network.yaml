@@ -35,6 +35,9 @@ spec:
             k8s:io.kubernetes.pod.namespace: cnpg-paperless
             cnpg.io/cluster: pg-paperless
         - matchLabels:
+            k8s:io.kubernetes.pod.namespace: cnpg-keycloak
+            cnpg.io/cluster: pg-keycloak
+        - matchLabels:
             k8s:io.kubernetes.pod.namespace: cnpg-keep
             cnpg.io/cluster: pg-keep
         - matchLabels:
