@@ -3,7 +3,7 @@ hermes-agent:
     obsidian-client: obsidian
   image:
     repository: registry.lajas.tech/hermes-agent-runtime
-    tag: "0.0.65@sha256:6f020c1ac22f4c93b78b8e2f54173245cb4c522e30d2c87ed7033de9b0a43e61"
+    tag: "0.0.66@sha256:b74bb1193601326c399cf99c8d778040466eb7be115e3e3b867534697428d481"
   fullnameOverride: hermes-agent
   resources:
     requests:
