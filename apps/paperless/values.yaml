@@ -103,7 +103,7 @@ persistence:
     secretName: cifs.creds.smb
 
 # Switch only after the frozen import is verified. Keep PostgreSQL 16 for rollback.
-useCnpg: false
+useCnpg: true
 
 # -- Enable and configure postgresql database subchart under this key.
 #    If enabled, the app's db envs will be set for you.
