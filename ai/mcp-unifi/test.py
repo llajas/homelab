@@ -1,5 +1,10 @@
 import json, ssl, threading, http.server, time, uuid, httpx, uvicorn
 from pathlib import Path
+import runpy
+from unittest.mock import patch
+
+if not __debug__:
+    raise SystemExit('assertions required')
 site, a, b = [str(uuid.uuid4()) for _ in range(3)]
 key, token = 'K'*40, 'A'*48
 seen = []
@@ -21,6 +26,22 @@ mock.socket=ctx.wrap_socket(mock.socket,server_side=True)
 threading.Thread(target=mock.serve_forever,daemon=True).start()
 assert Path('chart/server.py').exists(), 'missing five-tool gateway'
 from chart.server import build
+fields = {'UNIFI_SITE_ID':site, 'UNIFI_API_KEY':key, 'UNIFI_MCP_CALLER':token}
+for missing in fields:
+    def fixture(path):
+        assert path.parent == Path('/run/auth')
+        if path.name == missing:
+            raise FileNotFoundError(missing)
+        return fields[path.name]
+    with patch.object(Path,'read_text',fixture), patch.object(uvicorn,'run') as serve:
+        try:
+            runpy.run_path('chart/server.py',run_name='__main__')
+        except FileNotFoundError as exc:
+            assert str(exc) == missing
+        else:
+            raise AssertionError('missing credential accepted')
+        serve.assert_not_called()
+print('missing projected fields fail before listen')
 for bad in ['', ' ', 'a'*47, key, '!'*48]:
     try: build(site,key,bad,'localhost','crt',mock.server_port)
     except ValueError: continue
@@ -34,7 +55,13 @@ for bad_site,bad_key in [('',key),('default',key),(site,''),(site,token),(site,k
     except ValueError: continue
     raise AssertionError('invalid backend configuration accepted')
 app=build(site,key,token,'localhost','crt',mock.server_port)
-s=uvicorn.Server(uvicorn.Config(app,host='127.0.0.1',port=8443,ssl_certfile='crt',ssl_keyfile='key',access_log=False,log_level='error'))
+from chart.server import rotating_tls
+import tempfile, subprocess
+rotation = tempfile.TemporaryDirectory(dir='.')
+root = Path(rotation.name).resolve()
+live = root/'live'
+live.symlink_to(Path.cwd())
+s=uvicorn.Server(uvicorn.Config(app,host='127.0.0.1',port=8443,ssl_context_factory=rotating_tls,ssl_certfile=str(live/'crt'),ssl_keyfile=str(live/'key'),access_log=False,log_level='error'))
 threading.Thread(target=s.run,daemon=True).start()
 for _ in range(100):
     if s.started: break
@@ -92,5 +119,68 @@ for extra in [{'error':key}, {'note':token}, {'count':True}, {'data':'x'}]:
     Mock.extra=extra
     r=call(0,{})
     assert r.json()['result'].get('isError') and key not in r.text and token not in r.text, 'unsafe upstream success'
+# Capture every HTTP method, including ones without a do_* handler.
+Mock.extra = {}
+wire = []
+parse = Mock.parse_request
+def record(self):
+    ok = parse(self)
+    if ok:
+        wire.append((self.command, self.path, self.headers.get_all('X-API-Key'),
+                     self.headers.get('Authorization'), self.headers.get('Cookie')))
+    return ok
+Mock.parse_request = record
+headers = {'Authorization':'Bearer '+token}
+params = {'name':names[0], 'arguments':{}}
+message = {'jsonrpc':'2.0','id':3,'method':'tools/call','params':params}
+for bad in ['', key, 'B'*48]:
+    assert rpc('tools/call',params,bad).status_code == 401
+assert client.post(url,headers=list(headers.items())*2,json=message).status_code == 401
+for method in ['GET','PUT','DELETE','PATCH','OPTIONS']:
+    assert client.request(method,url,headers=headers,json=message).status_code == 405
+for suffix in ['/other','?siteId='+b]:
+    assert client.post(url+suffix,headers=headers,json=message).status_code == 405
+assert client.post(url,headers={**headers,'Origin':'https://example.invalid'},json=message).status_code == 405
+for i,valid in enumerate([{}, {}, {}, pair, {'trafficMatchingListId':a}]):
+    for field,value in [('siteId',b),('path','/clients'),('method','DELETE'),('includeSecrets',True)]:
+        assert call(i,{**valid,field:value}).status_code == 400
+for bad in [None, [], {'offset':100001}, {'limit':1.5}, {'limit':'1'}, {'offset':False}]:
+    assert call(0,bad).status_code == 400
+for raw in [b'{', b'[]', b'x'*16385, json.dumps(message).replace('"arguments": {}','"arguments":{"siteId":"other"},"arguments":{}').encode()]:
+    status = client.post(url,headers={**headers,'Content-Type':'application/json'},content=raw).status_code
+    assert status == 400, (status, raw.count(b'"arguments"'), len(wire))
+assert not wire
+for i,valid in enumerate([{}, {}, {}, pair, {'trafficMatchingListId':a}]):
+    assert not call(i,valid).json()['result'].get('isError')
+assert wire == [('GET',prefix+p,[key],None,None) for p in expected]
+for status in [301,307,308,401,403,429,503]:
+    Mock.status = status
+    r = call(0,{})
+    assert r.json()['result']['isError'] and not any(v in r.text for v in (key,token,'private failure'))
+Mock.status = 200
+for extra in [{'data':[{'name':key}]}, {'data':[{'note':token}]}, {'data':[{'name':'x'*512001}]}]:
+    Mock.extra = extra
+    r = call(0,{})
+    assert r.json()['result']['isError'] and key not in r.text and token not in r.text
+assert wire[5:] == [('GET',prefix+expected[0],[key],None,None)]*10
+for target,context in [(url,ssl.create_default_context()), (url.replace('localhost','127.0.0.1'),ssl.create_default_context(cafile='crt'))]:
+    try:
+        httpx.post(target,verify=context,trust_env=False,json=message)
+    except httpx.ConnectError as exc:
+        assert 'CERTIFICATE_VERIFY_FAILED' in str(exc)
+    else:
+        raise AssertionError('invalid service certificate accepted')
+print('authorization, malformed inputs, wire allowlist, error redaction and service TLS passed')
+subprocess.run(['openssl','req','-x509','-newkey','rsa:2048','-nodes','-keyout','key','-out','crt','-days','1','-subj','/CN=localhost','-addext','subjectAltName=DNS:localhost'],cwd=root,check=True,stderr=subprocess.DEVNULL)
+(root/'next').symlink_to(root)
+(root/'next').replace(live)
+for trust in ['crt',str(root/'crt')]:
+    try:
+        r = httpx.post(url,verify=ssl.create_default_context(cafile=trust),trust_env=False,headers={'Host':'mcp.mcp-unifi.svc.cluster.local:8443'},json=message)
+    except httpx.ConnectError as exc:
+        assert trust == 'crt' and 'CERTIFICATE_VERIFY_FAILED' in str(exc)
+    else:
+        assert trust != 'crt' and r.status_code == 401
+print('projected TLS replacement passed without restart')
 s.should_exit=True
 mock.shutdown()

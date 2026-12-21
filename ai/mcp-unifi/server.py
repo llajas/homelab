@@ -104,7 +104,13 @@ def build(site, key, caller, host, ca=None, port=443):
                 body.extend(chunk)
                 if len(body) > 16384:
                     raise ValueError
-            msg = json.loads(body.decode('utf-8'))
+            def unique_object(pairs):
+                obj = dict(pairs)
+                if len(obj) != len(pairs):
+                    raise ValueError
+                return obj
+
+            msg = json.loads(body.decode('utf-8'), object_pairs_hook=unique_object)
             method = msg['method']
             if method == 'tools/call':
                 p = msg['params']
@@ -134,8 +140,29 @@ def build(site, key, caller, host, ca=None, port=443):
     return app
 
 
+def rotating_tls(config, factory):
+    # Kubernetes swaps the Secret directory symlink. Never mutate a live context.
+    listener = factory()
+    current = listener
+    generation = None
+
+    def select(conn, name, context):
+        nonlocal current, generation
+        try:
+            paths = tuple(Path(p).resolve(strict=True) for p in (config.ssl_certfile, config.ssl_keyfile))
+            if paths != generation:
+                current = factory()
+                generation = paths
+            conn.context = current
+        except OSError:
+            return ssl.ALERT_DESCRIPTION_INTERNAL_ERROR
+
+    listener.sni_callback = select
+    return listener
+
+
 if __name__ == '__main__':
     def field(name):
         return Path('/run/auth',name).read_text()
     app = build(field('UNIFI_SITE_ID'), field('UNIFI_API_KEY'), field('UNIFI_MCP_CALLER'), os.environ['CONSOLE_HOST'], os.getenv('CONSOLE_CA'))
-    uvicorn.run(app, host='0.0.0.0', port=8443, ssl_certfile='/run/tls/tls.crt', ssl_keyfile='/run/tls/tls.key', access_log=False, log_level='critical', proxy_headers=False, ws='none', limit_concurrency=16)
+    uvicorn.run(app, host='0.0.0.0', port=8443, ssl_context_factory=rotating_tls, ssl_certfile='/run/tls/tls.crt', ssl_keyfile='/run/tls/tls.key', access_log=False, log_level='critical', proxy_headers=False, ws='none', limit_concurrency=16)
