@@ -6,7 +6,7 @@ onepassword:
   oidcItemTitle: "homelab-kanidm-grafana-oidc-client-secret"
 
 grafana:
-  keepStage: false
+  keepStage: true
   keepMirror: false
   keepRemoveContact: false
   keepUnraid: false
