@@ -6,6 +6,10 @@ onepassword:
   oidcItemTitle: "homelab-kanidm-grafana-oidc-client-secret"
 
 grafana:
+  # Track supported security patches independently of the chart's appVersion.
+  image:
+    repository: grafana/grafana
+    tag: "12.4.17@sha256:dd99fc996790aa7d70afa503d81df867f5be799277f5b63386a3e94b6f17181b"
   keepStage: true
   keepMirror: true
   keepRemoveContact: false
