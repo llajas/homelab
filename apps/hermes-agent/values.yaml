@@ -16,6 +16,22 @@ hermes-agent:
     kanban:
       max_in_progress: 3
     mcp_servers:
+      unifi:
+        url: https://mcp.mcp-unifi.svc.cluster.local:8443/mcp
+        protocol: legacy
+        ssl_verify: /run/unifi/ca.crt
+        strict_redirect_headers: true
+        headers: {Authorization: 'Bearer ${UNIFI_MCP_CALLER}'}
+        trust: untrusted
+        sampling: {enabled: false}
+        tools:
+          resources: false
+          prompts: false
+          include:
+            - unifi_list_firewall_zones
+            - unifi_list_firewall_policies
+            - unifi_get_firewall_policy_ordering
+            - unifi_list_traffic_matching_lists
       obsidian:
         url: https://mcp.obsidian.svc.cluster.local:8443/mcp
         protocol: legacy
@@ -92,6 +108,10 @@ hermes-agent:
     - secretRef:
         name: hermes-agent-secrets
   extraVolumes:
+    - name: unifi-trust
+      configMap:
+        name: unifi-trust
+        items: [{key: ca.crt, path: ca.crt}]
     - name: obsidian-trust
       configMap: {name: obsidian-trust}
     - name: unraid-client
@@ -103,6 +123,7 @@ hermes-agent:
           - {key: CLIENT_CERT, path: client.crt}
           - {key: CLIENT_KEY, path: client.key}
   extraVolumeMounts:
+    - {name: unifi-trust, mountPath: /run/unifi, readOnly: true}
     - name: obsidian-trust
       mountPath: /run/obsidian
       readOnly: true
@@ -110,6 +131,9 @@ hermes-agent:
       mountPath: /run/unraid
       readOnly: true
   extraEnv:
+    - name: UNIFI_MCP_CALLER
+      valueFrom:
+        secretKeyRef: {name: unifi-firewall-caller, key: UNIFI_MCP_CALLER, optional: false}
     - name: OBSIDIAN_MCP_CALLER
       valueFrom:
         secretKeyRef: {name: obsidian-mcp-caller, key: password}
