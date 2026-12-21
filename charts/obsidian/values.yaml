@@ -1,6 +1,6 @@
 desktop:
   repository: registry.lajas.tech/obsidian-runtime
-  tag: 0.0.2@sha256:39de113fa0b97abd184d743438e3c303d5728ce31fd3dac267c880fe7ee1176b
+  tag: 0.0.9@sha256:c106188d01a1de75e06bac9602cb8f4c28ddae08ffcfd2cc9d650981b293a459
 appearance:
   enabled: false
 browser:
