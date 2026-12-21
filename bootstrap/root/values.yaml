@@ -27,13 +27,13 @@ stacks:
         values: *pihole
       external-dns-unifi:
         path: charts/external-dns-unifi
-        manual: true  # Enable auto-sync only after provisioning the dedicated local key.
+        manual: true  # Auto-sync and provider selection are independent.
         values:
           interval: 5m
           txtOwnerId: homelab-unifi
           domainFilters: [lajas.tech]
           excludeDomains: [vm.lajas.tech]  # Forward Domain owned by unifi-sdn
-          extraArgs: [--dry-run]
+          provider: {name: inmemory}  # A webhook can write even with --dry-run.
   - name: platform
   - name: apps
   - name: ai

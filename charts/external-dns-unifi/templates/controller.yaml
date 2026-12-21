@@ -36,5 +36,11 @@ spec:
   egress:
     - toEntities: [kube-apiserver]
       toPorts: [{ports: [{port: '6443', protocol: TCP}]}]
+    {{- $dns := index .Values "external-dns" }}
+    {{- if eq $dns.provider.name "webhook" }}
+    {{- if has "--dry-run" $dns.extraArgs }}
+    {{- fail "The UniFi webhook writes even in dry-run mode; use inmemory for preview" }}
+    {{- end }}
     - toCIDR: [10.137.0.1/32]
       toPorts: [{ports: [{port: '443', protocol: TCP}]}]
+    {{- end }}

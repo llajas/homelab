@@ -38,10 +38,22 @@ for gen in releases:
     assert '--policy=upsert-only' in flags
     if name == 'external-dns-unifi':
         assert spec['syncPolicy']['automated']['enabled'] is False
-        assert {'--provider=webhook', '--dry-run', '--managed-record-types=A',
+        for preview in (deploy, next(x for x in render(name, item['path']) if x['kind'] == 'Deployment')):
+            controller, = preview['spec']['template']['spec']['containers']
+            assert [f for f in controller['args'] if f.startswith('--provider=')] == ['--provider=inmemory']
+            assert 'UNIFI_API_KEY' not in str(preview)
+        assert '--inmemory-zone=lajas.tech' in flags and '--dry-run' in flags
+        # Exercise the separate live render without contacting the provider.
+        live = render(name, item['path'], '-f', '/dev/stdin', '--set',
+                      'external-dns.provider.name=webhook', '--set-json',
+                      'external-dns.extraArgs=[]', values=helm['values'].encode())
+        writer, = [d for d in live if d['kind'] == 'Deployment']
+        main, sidecar = writer['spec']['template']['spec']['containers']
+        flags = main['args']
+        assert '--dry-run' not in flags and '--policy=upsert-only' in flags
+        assert {'--provider=webhook', '--managed-record-types=A',
                 '--domain-filter=lajas.tech', '--exclude-domains=vm.lajas.tech',
                 '--txt-owner-id=homelab-unifi'} <= set(flags), flags
-        sidecar, = rest
         env = {x['name']: x for x in sidecar['env']}
         ref = env['UNIFI_API_KEY']['valueFrom']['secretKeyRef']
         assert ref == {'name': name, 'key': 'UNIFI_API_KEY'}
@@ -55,4 +67,4 @@ for gen in releases:
     if name != 'external-dns':
         assert any('target notin (homelab-tunnel.lajas.tech)' in x for x in flags)
 assert owners == ['ednsp-1'], owners
-print('PASS: both root entry points, four DNS deployments, one CRD owner, isolated UniFi dry-run')
+print('PASS: both root entry points, four DNS deployments, one CRD owner, isolated UniFi preview and live render')

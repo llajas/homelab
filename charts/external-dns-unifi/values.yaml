@@ -1,6 +1,6 @@
 external-dns:
   provider:
-    name: webhook
+    name: inmemory
     webhook:
       image:
         repository: ghcr.io/home-operations/external-dns-unifi-webhook
@@ -39,4 +39,4 @@ external-dns:
   registry: txt
   txtPrefix: k8s.unifi.%{record_type}-
   policy: upsert-only
-  extraArgs: [--dry-run]
+  extraArgs: [--inmemory-zone=lajas.tech, --dry-run]
