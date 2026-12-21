@@ -102,31 +102,8 @@ persistence:
     driver: "smb.csi.k8s.io"
     secretName: cifs.creds.smb
 
-# Switch only after the frozen import is verified. Keep PostgreSQL 16 for rollback.
-useCnpg: true
-
-# -- Enable and configure postgresql database subchart under this key.
-#    If enabled, the app's db envs will be set for you.
-#    [[ref]](https://github.com/bitnami/charts/tree/main/bitnami/postgresql)
-# @default -- See [values.yaml](./values.yaml)
-postgresql:
-  enabled: true
-  auth:
-    database: paperless
-    #postgresPassword: changeme
-    existingSecret: paperless-secret
-    existingSecretPasswordKey: postgres-password
-  primary:
-    persistence:
-      enabled: true
-      storageClass: ""
-      size: 8Gi
-  image:
-    repository: bitnamilegacy/postgresql
-    tag: 16.2.0-debian-11-r1
-
 # -- Enable and configure mariadb database subchart under this key.
-#    If enabled, the app's db envs will be set for you.
+#    This does not change the Paperless connection to CloudNativePG.
 #    [[ref]](https://github.com/bitnami/charts/tree/main/bitnami/mariadb)
 # @default -- See [values.yaml](./values.yaml)
 mariadb:
@@ -186,9 +163,6 @@ opSecrets:
   redis:
     item: "k4k4iiq2soj5bjxtya35c3bxx4"
     secretName: "paperless-redis"
-  postgres:
-    item: "k4k4iiq2soj5bjxtya35c3bxx4"
-    secretName: "paperless-postgresql"
   paperless:
     item: "k4k4iiq2soj5bjxtya35c3bxx4"
     secretName: "paperless-secret"

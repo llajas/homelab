@@ -10,7 +10,6 @@ env:
   {{- end }}
   {{- end }}
 
-  {{- if .Values.useCnpg }}
   PAPERLESS_DBENGINE: postgresql
   PAPERLESS_DBHOST: pg-paperless-rw.cnpg-paperless.svc.cluster.local
   PAPERLESS_DBNAME: paperless
@@ -22,30 +21,6 @@ env:
   # The startup check uses pg_isready, not Django's settings.
   PGSSLMODE: verify-full
   PGSSLROOTCERT: /etc/paperless-db/ca.crt
-  {{- else if .Values.postgresql.enabled }}
-  {{- with .Values.postgresql }}
-  PAPERLESS_DBENGINE: postgresql
-  PAPERLESS_DBHOST: {{ $.Release.Name }}-postgresql
-  PAPERLESS_DBNAME: {{ .auth.database }}
-  PAPERLESS_DBUSER: {{ default "postgres" .auth.username }}
-  PAPERLESS_DBPASS:
-    secretKeyRef:
-      name: {{ $.Release.Name }}-postgresql
-      key: {{ if not .auth.password }}postgres-{{ end }}password
-  {{- end }}
-  {{- else if .Values.mariadb.enabled }}
-  {{- with .Values.mariadb}}
-  PAPERLESS_DBENGINE: mariadb
-  PAPERLESS_DBHOST: {{ $.Release.Name }}-mariadb
-  PAPERLESS_DBNAME: {{ .auth.database }}
-  PAPERLESS_DBUSER: {{ .auth.username }}
-  PAPERLESS_DBPASS:
-    secretKeyRef:
-      name: {{ $.Release.Name }}-mariadb
-      key: mariadb-password
-  {{- end }}
-  {{- end }}
-
   {{- if .Values.redis.enabled }}
   {{- with .Values.redis }}
   A_REDIS_PASSWORD:
@@ -56,7 +31,6 @@ env:
   {{- end }}
   {{- end }}
 
-{{- if .Values.useCnpg }}
 podLabels:
   cnpg-client: pg-paperless
 persistence:
@@ -68,19 +42,10 @@ persistence:
       - {key: ca.crt, path: ca.crt}
     mountPath: /etc/paperless-db
     readOnly: true
-{{- end }}
 {{- end -}}
-{{- if not (kindIs "bool" .Values.useCnpg) }}
-  {{- fail "useCnpg must be a boolean" }}
-{{- end }}
-{{- if .Values.useCnpg }}
-  {{- if not (and (kindIs "bool" .Values.postgresql.enabled) .Values.postgresql.enabled) }}
-    {{- fail "keep postgresql.enabled=true for rollback" }}
-  {{- end }}
-  {{- range $key, $_ := .Values.env }}
-    {{- if or (hasPrefix "PAPERLESS_DB" $key) (hasPrefix "PGSSL" $key) }}
-      {{- fail "remove conflicting database environment overrides before enabling useCnpg" }}
-    {{- end }}
+{{- range $key, $_ := .Values.env }}
+  {{- if or (hasPrefix "PAPERLESS_DB" $key) (hasPrefix "PGSSL" $key) }}
+    {{- fail "remove conflicting database environment overrides" }}
   {{- end }}
 {{- end }}
 {{- $_ := merge .Values (include "healthchecks.harcodedValues" . | fromYaml) -}}
