@@ -1,0 +1,15 @@
+replace(){
+    cp "$1" "$2.next" && cmp -s "$1" "$2.next" && mv -f "$2.next" "$2"
+}
+publish(){
+    local src=$1 dst=$2
+    if cmp -s "$src" "$dst"; then echo unchanged; return 0; fi
+    replace "$dst" previous.pem && replace "$src" "$dst" || return 1
+    if reload && check "$src"; then echo deployed; return 0; fi
+    if replace previous.pem "$dst" && reload && check previous.pem; then
+        echo rollback-verified >&2
+    else
+        echo rollback-failed >&2
+    fi
+    return 1
+}
