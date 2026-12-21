@@ -38,10 +38,11 @@ exporters:
 # === Optional Unraid HTTP exposure with Ingress ===
 unraidHttp:
   enabled: true
-  name: unraid-http
+  name: unraid-https
+  tlsHostname: unraid.mgmt.lajas.tech
   service:
-    port: 8080
-    targetPort: 80
+    port: 8443
+    targetPort: 8443
   endpoints:
     ip: 10.33.0.5
   ingress:
