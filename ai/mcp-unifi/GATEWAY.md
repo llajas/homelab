@@ -22,22 +22,11 @@ IDs are canonical lowercase UUIDs. Page accepts only optional integers `offset` 
 
 ## Rollout and rollback
 
-1. This chart deploys the gateway. Set `enabled: false` to disable it. Client rollout is separate and idle-gated. `fixtures/default.yaml` is an offline example, not a release override. Run `python3 ai/mcp-unifi/fixtures/check.py` with Helm 3 and PyYAML; replay the loopback suite below in the pinned runtime. Render the actual client and gateway together before release.
+1. This chart deploys the gateway. Set `enabled: false` to disable it. Client rollout is separate and idle-gated. `fixtures/default.yaml` is an offline example, not a release override. Run `python3 ai/mcp-unifi/fixtures/check.py` with Helm 3 and PyYAML; test the promoted image as described below. Render the actual client and gateway together before release.
 2. Verify the dedicated local View Only identity and Integration site UUID. Match the two existing homelab item references without logging values. The namespaced `unifi-serving` Issuer uses `unifi-root`. Distribute only its verified public CA to the client, from the root CertificateRequest status. Never copy root private material. Check root expiry independently of leaf rotation. Test leaf renewal with a fresh handshake and stable trust. For CA rotation overlap old and new public roots, reload clients, switch issuer and verify before retiring old trust.
 3. Stage network controls before credentials: check effective policies, allow only the selected Hermes pods to gateway TCP 8443 and gateway to the local console /32 TCP 443 with verified SNI. Verify excluded client denial with a working control and no direct client path to the console. Check Secret field projections, certificate readiness, image digest and process health; verify anonymous and wrong bearer denial.
 4. In an approved idle window across profiles, add only the caller reference and public trust to Hermes, replace the pod for new env/mounts, and register only in default. Account for automatic operator restarts during credential rotation. Check the active catalog in every profile and exercise all five reads through default, including both directions of a known zone pair and an existing matching list detail. Report unavailable data, never create test objects or elevate.
 5. To roll back, disconnect default first, remove persisted registration, revert client mounts, env and egress in Git and coordinate pod replacement. Revert gateway activation and verify pruning of workloads, grants, synchronized Secrets and trust artifacts. Verify absence from all catalogs. Revoke or rotate dedicated credentials separately with owner authorization.
+## Runtime verification
 
-## Loopback test
-
-Run from the repository root in a disposable environment with the chart's pinned Python runtime and OpenSSL. No credentials or live console required.
-
-```sh
-set -eu
-work=$(mktemp -d)
-cp -R ai/mcp-unifi "$work/chart"
-cd "$work"
-cp chart/test.py .
-openssl req -x509 -newkey rsa:2048 -nodes -keyout key -out crt -days 1 -subj /CN=localhost -addext subjectAltName=DNS:localhost
-/opt/hermes/.venv/bin/python -B test.py
-```
+Build the gateway and its loopback tests in `ops/mcp-unifi-runtime`. Only consume numbered releases promoted after scanning the same digest. Run the matching revision of `test.py` in a fresh disposable directory as UID 10000 with the published `/app/server.py` copied to `gateway/server.py`, using `/venv/bin/python -B test.py`. Use synthetic inputs only; never mount live credentials in the test pod. Keep the image entrypoint and `/app` intact.

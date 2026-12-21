@@ -4,6 +4,7 @@
 {{- $ip := required "consoleIP" .Values.consoleIP }}
 {{- if not (regexMatch "^([0-9]{1,3}\\.){3}[0-9]{1,3}$" $ip) }}{{ fail "expected one IPv4 address" }}{{ end }}
 {{- if eq .Values.backendItem .Values.callerItem }}{{ fail "separate items required" }}{{ end }}
+{{- if not (regexMatch "^0[.]0[.][0-9]+@sha256:[a-f0-9]{64}$" .Values.image.tag) }}{{ fail "expected numbered image with digest" }}{{ end }}
 {{- range $name, $id := dict "backend" .Values.backendItem "caller" .Values.callerItem }}
 ---
 apiVersion: onepassword.com/v1
@@ -48,13 +49,6 @@ spec:
     - to: [{ipBlock: {cidr: {{ $ip }}/32}}]
       ports: [{protocol: TCP, port: 443}]
 ---
-apiVersion: v1
-kind: ConfigMap
-metadata: {name: gateway}
-data:
-  server.py: |
-{{ .Files.Get "server.py" | indent 4 }}
----
 apiVersion: apps/v1
 kind: Deployment
 metadata: {name: mcp-unifi}
@@ -64,19 +58,17 @@ spec:
   template:
     metadata:
       labels: {app: mcp-unifi}
-      annotations:
-        checksum/server: {{ .Files.Get "server.py" | sha256sum }}
     spec:
       automountServiceAccountToken: false
       enableServiceLinks: false
+      nodeSelector: {kubernetes.io/arch: amd64}
       hostAliases:
         - ip: {{ $ip | quote }}
           hostnames: [{{ required "consoleHost" .Values.consoleHost | quote }}]
-      securityContext: {runAsNonRoot: true, runAsUser: 10000, fsGroup: 10000, seccompProfile: {type: RuntimeDefault}}
+      securityContext: {runAsNonRoot: true, runAsUser: 10000, runAsGroup: 10000, fsGroup: 10000, seccompProfile: {type: RuntimeDefault}}
       containers:
         - name: gateway
-          image: registry.lajas.tech/hermes-agent-runtime:0.0.66@sha256:b74bb1193601326c399cf99c8d778040466eb7be115e3e3b867534697428d481
-          command: [/opt/hermes/.venv/bin/python, -IB, /app/server.py]
+          image: {{ printf "%s:%s" .Values.image.repository .Values.image.tag | quote }}
           env:
             - name: CONSOLE_HOST
               value: {{ .Values.consoleHost | quote }}
@@ -84,12 +76,9 @@ spec:
           securityContext: {readOnlyRootFilesystem: true, allowPrivilegeEscalation: false, capabilities: {drop: [ALL]}}
           readinessProbe: {tcpSocket: {port: 8443}}
           volumeMounts:
-            - {name: code, mountPath: /app, readOnly: true}
             - {name: auth, mountPath: /run/auth, readOnly: true}
             - {name: tls, mountPath: /run/tls, readOnly: true}
       volumes:
-        - name: code
-          configMap: {name: gateway}
         - name: tls
           secret: {secretName: mcp-tls, defaultMode: 0440}
         - name: auth
