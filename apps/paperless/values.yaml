@@ -151,8 +151,8 @@ redis:
       requests:
         memory: 512Mi
   image:
-    repository: bitnamilegacy/redis
-    tag: 6.2.9-debian-11-r0
+    repository: library/redis
+    tag: 6.2.24-bookworm@sha256:c1198c5ef10fbd0fefe26662bf27eec3fec17dbae77b025e1a45aeb6b9a4f231
 
 global:
   security:
