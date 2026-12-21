@@ -38,12 +38,13 @@ exporters:
 # === Optional Unraid HTTP exposure with Ingress ===
 unraidHttp:
   enabled: true
-  name: unraid-http
+  name: unraid-https
+  tlsHostname: pkmn-box.johto.lajas.tech
   service:
-    port: 8080
-    targetPort: 80
+    port: 443
+    targetPort: 443
   endpoints:
-    ip: 10.33.0.5
+    ip: 10.137.0.155
   ingress:
     enabled: true
     name: unraid
