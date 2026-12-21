@@ -1,4 +1,4 @@
-useCnpg: false
+useCnpg: true
 
 app-template:
   controllers:
