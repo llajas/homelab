@@ -23,6 +23,11 @@ def build(site, key, caller, host, ca=None, port=443):
         raise ValueError('invalid caller')
     if not re.fullmatch('[!-~]{16,512}', key) or str(UUID(site)) != site:
         raise ValueError('invalid configuration')
+    label = r'[a-zA-Z0-9](?:[a-zA-Z0-9-]{0,61}[a-zA-Z0-9])?'
+    if len(host) > 253 or not all(re.fullmatch(label, part) for part in host.split('.')):
+        raise ValueError('invalid console host')
+    if type(port) is not int or not 1 <= port <= 65535 or ca == '':
+        raise ValueError('invalid transport configuration')
     server = MCPServer('firewall', log_level='CRITICAL')
     hints = ToolAnnotations(readOnlyHint=True, destructiveHint=False)
 
@@ -44,7 +49,13 @@ def build(site, key, caller, host, ca=None, port=443):
                         if len(body) > 512000:
                             raise ValueError
                     data = json.loads(body)
+                    if not isinstance(data, dict) or 'error' in data:
+                        raise ValueError
                     if name.startswith('unifi_list'):
+                        if not isinstance(data['data'], list) or not all(isinstance(row, dict) for row in data['data']):
+                            raise ValueError
+                        if any(type(data[k]) is not int for k in ('offset','count','totalCount')):
+                            raise ValueError
                         if data['offset'] != args['offset'] or data['count'] != len(data['data']) or data['count'] > args['limit'] or data['totalCount'] < data['offset'] + data['count']:
                             raise ValueError
                     elif name.endswith('ordering'):
@@ -53,7 +64,10 @@ def build(site, key, caller, host, ca=None, port=443):
                             raise ValueError
                     elif data['id'] != args['trafficMatchingListId']:
                         raise ValueError
-                    return json.dumps(data, allow_nan=False)
+                    result = json.dumps(data, allow_nan=False)
+                    if any(json.dumps(secret)[1:-1] in result for secret in (key, caller)):
+                        raise ValueError
+                    return result
         except Exception:
             raise ValueError('Firewall read failed; results incomplete') from None
 

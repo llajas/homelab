@@ -5,6 +5,7 @@ key, token = 'K'*40, 'A'*48
 seen = []
 class Mock(http.server.BaseHTTPRequestHandler):
     status = 200
+    extra = {}
     def log_message(self,*args): pass
     def do_GET(self):
         seen.append((self.command,self.path,self.headers.get('X-API-Key'),self.headers.get('Authorization')))
@@ -12,7 +13,7 @@ class Mock(http.server.BaseHTTPRequestHandler):
         self.send_header('Location','/forbidden')
         self.send_header('Content-Type','application/json')
         self.end_headers()
-        self.wfile.write(json.dumps({'data':[{'id':a}],'offset':0,'limit':25,'count':1,'totalCount':1,'id':a,'orderedFirewallPolicyIds':{'beforeSystemDefined':[a],'afterSystemDefined':[b]}}).encode() if self.status==200 else b'private failure')
+        self.wfile.write(json.dumps({'data':[{'id':a}],'offset':0,'limit':25,'count':1,'totalCount':1,'id':a,'orderedFirewallPolicyIds':{'beforeSystemDefined':[a],'afterSystemDefined':[b]},**self.extra}).encode() if self.status==200 else b'private failure')
 mock=http.server.HTTPServer(('127.0.0.1',0),Mock)
 ctx=ssl.SSLContext(ssl.PROTOCOL_TLS_SERVER)
 ctx.load_cert_chain('crt','key')
@@ -24,6 +25,14 @@ for bad in ['', ' ', 'a'*47, key, '!'*48]:
     try: build(site,key,bad,'localhost','crt',mock.server_port)
     except ValueError: continue
     raise AssertionError('invalid caller')
+for bad in ['', 'https://localhost', 'localhost@other', 'localhost/path', 'localhost:443', 'localhost?', 'a..b', '-bad.example']:
+    try: build(site,key,token,bad,'crt',mock.server_port)
+    except ValueError: continue
+    raise AssertionError('invalid console host accepted')
+for bad_site,bad_key in [('',key),('default',key),(site,''),(site,token),(site,key+'\n')]:
+    try: build(bad_site,bad_key,token,'localhost','crt',mock.server_port)
+    except ValueError: continue
+    raise AssertionError('invalid backend configuration accepted')
 app=build(site,key,token,'localhost','crt',mock.server_port)
 s=uvicorn.Server(uvicorn.Config(app,host='127.0.0.1',port=8443,ssl_certfile='crt',ssl_keyfile='key',access_log=False,log_level='error'))
 threading.Thread(target=s.run,daemon=True).start()
@@ -79,5 +88,9 @@ async def smoke():
                 assert not (await session.call_tool(names[0],{})).is_error
                 print('SDK handshake and zone read passed')
 asyncio.run(smoke())
+for extra in [{'error':key}, {'note':token}, {'count':True}, {'data':'x'}]:
+    Mock.extra=extra
+    r=call(0,{})
+    assert r.json()['result'].get('isError') and key not in r.text and token not in r.text, 'unsafe upstream success'
 s.should_exit=True
 mock.shutdown()
