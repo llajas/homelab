@@ -1,1 +1,5 @@
-enabled: false
+enabled: true
+consoleIP: 10.0.0.1
+consoleHost: unifi-atx.lajas.tech
+backendItem: tlonu6i76molkkrmsakrx6n26y
+callerItem: azdk2rsbx6izatmwsqv4ja3bpe

@@ -7,7 +7,7 @@ if not __debug__:
 chart = Path(__file__).resolve().parents[1]
 client = yaml.safe_load((chart/'fixtures/default.yaml').read_text())
 args = ['helm','template','mcp-unifi',str(chart),'-n','mcp-unifi']
-assert not subprocess.check_output(args).strip()
+assert not subprocess.check_output(args+["--set","enabled=false"]).strip()
 args += ['--set','enabled=true,consoleIP=192.0.2.1,consoleHost=console.invalid,backendItem=fixture-backend,callerItem=fixture-caller']
 for override, reason in [(['--set-string','enabled=false'],'enabled must be boolean'),
                          (['-n','hermes-agent'],'expected mcp-unifi namespace'),
@@ -15,7 +15,10 @@ for override, reason in [(['--set-string','enabled=false'],'enabled must be bool
     result = subprocess.run(args+override,capture_output=True,text=True)
     assert result.returncode and reason in result.stderr
 objects = list(yaml.safe_load_all(subprocess.check_output(args)))
-assert len(objects)==7
+assert len(objects)==10
+assert {o["metadata"]["name"] for o in objects if o["kind"]=="Issuer"}=={"unifi-serving","unifi-bootstrap"}
+assert next(o for o in objects if o["metadata"]["name"]=="unifi-root")["spec"]["isCA"] is True
+objects = [o for o in objects if o["metadata"]["name"]!="unifi-root"]
 spec = {o['kind']:o['spec'] for o in objects if 'spec' in o}
 assert next(o['data']['server.py'] for o in objects if o['kind']=='ConfigMap')==(chart/'server.py').read_text()
 items = {o['metadata']['name']:o['spec']['itemPath'] for o in objects if o['kind']=='OnePasswordItem'}
@@ -41,4 +44,4 @@ assert server['ssl_verify']==values['extraVolumeMounts'][0]['mountPath']+'/ca.cr
 assert server['headers']=={'Authorization':'Bearer ${UNIFI_MCP_CALLER}'} and server['strict_redirect_headers']
 routes = next(ast.literal_eval(n.value) for n in ast.parse((chart/'server.py').read_text()).body if isinstance(n,ast.Assign) and getattr(n.targets[0],'id',None)=='ROUTES')
 assert sorted(server['tools']['include'])==sorted(routes) and len(routes)==5
-print('PASS: empty default, three refusals, seven objects, caller-only default fixture')
+print('PASS: disabled empty, three refusals, ten objects, caller-only default fixture')
