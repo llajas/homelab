@@ -3,5 +3,5 @@ name: nas-dependency-operator-deployment
 version: 0.2.0
 dependencies:
   - name: nas-dependency-operator
-    version: 0.0.321
+    version: 0.0.330
     repository: oci://registry.lajas.tech/charts
