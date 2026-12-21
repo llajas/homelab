@@ -6,7 +6,7 @@ kube-prometheus-stack:
     additionalDataSources:
       - name: Loki
         type: loki
-        url: http://loki.loki:3100
+        url: http://loki-gateway.loki
       # Thanos Query for long-term metrics (via Thanos Query Frontend)
       - name: Thanos
         type: prometheus
@@ -42,3 +42,40 @@ kube-prometheus-stack:
         replica: "$(POD_NAME)"
       # Replica external label name for deduplication
       replicaExternalLabelName: replica
+
+prometheus-blackbox-exporter:
+  fullnameOverride: garage-endpoint-prober
+  config:
+    modules:
+      tcp_connect:
+        prober: tcp
+        timeout: 5s
+        tcp:
+          preferred_ip_protocol: ip4
+      http_2xx:
+        prober: http
+        timeout: 5s
+        http:
+          preferred_ip_protocol: ip4
+  resources:
+    requests:
+      cpu: 10m
+      memory: 32Mi
+    limits:
+      cpu: 100m
+      memory: 64Mi
+  serviceMonitor:
+    enabled: true
+    defaults:
+      interval: 30s
+      scrapeTimeout: 10s
+      module: tcp_connect
+    targets:
+      - name: garage-s3
+        url: nas-01.storage.lajas.tech:9000
+        additionalMetricsRelabels:
+          service: garage
+          endpoint: s3
+      - name: loki-gateway
+        url: http://loki-gateway.loki/loki/api/v1/status/buildinfo
+        module: http_2xx

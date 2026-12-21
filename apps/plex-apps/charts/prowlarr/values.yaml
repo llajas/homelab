@@ -46,8 +46,6 @@ ingress:
     # ingressClassName: nginx  # Migrated to Gateway API HTTPRoute
     annotations:
       cert-manager.io/cluster-issuer: letsencrypt-prod
-      hajimari.io/appName: Prowlarr
-      hajimari.io/icon: paw
     hosts:
       - host: &host prowlarr.lajas.tech
         paths:

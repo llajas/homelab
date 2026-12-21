@@ -9,23 +9,35 @@ _secrets:
 ollama:
   enabled: true
   fullnameOverride: "open-webui-ollama"
-  ollama:
-    models:
-      pull:
-        - deepseek-coder:6.7b
-        - deepseek-r1:14b
-        - deepseek-r1:8b
-        - gemma2:9b
-        - gemma3:12b
-        - granite-code:8b
-        - hermes3:8b
-        - llama3.2-vision:11b
-        - llama3.2:3b
-        - llava:13b
-        - phi4:14b
-        - qwen2.5-coder:14b
-        - qwen2.5-coder:7b
-        - gpt-oss:20b
+  # Override the chart's unconditional pulls/creates. Keep manually added models
+  # and allow a populated volume to start without contacting the registry.
+  lifecycle:
+    postStart:
+      exec:
+        command:
+          - /bin/sh
+          - -ec
+          - |
+            attempts=60
+            until /bin/ollama ps >/dev/null 2>&1; do
+              attempts=$((attempts - 1))
+              [ "$attempts" -gt 0 ] || exit 1
+              sleep 5
+            done
+            for model in qwen3.5:9b-q4_K_M qwen3-embedding:4b; do
+              /bin/ollama show "$model" >/dev/null 2>&1 || /bin/ollama pull "$model"
+            done
+            if ! /bin/ollama show honcho-qwen35:9b-ctx8192 >/dev/null 2>&1; then
+              file=$(mktemp)
+              trap 'rm -f "$file"' EXIT
+              printf '%s\n' 'FROM qwen3.5:9b-q4_K_M' 'PARAMETER num_ctx 8192' > "$file"
+              /bin/ollama create honcho-qwen35:9b-ctx8192 -f "$file"
+            fi
+  resources:
+    requests:
+      memory: 6Gi
+    limits:
+      memory: 8Gi
   runtimeClassName: nvidia
   ingress:
     enabled: false
@@ -42,6 +54,13 @@ ollama:
         hosts:
           - *ollamahost
   extraEnv:
+    - name: OLLAMA_NUM_PARALLEL
+      value: "1"
+    - name: OLLAMA_MAX_LOADED_MODELS
+      value: "2"
+    # Per llama-server process (MiB); the 8192 MiB default alone matches the pod limit.
+    - name: LLAMA_ARG_CACHE_RAM
+      value: "1024"
     - name: NVIDIA_VISIBLE_DEVICES
       value: "all"
     - name: NVIDIA_DRIVER_CAPABILITIES
@@ -210,6 +229,8 @@ extraEnvVars:
     value: *openwebuihost
   - name: BYPASS_MODEL_ACCESS_CONTROL
     value: "true"
+  - name: OAUTH_CODE_CHALLENGE_METHOD
+    value: "S256"
 
 commonEnvVars: []
 extraEnvFrom: []
@@ -261,9 +282,9 @@ sso:
     enabled: true
     clientId: "open-webui"
     clientSecret: ""
-    clientExistingSecret: *oauthSecret
-    clientExistingSecretKey: "client_secret"
-    providerUrl: "https://dex.lajas.tech/.well-known/openid-configuration"
+    clientExistingSecret: "open-webui-kanidm-oidc"
+    clientExistingSecretKey: "password"
+    providerUrl: "https://auth.lajas.tech/oauth2/openid/open-webui/.well-known/openid-configuration"
     providerName: "Lajas.tech SSO"
     scopes: "openid email profile"
 
@@ -335,6 +356,13 @@ extraResources:
               name: open-webui-ollama
               port: 11434
               weight: 1
+  - apiVersion: onepassword.com/v1
+    kind: OnePasswordItem
+    metadata:
+      name: open-webui-kanidm-oidc
+      namespace: open-webui
+    spec:
+      itemPath: "vaults/z3emsr5qi5xqk33wthv5fpmfqa/items/homelab-kanidm-open-webui-oidc-client-secret"
 
 databaseUrl: ""
 

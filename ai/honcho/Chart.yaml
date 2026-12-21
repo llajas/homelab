@@ -1,0 +1,9 @@
+apiVersion: v2
+name: honcho
+description: Deliberately isolated Honcho memory service
+type: application
+version: 0.0.0
+appVersion: v3.6.1
+home: https://github.com/plastic-labs/honcho
+sources:
+  - https://github.com/plastic-labs/honcho

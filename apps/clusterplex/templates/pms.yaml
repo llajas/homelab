@@ -5,7 +5,7 @@ global:
 image:
   repository: '{{ .Values.global.plexImage.repository }}'
   tag: '{{ .Values.global.plexImage.tag | default "latest" }}'
-  imagePullPolicy: '{{ .Values.global.plexImage.imagePullPolicy }}'
+  pullPolicy: '{{ .Values.global.plexImage.imagePullPolicy }}'
 
 configMaps:
   config:
@@ -15,7 +15,7 @@ configMaps:
       TZ: '{{ .Values.global.timezone | default "America/Chicago" }}'
       PGID: '{{ .Values.global.PGID | default "1000" }}'
       PUID: '{{ .Values.global.PUID | default "1000" }}'
-      DOCKER_MODS: 'ghcr.io/pabloromeo/clusterplex_dockermod:{{ .Values.global.clusterplexVersion | default .Chart.AppVersion }}'
+      DOCKER_MODS: '{{ .Values.global.clusterplexImages.pmsDockerMod }}:{{ .Values.global.clusterplexVersion | default .Chart.AppVersion }}'
       ORCHESTRATOR_URL: 'http://{{ .Release.Name }}-orchestrator:{{ .Values.orchestrator.config.port | default "3500" }}'
       {{ if .Values.pms.config.localRelayEnabled }}
       PMS_SERVICE: '{{ .Release.Name }}-pms'
@@ -56,19 +56,26 @@ envFrom:
   {{- end }}
 
 initContainers:
-  {{ if .Values.global.sharedStorage.transcode.enabled }}
-  set-transcode-permissions:
-    image: busybox:1.36.1
-    command: ['sh', '-c', 'chown -R {{ .Values.global.PUID | default "1000" }}:{{ .Values.global.PGID | default "1000" }} /transcode && chmod 0755 -R /transcode && echo "Configured /transcode permissions"' ]
-    volumeMounts:
-      - name: transcode
-        mountPath: /transcode
+{{ if .Values.global.sharedStorage.transcode.enabled }}
+set-transcode-permissions:
+  image: busybox:1.36.1
+  command: ['sh', '-c', 'mkdir -p /transcode && chown {{ .Values.global.PUID | default "1000" }}:{{ .Values.global.PGID | default "1000" }} /transcode && chmod 0755 /transcode && echo "Configured /transcode permissions"' ]
+  volumeMounts:
+    - name: transcode
+      mountPath: /transcode
   {{- end }}
 
 
 service:
   main:
+    enabled: false
     type: '{{ .Values.pms.serviceConfig.type | default "ClusterIP" }}'
+    {{- if .Values.pms.serviceConfig.loadBalancerClass }}
+    loadBalancerClass: '{{ .Values.pms.serviceConfig.loadBalancerClass }}'
+    {{- end }}
+    {{- if .Values.pms.serviceConfig.loadBalancerIP }}
+    loadBalancerIP: '{{ .Values.pms.serviceConfig.loadBalancerIP }}'
+    {{- end }}
     externalTrafficPolicy: '{{ .Values.pms.serviceConfig.externalTrafficPolicy }}'
     annotations:
       {{- toYaml .Values.pms.serviceConfig.annotations | nindent 6 }}
@@ -78,20 +85,6 @@ service:
       http:
         enabled: false
         primary: false
-    {{ if .Values.pms.serviceConfig.enableHttpPorts }}
-      plex-http:
-        enabled: true
-        primary: false
-        port: 80
-        targetPort: 32400
-        protocol: TCP
-      plex-https:
-        enabled: true
-        primary: false
-        port: 443
-        targetPort: 32400
-        protocol: TCP
-    {{- end}}
       plex:
         enabled: true
         primary: true
@@ -147,10 +140,8 @@ probes:
     enabled: true
     custom: true
     spec:
-      httpGet:
-        scheme: HTTP
-        path: /identity
-        port: plex
+      tcpSocket:
+        port: {{ .Values.pms.config.port | default 32400 }}
       periodSeconds: 10
       failureThreshold: 30
   {{ else }}
@@ -162,10 +153,8 @@ probes:
     enabled: true
     custom: true
     spec:
-      httpGet:
-        scheme: HTTP
-        path: /identity
-        port: plex
+      tcpSocket:
+        port: {{ .Values.pms.config.port | default 32400 }}
       initialDelaySeconds: 30
       timeoutSeconds: 5
       periodSeconds: 10
@@ -180,10 +169,8 @@ probes:
     enabled: true
     custom: true
     spec:
-      httpGet:
-        scheme: HTTP
-        path: /identity
-        port: plex
+      tcpSocket:
+        port: {{ .Values.pms.config.port | default 32400 }}
       initialDelaySeconds: 120
       timeoutSeconds: 5
       periodSeconds: 10

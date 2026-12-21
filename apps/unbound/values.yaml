@@ -20,7 +20,7 @@ containers:
       logServfail: "yes"
       numThreads: 1
       # for tcp see comment on service, should be enabled
-      # udp is enabled by default due to healthz container nslookup checks are udp only
+      # UDP is enabled by default; the local liveness probe uses UDP.
       doTcp: "yes"
       doIp6: "no"
       prefetch: "yes"
@@ -71,16 +71,6 @@ containers:
       # localRecords:
       # - name: "fake3.host.net"
       #   ip: "10.12.10.10"
-
-  healthz:
-    image:
-      repository: gcr.io/google-containers/exechealthz
-      tag: "1.2"
-      pullPolicy: IfNotPresent
-    resources:
-      requests:
-        cpu: 2m
-        memory: 10Mi
   exporter:
     image:
       repository: tombokombo/unbound-exporter
@@ -98,18 +88,22 @@ strategy:
     maxUnavailable: 1
 
 livenessProbe:
-  httpGet:
-    path: "/healthz"
-    port: 8080
+  exec:
+    command:
+      - /bin/sh
+      - -ec
+      - dig +short +time=2 +tries=1 -p {{ .Values.containers.unbound.serverPort }} @127.0.0.1 health.check.unbound. A | grep -Fxq 127.0.0.1
   initialDelaySeconds: 10
   timeoutSeconds: 5
   periodSeconds: 10
   failureThreshold: 10
 
 readinessProbe:
-  httpGet:
-    path: "/healthz"
-    port: 8080
+  exec:
+    command:
+      - /bin/sh
+      - -ec
+      - dig +short +time=2 +tries=1 -p {{ .Values.containers.unbound.serverPort }} @127.0.0.1 cloudflare.com. A | grep -Eq '^[0-9]+(\.[0-9]+){3}$'
   initialDelaySeconds: 10
   timeoutSeconds: 5
   periodSeconds: 10

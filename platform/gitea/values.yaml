@@ -1,11 +1,30 @@
 gitea:
+  # shortcut: The released chart defaults to 1.27.0; remove the override after the chart pins 28.4.0.
+  image:
+    tag: "28.4.0"
+  # The old inline Secret entry survives removal under server-side apply, so clear app.ini after all config init containers.
+  postExtraInitContainers:
+    - name: remove-deprecated-webhook-option
+      image: docker.gitea.com/gitea:28.4.0-rootless
+      imagePullPolicy: IfNotPresent
+      command:
+        - /bin/sh
+        - -c
+        - |
+          sed -i '/^\[webhook\]$/,/^\[/ { /^[[:space:]]*ALLOWED_HOST_LIST[[:space:]]*=/d; }' /data/gitea/conf/app.ini
+      securityContext:
+        runAsUser: 1000
+      volumeMounts:
+        - name: data
+          mountPath: /data
+  # shortcut: Recreate avoids RWO multi-attach; revisit after a RWX/HA storage move.
+  strategy:
+    type: Recreate
   ingress:
     enabled: false
     # className: nginx  # Migrated to Gateway API
     annotations:
       cert-manager.io/cluster-issuer: letsencrypt-prod
-      hajimari.io/appName: Gitea
-      hajimari.io/icon: git
     hosts:
       - host: &host git.lajas.tech
         paths:
@@ -18,14 +37,29 @@ gitea:
   gitea:
     admin:
       existingSecret: gitea-admin-secret
+    oauth:
+      - name: Kanidm
+        provider: openidConnect
+        existingSecret: gitea-kanidm-oauth
+        autoDiscoverUrl: https://auth.lajas.tech/oauth2/openid/gitea/.well-known/openid-configuration
+        scopes: email profile groups
     config:
       server:
         LANDING_PAGE: explore
         ROOT_URL: https://git.lajas.tech
+      security:
+        EGRESS_MODE: strict
+        ALLOWED_HOST_LIST: "private:*,auth.lajas.tech:443"
+      actions:
+        RUN_RETENTION_DAYS: "0"
+      service:
+        DISABLE_REGISTRATION: "false"
+      # Overwrite the stale Secret key with an empty value; the post-init container removes it from app.ini.
       webhook:
-        ALLOWED_HOST_LIST: private
+        ALLOWED_HOST_LIST: ""
   persistence:
     storageClass: longhorn
+    size: 20Gi
   postgresql:
     enabled: true
     image:
@@ -42,5 +76,7 @@ gitea:
 
 sshLoadBalancer:
   enabled: true
-  hostnames: git-ssh.lajas.tech
-  ip: 10.137.0.232
+  hostnames: git.lajas.tech
+  ip: 10.138.0.226
+  sharingKey: public-gateway
+  sharingCrossNamespace: kube-system

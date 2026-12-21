@@ -1,0 +1,8 @@
+# Upstream dev ecac99e583d3a100db8668953081c8af1df7356d (Luna support)
+image: ghcr.io/vogler/free-games-claimer:dev@sha256:36109c863f68ea687579b2f2ff1de85b0c5f01fa34bbd68c5c7445b404e40aa7
+onePasswordVault: z3emsr5qi5xqk33wthv5fpmfqa
+schedule: '17 16 * * *'
+suspend: true
+stores:
+  prime: true
+  gog: true

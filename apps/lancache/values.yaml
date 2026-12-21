@@ -32,10 +32,12 @@ env:
 service:
   main:
     type: LoadBalancer
-    loadBalancerClass: "io.cilium/l2-announcer"
-    loadBalancerIP: 10.137.0.229
+    loadBalancerIP: 10.138.0.229
     annotations:
-      io.cilium/lb-ipam-ips: "10.137.0.229"
+      io.cilium/bgp-announce: "true"
+      lbipam.cilium.io/ips: 10.138.0.229
+    labels:
+      io.cilium/bgp-announce: "true"
     ports:
       http:
         port: 80
@@ -45,7 +47,7 @@ service:
   dns:
     enabled: true
     type: ClusterIP
-    # NOTE: LoadBalancer IP (10.137.0.230) now managed by lancache-dns-forwarder (dnsdist)
+  # NOTE: LoadBalancer IP (10.138.0.230) now managed by lancache-dns-forwarder (dnsdist)
     # which provides health-checking and automatic failover to Unbound when lancache is down
     ports:
       dns:
@@ -55,7 +57,7 @@ service:
 dnsPolicy: None
 dnsConfig:
   nameservers:
-    - 10.137.0.253
+    - 10.138.0.253
 
 dns:
   # -- Enable and configure LanCache DNS sidecar and service.
@@ -111,11 +113,11 @@ persistence:
     nfs:
       path: /mnt/user/lancache
       server: nas-01.storage.lajas.tech
-  logs:
+  logs-ephemeral:
     enabled: true
+    type: emptyDir
     mountPath: /data/logs
-    accessMode: ReadWriteOnce
-    size: 2Gi
+    sizeLimit: 512Mi
 
 # -- The official LanCache image is only available for x86_64.
 nodeSelector:
@@ -124,8 +126,29 @@ nodeSelector:
 additionalContainers:
   monolithic-logs:
     image: busybox
-    args: [/bin/sh, -c, 'tail -n1 -F /data/logs/access.log']
+    args:
+      - /bin/sh
+      - -c
+      - |
+        set -eu
+
+        touch /data/logs/access.log
+        tail -F /data/logs/access.log &
+        tail_pid=$!
+        trap 'kill "${tail_pid}"' EXIT INT TERM
+
+        while kill -0 "${tail_pid}" 2>/dev/null; do
+          sleep 60
+          used_kib="$(du -sk /data/logs | cut -f1)"
+          if [ "${used_kib}" -gt 262144 ]; then
+            for log_file in /data/logs/*.log; do
+              if [ -f "${log_file}" ]; then
+                : > "${log_file}"
+              fi
+            done
+          fi
+        done
     imagePullPolicy: IfNotPresent
     volumeMounts:
-      - name: logs
+      - name: logs-ephemeral
         mountPath: /data/logs

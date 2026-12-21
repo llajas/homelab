@@ -1,0 +1,5 @@
+instances:
+  sector-nu:
+    ip: 10.13.33.129
+    port: 11001
+    spki: "36Ls/50dpaQbGmOTFu1CZIodTHWmAQvsua8baYsjymg="

@@ -5,11 +5,11 @@ metadata:
   namespace: thanos
   annotations:
     cert-manager.io/cluster-issuer: letsencrypt-prod
-    hajimari.io/appName: Thanos
-    hajimari.io/icon: database-search
 spec:
   parentRefs:
   - name: public-gateway
+    group: gateway.networking.k8s.io
+    kind: Gateway
     namespace: kube-system
     sectionName: https
   hostnames:
@@ -20,5 +20,8 @@ spec:
         type: PathPrefix
         value: /
     backendRefs:
-    - name: thanos-query
+    - name: thanos-query-frontend
+      group: ""
+      kind: Service
+      weight: 1
       port: 9090

@@ -1,0 +1,32 @@
+apiVersion: monitoring.coreos.com/v1alpha1
+kind: AlertmanagerConfig
+metadata:
+  name: honcho-discord
+  namespace: grafana
+spec:
+  route:
+    receiver: discord-infrastructure
+    groupBy: [service, alertname]
+    groupWait: 30s
+    groupInterval: 1m
+    repeatInterval: 12h
+    matchers:
+      - {name: service, matchType: '=', value: honcho}
+      - {name: alertname, matchType: '=~', value: '^(HonchoApiUnavailable|HonchoOllamaOOM)$'}
+  receivers:
+    - name: discord-infrastructure
+      {{- if eq .Values.keepMirror true }}
+      webhookConfigs:
+        - url: https://keep.lajas.tech/backend/alerts/event/prometheus
+          sendResolved: true
+          httpConfig:
+            followRedirects: false
+            basicAuth:
+              username: {name: keep-protocol, key: username}
+              password: {name: keep-alert-ingest, key: password}
+      {{- end }}
+      discordConfigs:
+        - apiURL: {name: grafana-onepassword, key: credential}
+          sendResolved: true
+          title: '{{ `{{ .Status | toUpper }} · Honcho · {{ .CommonLabels.alertname }}` }}'
+          message: '{{ `{{ .CommonAnnotations.summary }}` }}'

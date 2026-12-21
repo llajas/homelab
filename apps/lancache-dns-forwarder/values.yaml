@@ -45,6 +45,7 @@ app-template:
                   address="$LANCACHE_IP:53",
                   name="lancache-dns",
                   order=1,
+                  tcpOnly=true,
                   checkInterval=1,
                   checkTimeout=1000,
                   maxCheckFailures=3,
@@ -58,6 +59,7 @@ app-template:
                   address="$UNBOUND_IP:53",
                   name="unbound-fallback",
                   order=2,
+                  tcpOnly=true,
                   checkInterval=5,
                   checkTimeout=1000,
                   maxCheckFailures=3,
@@ -119,10 +121,10 @@ app-template:
                 httpGet:
                   path: /metrics
                   port: 8083
-                initialDelaySeconds: 10
-                periodSeconds: 10
-                timeoutSeconds: 5
-                failureThreshold: 3
+                initialDelaySeconds: 20
+                periodSeconds: 15
+                timeoutSeconds: 10
+                failureThreshold: 5
             readiness:
               enabled: true
               custom: true
@@ -130,10 +132,10 @@ app-template:
                 httpGet:
                   path: /metrics
                   port: 8083
-                initialDelaySeconds: 5
-                periodSeconds: 5
-                timeoutSeconds: 3
-                failureThreshold: 2
+                initialDelaySeconds: 10
+                periodSeconds: 10
+                timeoutSeconds: 5
+                failureThreshold: 3
             startup:
               enabled: true
               custom: true
@@ -141,26 +143,28 @@ app-template:
                 httpGet:
                   path: /metrics
                   port: 8083
-                initialDelaySeconds: 5
-                periodSeconds: 5
-                timeoutSeconds: 3
-                failureThreshold: 30
+                initialDelaySeconds: 10
+                periodSeconds: 10
+                timeoutSeconds: 5
+                failureThreshold: 60
           resources:
             requests:
               cpu: 10m
-              memory: 32Mi
-            limits:
               memory: 64Mi
+            limits:
+              memory: 128Mi
 
   service:
     main:
       controller: main
       type: LoadBalancer
-      loadBalancerIP: 10.137.0.230
-      externalTrafficPolicy: Cluster
-      loadBalancerClass: io.cilium/l2-announcer
+      loadBalancerIP: 10.138.0.230
+      externalTrafficPolicy: Local
+      labels:
+        io.cilium/bgp-announce: "true"
       annotations:
-        io.cilium/lb-ipam-ips: "10.137.0.230"
+        io.cilium/bgp-announce: "true"
+        lbipam.cilium.io/ips: 10.138.0.230
       ports:
         dns-udp:
           port: 53

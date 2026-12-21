@@ -1,0 +1,4 @@
+- name: Install or upgrade Cilium
+  hosts: localhost
+  roles:
+    - cilium

@@ -1,0 +1,98 @@
+app-template:
+  controllers:
+    atuin:
+      strategy: Recreate
+      pod:
+        securityContext:
+          fsGroup: 1000
+          fsGroupChangePolicy: OnRootMismatch
+      containers:
+        app:
+          image:
+            repository: ghcr.io/atuinsh/atuin
+            tag: 18.25.1
+            pullPolicy: IfNotPresent
+          args:
+            - start
+          env:
+            ATUIN_DB_URI:
+              valueFrom:
+                secretKeyRef:
+                  name: atuin-cnpg
+                  key: uri
+            ATUIN_HOST: 0.0.0.0
+            ATUIN_PORT: "8888"
+            # Disable after the intended users have registered.
+            ATUIN_OPEN_REGISTRATION: "false"
+            ATUIN_PATH: ""
+            TZ: America/Chicago
+          probes:
+            startup:
+              enabled: true
+              custom: true
+              spec:
+                httpGet:
+                  path: /healthz
+                  port: 8888
+                failureThreshold: 30
+                periodSeconds: 10
+            liveness:
+              enabled: true
+              custom: true
+              spec:
+                httpGet:
+                  path: /healthz
+                  port: 8888
+                periodSeconds: 10
+            readiness:
+              enabled: true
+              custom: true
+              spec:
+                httpGet:
+                  path: /healthz
+                  port: 8888
+                periodSeconds: 10
+          resources:
+            requests:
+              cpu: 100m
+              memory: 128Mi
+            limits:
+              cpu: 500m
+              memory: 512Mi
+
+  service:
+    atuin:
+      controller: atuin
+      ports:
+        http:
+          port: 8888
+
+  persistence:
+    db-ca:
+      type: secret
+      name: atuin-cnpg
+      items:
+        - key: ca.crt
+          path: ca.crt
+      advancedMounts:
+        atuin:
+          app:
+            - path: /etc/atuin-db
+              readOnly: true
+    config:
+      type: persistentVolumeClaim
+      # Keep atuin-config when this is the only claim in the chart.
+      suffix: config
+      accessMode: ReadWriteOnce
+      size: 100Mi
+      retain: true
+      advancedMounts:
+        atuin:
+          app:
+            - path: /config
+
+httpRoute:
+  host: atuin.lajas.tech
+  gateway:
+    name: public-gateway
+    namespace: kube-system

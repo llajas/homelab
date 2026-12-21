@@ -1,0 +1,100 @@
+{{- define "woodpecker.tokenMatch" -}}
+matchConstraints:
+  matchPolicy: Equivalent
+  namespaceSelector:
+    matchLabels:
+      kubernetes.io/metadata.name: woodpecker
+  objectSelector:
+    matchLabels:
+      woodpecker-ci.org/org-id: {{ .org | quote }}
+      woodpecker-ci.org/repo-id: {{ .repo | quote }}
+      woodpecker-ci.org/repo-forge-id: {{ .remote | quote }}
+      woodpecker-ci.org/forge-id: gitea
+      woodpecker-ci.org/step: {{ .step }}
+  resourceRules:
+    - apiGroups: [""]
+      apiVersions: ["v1"]
+      operations: ["CREATE"]
+      resources: ["pods"]
+      scope: Namespaced
+matchConditions:
+  - name: agent
+    expression: request.userInfo.username == 'system:serviceaccount:woodpecker:woodpecker-agent'
+failurePolicy: Fail
+{{- end -}}
+{{- define "woodpecker.noToken" -}}
+# Woodpecker 3.21 stamps the reserved numeric labels; keep label and SA overrides off.
+# ServiceAccount admission has already appended a projection. Cancel its specification
+# before the pod is persisted or a kubelet can request a token. Never touch the PVC.
+apiVersion: admissionregistration.k8s.io/v1
+kind: MutatingAdmissionPolicy
+metadata:
+  name: {{ .name }}
+spec:
+  {{- include "woodpecker.tokenMatch" . | nindent 2 }}
+  reinvocationPolicy: Never
+  mutations:
+    - patchType: JSONPatch
+      jsonPatch:
+        expression: >-
+          [JSONPatch{op: 'add', path: '/spec/automountServiceAccountToken', value: false}]
+    - patchType: JSONPatch
+      jsonPatch:
+        expression: >-
+          has(object.spec.volumes) && size(object.spec.volumes) == 2 &&
+          has(object.spec.volumes[0].persistentVolumeClaim) &&
+          object.spec.volumes[1].name.startsWith('kube-api-access-') &&
+          has(object.spec.volumes[1].projected) &&
+          object.spec.volumes[1].projected.sources.exists(s, has(s.serviceAccountToken)) &&
+          !has(object.spec.initContainers) && size(object.spec.containers) == 1 &&
+          has(object.spec.containers[0].volumeMounts) &&
+          size(object.spec.containers[0].volumeMounts) == 2 &&
+          object.spec.containers[0].volumeMounts[1].name == object.spec.volumes[1].name &&
+          object.spec.containers[0].volumeMounts[1].mountPath == '/var/run/secrets/kubernetes.io/serviceaccount'
+          ? [JSONPatch{op: 'remove', path: '/spec/containers/0/volumeMounts/1'},
+             JSONPatch{op: 'remove', path: '/spec/volumes/1'}]
+          : []
+---
+apiVersion: admissionregistration.k8s.io/v1
+kind: MutatingAdmissionPolicyBinding
+metadata:
+  name: {{ .name }}
+spec:
+  policyName: {{ .name }}
+---
+apiVersion: admissionregistration.k8s.io/v1
+kind: ValidatingAdmissionPolicy
+metadata:
+  name: {{ .name }}
+  annotations:
+    argocd.argoproj.io/sync-wave: "-1"
+spec:
+  {{- include "woodpecker.tokenMatch" . | nindent 2 }}
+  validations:
+    - expression: >-
+        object.spec.serviceAccountName == 'default' &&
+        has(object.spec.automountServiceAccountToken) && !object.spec.automountServiceAccountToken &&
+        !has(object.spec.initContainers) && size(object.spec.containers) == 1 &&
+        has(object.spec.volumes) && size(object.spec.volumes) == 1 &&
+        has(object.spec.volumes[0].persistentVolumeClaim) &&
+        has(object.spec.containers[0].volumeMounts) && size(object.spec.containers[0].volumeMounts) == 1 &&
+        object.spec.containers[0].volumeMounts[0].name == object.spec.volumes[0].name &&
+        object.spec.containers[0].volumeMounts[0].mountPath == '/woodpecker'
+      message: {{ .name }} requires only the workspace PVC and no API token
+---
+apiVersion: admissionregistration.k8s.io/v1
+kind: ValidatingAdmissionPolicyBinding
+metadata:
+  name: {{ .name }}
+  annotations:
+    argocd.argoproj.io/sync-wave: "-1"
+spec:
+  policyName: {{ .name }}
+  validationActions: [Deny]
+{{- end }}
+
+{{- if and (eq .Release.Namespace "woodpecker") (eq .Release.Name "woodpecker") }}
+{{ include "woodpecker.noToken" (dict "name" "ci-8-no-token" "org" "1" "repo" "8" "remote" "36" "step" "validate") }}
+---
+{{ include "woodpecker.noToken" (dict "name" "plex-compat-no-token" "org" "4" "repo" "21" "remote" "1" "step" "plex-compat") }}
+{{- end }}

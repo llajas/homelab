@@ -1,0 +1,4 @@
+apiVersion: v2
+name: free-games-claimer
+description: Daily Prime Gaming and GOG checks for one private profile
+version: 0.1.0

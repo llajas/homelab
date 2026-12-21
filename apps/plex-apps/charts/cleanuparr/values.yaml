@@ -13,7 +13,7 @@ image:
   repository: ghcr.io/cleanuparr/cleanuparr
   pullPolicy: IfNotPresent
   # Overrides the image tag whose default is the chart appVersion.
-  tag: 2
+  tag: 2.11.3
 
 replicaCount: 1
 
@@ -50,3 +50,8 @@ persistentVolume:
   annotations: {}
   existingClaim: "" # If set, use this existing PVC instead of creating a new one
 
+persistence:
+  media:
+    enabled: true
+    existingClaim: "plex-apps-cifs-plex-media"
+    mountPath: /plexmedia

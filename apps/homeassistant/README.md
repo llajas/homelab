@@ -1,205 +1,175 @@
 # home-assistant
 
-![Version: 13.4.2](https://img.shields.io/badge/Version-13.4.2-informational?style=flat-square) ![AppVersion: 2022.5.4](https://img.shields.io/badge/AppVersion-2022.5.4-informational?style=flat-square)
+![Version: 0.2.0](https://img.shields.io/badge/Version-0.2.0-informational?style=flat-square) ![AppVersion: 2026.8.2](https://img.shields.io/badge/AppVersion-2026.8.2-informational?style=flat-square)
 
 Home Assistant
 
-**This chart is not maintained by the upstream project and any issues with the chart should be raised [here](https://github.com/k8s-at-home/charts/issues/new/choose)**
+This chart deploys Home Assistant with native chart templates in this repository. It owns `configuration.yaml`, keeps the
+existing `/config` PVC, uses Gateway API `HTTPRoute`, and preserves the Matter sidecar and monitoring resources used in
+this homelab.
 
 ## Source Code
 
 * <https://github.com/home-assistant/home-assistant>
-* <https://github.com/cdr/code-server>
-* <https://github.com/k8s-at-home/charts/tree/master/charts/stable/home-assistant>
+* <https://github.com/pajikos/home-assistant-helm-chart>
 
 ## Requirements
 
-Kubernetes: `>=1.16.0-0`
-
-## Dependencies
-
-| Repository | Name | Version |
-|------------|------|---------|
-| https://charts.bitnami.com/bitnami | influxdb | 5.3.5 |
-| https://charts.bitnami.com/bitnami | mariadb | 11.0.14 |
-| https://charts.bitnami.com/bitnami | postgresql | 11.6.12 |
-| https://library-charts.k8s-at-home.com | common | 4.5.2 |
-
-## TL;DR
-
-```console
-helm repo add k8s-at-home https://k8s-at-home.com/charts/
-helm repo update
-helm install home-assistant k8s-at-home/home-assistant
-```
+Kubernetes: supported by the cluster Gateway API and monitoring CRDs used in this repo.
 
 ## Installing the Chart
 
-To install the chart with the release name `home-assistant`
+To install the chart with the release name `homeassistant`
 
 ```console
-helm install home-assistant k8s-at-home/home-assistant
+helm install homeassistant . --namespace homeassistant
 ```
 
 ## Uninstalling the Chart
 
-To uninstall the `home-assistant` deployment
+To uninstall the `homeassistant` deployment
 
 ```console
-helm uninstall home-assistant
+helm uninstall homeassistant --namespace homeassistant
 ```
 
-The command removes all the Kubernetes components associated with the chart **including persistent volumes** and deletes the release.
+The command removes the Helm release resources. The existing `/config` PVC is retained by the dedicated
+`templates/config-pvc.yaml` manifest and its `helm.sh/resource-policy: keep` annotation.
 
 ## Configuration
 
-Read through the [values.yaml](./values.yaml) file. It has several commented out suggested values.
-Other values may be used from the [values.yaml](https://github.com/k8s-at-home/library-charts/tree/main/charts/stable/common/values.yaml) from the [common library](https://github.com/k8s-at-home/library-charts/tree/main/charts/stable/common).
-
-Specify each parameter using the `--set key=value[,key=value]` argument to `helm install`.
-
-```console
-helm install home-assistant \
-  --set env.TZ="America/New York" \
-    k8s-at-home/home-assistant
-```
-
-Alternatively, a YAML file that specifies the values for the above parameters can be provided while installing the chart.
-
-```console
-helm install home-assistant k8s-at-home/home-assistant -f values.yaml
-```
+Read through the [values.yaml](./values.yaml) file. This chart is configured directly from top-level values rather than a
+subchart-specific schema.
 
 ## Custom configuration
 
-### HTTP 400 bad request while accessing from your browser
+### Managed `configuration.yaml`
 
-When configuring Home Assistant behind a reverse proxy make sure you configure the [http](https://www.home-assistant.io/integrations/http) component and set `trusted_proxies` correctly and `use_x_forwarded_for` to `true`.
+This chart owns Home Assistant's `configuration.yaml` through `configuration.templateConfig` and an init container that
+writes or merges the managed config into the existing `/config` volume.
 
-For example (by edit the configuration.yaml hosted in your pod):
+`configuration.forceInit: true` is enabled in the current values so each start merges the existing live file with the
+Helm-managed template, creating timestamped backups and keeping only the 10 most recent backups.
+
+### Dumpster Fire device
+
+The status package keeps Home Assistant's ESPHome integration and exposes
+`light.office_dumpster_fire` from the measured Flame State sensor. Manual
+on/off actions press the physical Trigger only when the measured state differs
+from the request; they do not restore the legacy incident automations. Because
+the physical input is a toggle and the standalone controller acts independently,
+simultaneous manual and controller actions can still race.
+
+The chart no longer packages the retired HA poller or incident automations. Their
+source remains in the Dumpster Fire repository for rollback; restoring that path
+requires restoring the chart support from version control.
+
+### Gateway API / reverse proxy handling
+
+When `httpRoute.enabled: true`, the managed `configuration.yaml` includes:
 
 ```yaml
 http:
-  server_host: 0.0.0.0
-  ip_ban_enabled: true
-  login_attempts_threshold: 5
   use_x_forwarded_for: true
   trusted_proxies:
-  # Pod CIDR
-  - 10.69.0.0/16
-  # Node CIDR
-  - 192.168.42.0/24
+    - 10.69.0.0/16
+    - 192.168.42.0/24
+    - 127.0.0.0/8
 ```
 
-### Z-Wave / Zigbee
+The chart also requires `httpRoute.parentRefs` to be set and will fail rendering if it is empty.
 
-A Z-Wave and/or Zigbee controller device could be used with Home Assistant if passed through from the host to the pod. Skip this section if you are using zwave2mqtt and/or zigbee2mqtt or plan to.
+### HTTPRoute
 
-First you will need to mount your Z-Wave and/or Zigbee device into the pod, you can do so by adding the following to your values:
+The current values render:
 
 ```yaml
+httpRoute:
+  enabled: true
+  parentRefs:
+    - name: public-gateway
+      namespace: kube-system
+      sectionName: https
+  hostnames:
+    - home-assistant.lajas.tech
+```
+
+This chart renders both:
+
+- the main HTTPS `HTTPRoute`
+- an HTTP redirect route that sends traffic to HTTPS with `301`
+
+### Persistence
+
+This chart preserves the current Home Assistant config volume by binding the Deployment to the existing claim:
+
+```yaml
+controller:
+  type: Deployment
+
 persistence:
-  usb:
-    enabled: true
-    type: hostPath
-    hostPath: /path/to/device
+  enabled: true
+  existingClaim: homeassistant-home-assistant-config
+  accessMode: ReadWriteOnce
+  size: 1Gi
+  storageClass: longhorn
 ```
 
-Second you will need to set a nodeAffinity rule, for example:
+Matter state is preserved separately on the existing `homeassistant` PVC mounted at `/data`.
 
-```yaml
-affinity:
-  nodeAffinity:
-    requiredDuringSchedulingIgnoredDuringExecution:
-      nodeSelectorTerms:
-      - matchExpressions:
-        - key: app
-          operator: In
-          values:
-          - zwave-controller
+### Matter
+
+This chart runs the Matter server as a sidecar container in the same pod as Home Assistant. The Matter server listens on
+port `5580` and stores its Matter fabric data on a dedicated persistent volume mounted at `/data`.
+
+After deploying the chart, add the Matter integration in Home Assistant and use the following server URL when prompted for
+an existing Matter server:
+
+```text
+ws://127.0.0.1:5580/ws
 ```
-
-... where a node with an attached zwave and/or zigbee controller USB device is labeled with `app: zwave-controller`
-
-### Websockets
-
-If an ingress controller is being used with home assistant, web sockets must be enabled using annotations to enable support of web sockets.
-
-Using NGINX as an example the following will need to be added to your values:
-
-```yaml
-ingress:
-  main:
-    enabled: true
-    annotations:
-      nginx.org/websocket-services: home-assistant
-    hosts:
-      - host: home-assistant.example.org
-        paths:
-          - path: /
-```
-
-The value derived is the name of the kubernetes service object for home-assistant
 
 ### Metrics collection
 
-If metrics collection is enabled through the `metrics.enabled: true` setting, make sure to also enable the Prometheus
-endpoint in your Home-Assistant configuration. See the [official documentation](https://www.home-assistant.io/integrations/prometheus/) for more details on how to set this up.
+If metrics collection is enabled through `serviceMonitor.enabled: true`, the managed `configuration.yaml` also includes the
+Home Assistant `prometheus:` block and the chart renders both a `ServiceMonitor` and the `HomeAssistantAbsent`
+`PrometheusRule`.
+
+### Recorder retention
+
+Recorder retention is managed directly in the owned `configuration.yaml` template:
+
+```yaml
+recorder:
+  purge_keep_days: 365
+  auto_purge: true
+  auto_repack: true
+```
+
+Home Assistant keeps detailed recorder history for `purge_keep_days`, while long-term statistics for eligible sensors may
+remain available beyond that window as hourly aggregates.
 
 ## Values
 
-**Important**: When deploying an application Helm chart you can add more values from our common library chart [here](https://github.com/k8s-at-home/library-charts/tree/main/charts/stable/common)
+Most workload settings live in `values.yaml` at the top level.
 
 | Key | Type | Default | Description |
 |-----|------|---------|-------------|
-| addons.codeserver | object | See values.yaml | Enable and configure codeserver for the chart.    This allows for easy access to configuration.yaml |
-| env | object | See below | environment variables. |
-| env.TZ | string | `"UTC"` | Set the container timezone |
-| image.pullPolicy | string | `"IfNotPresent"` | image pull policy |
-| image.repository | string | `"ghcr.io/home-assistant/home-assistant"` | image repository |
-| image.tag | string | chart.appVersion | image tag |
-| influxdb | object | See values.yaml | Enable and configure influxdb database subchart under this key.    For more options see [influxdb chart documentation](https://github.com/bitnami/charts/tree/master/bitnami/influxdb) |
-| ingress.main | object | See values.yaml | Enable and configure ingress settings for the chart under this key. |
-| mariadb | object | See values.yaml | Enable and configure mariadb database subchart under this key.    For more options see [mariadb chart documentation](https://github.com/bitnami/charts/tree/master/bitnami/mariadb) |
-| metrics.enabled | bool | See values.yaml | Enable and configure a Prometheus serviceMonitor for the chart under this key. |
-| metrics.prometheusRule | object | See values.yaml | Enable and configure Prometheus Rules for the chart under this key. |
-| metrics.prometheusRule.rules | list | See prometheusrules.yaml | Configure additionial rules for the chart under this key. |
-| metrics.serviceMonitor.interval | string | `"1m"` |  |
-| metrics.serviceMonitor.labels | object | `{}` |  |
-| metrics.serviceMonitor.scrapeTimeout | string | `"30s"` |  |
-| persistence | object | See values.yaml | Configure persistence settings for the chart under this key. |
-| persistence.usb | object | See values.yaml | Configure a hostPathMount to mount a USB device in the container. |
-| postgresql | object | See values.yaml | Enable and configure postgresql database subchart under this key.    For more options see [postgresql chart documentation](https://github.com/bitnami/charts/tree/master/bitnami/postgresql) |
-| securityContext | object | `{"privileged":null}` | Enable devices to be discoverable hostNetwork: true -- When hostNetwork is true set dnsPolicy to ClusterFirstWithHostNet dnsPolicy: ClusterFirstWithHostNet |
-| securityContext.privileged | bool | `nil` | Privileged securityContext may be required if USB devics are accessed directly through the host machine |
-| service | object | See values.yaml | Configures service settings for the chart. Normally this does not need to be modified. |
-
-## Changelog
-
-### Version 13.4.2
-
-#### Added
-
-N/A
-
-#### Changed
-
-* Upgraded `common` chart dependency to version 4.5.2
-
-#### Fixed
-
-N/A
-
-### Older versions
-
-A historical overview of changes can be found on [ArtifactHUB](https://artifacthub.io/packages/helm/k8s-at-home/home-assistant?modal=changelog)
+| `image.tag` | string | `"2026.8.2"` | Home Assistant container version |
+| `controller.type` | string | `"Deployment"` | Deployment controller used so the chart can bind the existing `/config` PVC by claim name |
+| `persistence.existingClaim` | string | `"homeassistant-home-assistant-config"` | Existing PVC mounted at `/config` |
+| `matter.persistence.existingClaim` | string | `"homeassistant"` | Existing PVC mounted at `/data` for Matter |
+| `configuration.enabled` | bool | `true` | Enables managed `configuration.yaml` |
+| `configuration.forceInit` | bool | `true` | Merges managed config into the live `configuration.yaml` on startup |
+| `httpRoute.enabled` | bool | `true` | Enables Gateway API routing |
+| `httpRoute.parentRefs` | list | See values.yaml | Required Gateway attachment refs |
+| `serviceMonitor.enabled` | bool | `true` | Enables Prometheus scraping resources |
+| `metrics.prometheusRule.enabled` | bool | `true` | Enables the absence alert |
 
 ## Support
 
-- See the [Docs](https://docs.k8s-at-home.com/our-helm-charts/getting-started/)
-- Open an [issue](https://github.com/k8s-at-home/charts/issues/new/choose)
-- Ask a [question](https://github.com/k8s-at-home/organization/discussions)
-- Join our [Discord](https://discord.gg/sTMX7Vh) community
+- See the [Home Assistant documentation](https://www.home-assistant.io/docs/)
+- See the [Home Assistant Container installation guide](https://www.home-assistant.io/installation/linux#install-home-assistant-container)
 
 ----------------------------------------------
-Autogenerated from chart metadata using [helm-docs v0.1.1](https://github.com/k8s-at-home/helm-docs/releases/v0.1.1)
+Maintained as part of this homelab repository.

@@ -79,8 +79,6 @@ ingress:
   # ingressClassName: nginx  # Migrated to Gateway API HTTPRoute
   annotations:
     cert-manager.io/cluster-issuer: letsencrypt-prod
-    hajimari.io/appName: Tautulli
-    hajimari.io/icon: movie-cog
     # kubernetes.io/tls-acme: "true"
   hosts:
     - tautulli.lajas.tech

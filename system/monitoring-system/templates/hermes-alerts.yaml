@@ -1,0 +1,31 @@
+apiVersion: monitoring.coreos.com/v1
+kind: PrometheusRule
+metadata:
+  name: hermes-agent-alerts
+  namespace: {{ .Release.Namespace }}
+spec:
+  groups:
+    - name: hermes-agent
+      rules:
+        - alert: HermesHighMemoryWorkingSet
+          expr: |
+            max by (namespace, pod, container) (container_memory_working_set_bytes{job="kubelet",metrics_path="/metrics/cadvisor",namespace="hermes-agent",container="hermes-agent"})
+            / on (namespace, pod, container)
+            max by (namespace, pod, container) (kube_pod_container_resource_limits{job="kube-state-metrics",namespace="hermes-agent",container="hermes-agent",resource="memory",unit="byte"} > 0)
+            > 0.85
+          for: 10m
+          labels:
+            severity: warning
+          annotations:
+            summary: Hermes container memory working set is high
+            description: Hermes working set has exceeded 85% of its container memory limit for 10 minutes.
+        - alert: HermesContainerOOMKilled
+          expr: |
+            (time() - max by (namespace, pod, container, uid) (kube_pod_container_status_last_terminated_timestamp{job="kube-state-metrics",namespace="hermes-agent",container="hermes-agent"}) < 600)
+            and on (namespace, pod, container, uid)
+            (max by (namespace, pod, container, uid) (kube_pod_container_status_last_terminated_reason{job="kube-state-metrics",namespace="hermes-agent",container="hermes-agent",reason="OOMKilled"}) == 1)
+          labels:
+            severity: warning
+          annotations:
+            summary: Hermes container was OOM killed
+            description: The most recent Hermes container termination was OOMKilled within the last 10 minutes.

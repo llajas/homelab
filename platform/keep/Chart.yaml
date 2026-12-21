@@ -1,0 +1,8 @@
+apiVersion: v2
+name: keep
+version: 0.0.0
+appVersion: 0.55.0
+dependencies:
+  - name: app-template
+    version: 5.3.0
+    repository: https://bjw-s-labs.github.io/helm-charts

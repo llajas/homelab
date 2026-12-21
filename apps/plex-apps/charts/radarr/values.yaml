@@ -10,6 +10,10 @@ controller:
   type: deployment
   labels:
     smb-dependent: "true"
+  annotations:
+    operator.1password.io/item-path: "vaults/z3emsr5qi5xqk33wthv5fpmfqa/items/2ikviusgcjcehiedlkwt2hs7nq"
+    operator.1password.io/item-name: radarr-oauth
+    operator.1password.io/auto-restart: "true"
 
 image:
   # -- image repository
@@ -26,6 +30,18 @@ env:
   TZ: America/Chicago
   PUID: "1000"
   PGID: "1000"
+  RADARR__AUTH__METHOD: Oidc
+  RADARR__AUTH__REQUIRED: Enabled
+  RADARR__AUTH__OIDCAUTHORITY: https://auth.lajas.tech/oauth2/openid/radarr
+  RADARR__AUTH__OIDCCLIENTID: radarr
+  RADARR__AUTH__OIDCCLIENTSECRET:
+    valueFrom:
+      secretKeyRef:
+        name: radarr-oauth
+        key: password
+  RADARR__AUTH__OIDCUSERIDENTIFIER: lauren@lajas.tech
+  RADARR__AUTH__OIDCSCOPES: openid profile email
+  RADARR__SERVER__TRUSTEDNETWORKS: 10.42.0.0/16
 
 podSecurityContext:
   runAsUser: 1000
@@ -54,8 +70,6 @@ ingress:
     # ingressClassName: nginx  # Migrated to Gateway API HTTPRoute
     annotations:
       cert-manager.io/cluster-issuer: letsencrypt-prod
-      hajimari.io/appName: Radarr
-      hajimari.io/icon: radar
     hosts:
       - host: &host radarr.lajas.tech
         paths:
@@ -65,6 +79,11 @@ ingress:
       - secretName: radarr-tls-certificate
         hosts:
           - *host
+
+httpRoute:
+  enabled: true
+  name: radarr
+  hostname: radarr.lajas.tech
 
 # -- Configures the probes for the main Pod.
 # @default -- See values.yaml
@@ -96,7 +115,7 @@ persistence:
   config:
     enabled: true
     existingClaim: ""
-    storageClassName: "longhorn"
+    storageClass: "longhorn"
     accessMode: ReadWriteOnce
     size: "10Gi"
   media:
@@ -117,18 +136,7 @@ metrics:
   prometheusRule:
     enabled: true
     labels: {}
-    # -- Configure additionial rules for the chart under this key.
-    # @default -- See prometheusrules.yaml
-    rules:
-      - alert: RadarrDown
-        annotations:
-          description: Radarr service is down.
-          summary: Radarr is down.
-        expr: |
-          radarr_system_status == 0
-        for: 5m
-        labels:
-          severity: critical
+    rules: []
   exporter:
     image:
       # -- image repository

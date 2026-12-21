@@ -1,0 +1,50 @@
+{{- if .Values.privateGateway }}
+{{- if ne .Values.privateGateway "keep-private-gateway" }}
+{{- fail "privateGateway must name a reviewed private listener, never public-gateway" }}
+{{- end }}
+apiVersion: gateway.networking.k8s.io/v1
+kind: Gateway
+metadata:
+  name: keep-private-gateway
+  namespace: kube-system
+spec:
+  gatewayClassName: cilium
+  infrastructure:
+    annotations:
+      lbipam.cilium.io/ips: "10.138.0.236"
+    labels:
+      io.cilium/bgp-announce: "true"
+  listeners:
+    - name: https
+      hostname: keep.lajas.tech
+      port: 443
+      protocol: HTTPS
+      tls:
+        mode: Terminate
+        certificateRefs:
+          - {group: "", kind: Secret, name: wildcard-tls}
+      allowedRoutes:
+        kinds:
+          - {group: gateway.networking.k8s.io, kind: HTTPRoute}
+        namespaces:
+          from: Selector
+          selector:
+            matchLabels:
+              kubernetes.io/metadata.name: keep
+---
+apiVersion: gateway.networking.k8s.io/v1
+kind: HTTPRoute
+metadata:
+  name: keep
+  annotations:
+    external-dns.alpha.kubernetes.io/exclude: "true"
+spec:
+  parentRefs:
+    - {group: gateway.networking.k8s.io, kind: Gateway, name: {{ .Values.privateGateway | quote }}, namespace: kube-system, sectionName: https}
+  hostnames: [keep.lajas.tech]
+  rules:
+    - matches:
+        - path: {type: PathPrefix, value: /}
+      backendRefs:
+        - {group: "", kind: Service, name: keep-ui, port: 3000, weight: 1}
+{{- end }}

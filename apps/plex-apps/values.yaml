@@ -1,4 +1,7 @@
-overseerr: {}
+overseerr:
+  persistence:
+    config:
+      size: 1Gi
 
 prowlarr: {}
 
@@ -8,13 +11,28 @@ rdtclient: {}
 
 sabnzbd: {}
 
-sonarr: {}
+sonarr:
+  persistence:
+    config:
+      size: 5Gi
 
 tautulli: {}
 
 byparr: {}
 
 cleanuparr: {}
+
+recyclarr:
+  image:
+    repository: ghcr.io/recyclarr/recyclarr
+    tag: 9.2.0
+  sonarrUrl: http://plex-apps-sonarr.plex-apps.svc.cluster.local:8989
+  radarrUrl: http://plex-apps-radarr.plex-apps.svc.cluster.local:7878
+  sonarr4kUrl: http://sonarr-4k.plex-apps.svc.cluster.local:8989
+  radarr4kUrl: http://radarr-4k.plex-apps.svc.cluster.local:7878
+  opSecret:
+    vault: z3emsr5qi5xqk33wthv5fpmfqa
+    item: cuh3tjmos7sdcvjtqylhjehkmq
 
 volumes:
   media:

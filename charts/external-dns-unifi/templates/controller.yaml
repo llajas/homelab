@@ -1,0 +1,46 @@
+apiVersion: onepassword.com/v1
+kind: OnePasswordItem
+metadata:
+  name: external-dns-unifi
+spec:
+  itemPath: vaults/z3emsr5qi5xqk33wthv5fpmfqa/items/external-dns-unifi
+---
+# Keep TLS verification and avoid the public address even if split DNS is down.
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: controller-hosts
+data:
+  hosts: |
+    127.0.0.1 localhost
+    10.137.0.1 unifi-atx.lajas.tech
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: default-deny
+  annotations: {argocd.argoproj.io/sync-wave: '-2'}
+spec:
+  podSelector: {}
+  policyTypes: [Ingress, Egress]
+---
+apiVersion: cilium.io/v2
+kind: CiliumNetworkPolicy
+metadata:
+  name: external-dns-unifi
+  annotations: {argocd.argoproj.io/sync-wave: '-1'}
+spec:
+  endpointSelector:
+    matchLabels:
+      app.kubernetes.io/instance: {{ .Release.Name }}
+  egress:
+    - toEntities: [kube-apiserver]
+      toPorts: [{ports: [{port: '6443', protocol: TCP}]}]
+    {{- $dns := index .Values "external-dns" }}
+    {{- if eq $dns.provider.name "webhook" }}
+    {{- if has "--dry-run" $dns.extraArgs }}
+    {{- fail "The UniFi webhook writes even in dry-run mode; use inmemory for preview" }}
+    {{- end }}
+    - toCIDR: [10.137.0.1/32]
+      toPorts: [{ports: [{port: '443', protocol: TCP}]}]
+    {{- end }}

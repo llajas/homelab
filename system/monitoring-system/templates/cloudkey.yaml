@@ -1,0 +1,76 @@
+{{- $loki := "P8E80F9AEF21F6940" }}
+{{- $rules := list
+  (list "ssh-policy" "Unexpected SSH login method or root login" `sum(count_over_time({host="mt-silver",job="ssh-journal"} |~ "Accepted (password|keyboard-interactive)|Accepted [^ ]+ for root " [10m])) or vector(0)` "gt" 0 "0s" "critical" "Check the SSH journal and effective sshd policy immediately. Keep a trusted console available.")
+  (list "ban-error" "Fail2ban logged an error" `sum(count_over_time({host="mt-silver",job="fail2ban"} |~ "(?i)error|critical|failed to execute" [10m])) or vector(0)` "gt" 0 "0s" "warning" "Inspect the jail action and firewall backend. Ban records alone do not prove packet blocking.")
+  (list "ssh-silent" "SSH journal silent for two hours" `sum(count_over_time({host="mt-silver",job="ssh-journal"}[2h])) or vector(0)` "lt" 1 "5m" "warning" "Check log shipping and host health. A quiet host can also cause this warning.") }}
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: cloudkey-alerts
+  namespace: {{ .Release.Namespace }}
+  labels: {grafana_alert: "1"}
+data:
+  cloudkey.yaml: |
+    apiVersion: 1
+    groups:
+      - orgId: 1
+        name: CloudKey
+        folder: Infrastructure Alerts
+        interval: 1m
+        rules:
+{{- range $r := $rules }}
+          - uid: mt-silver-{{ index $r 0 }}
+            title: 'mt-silver: {{ index $r 1 }}'
+            condition: B
+            for: {{ index $r 5 }}
+            noDataState: NoData
+            execErrState: Error
+            labels: {host: mt-silver, severity: {{ index $r 6 }}}
+            annotations:
+              summary: 'mt-silver: {{ index $r 1 }}'
+              description: {{ index $r 7 | quote }}
+            notification_settings: {receiver: Discord}
+            data:
+              - refId: A
+                datasourceUid: {{ $loki }}
+                queryType: instant
+                relativeTimeRange: {from: 600, to: 0}
+                model:
+                  datasource: {type: loki, uid: {{ $loki }}}
+                  refId: A
+                  queryType: instant
+                  expr: {{ index $r 2 | quote }}
+              - refId: B
+                datasourceUid: __expr__
+                relativeTimeRange: {from: 0, to: 0}
+                model:
+                  datasource: {type: __expr__, uid: __expr__}
+                  refId: B
+                  type: threshold
+                  expression: A
+                  conditions:
+                    - evaluator: {type: {{ index $r 3 }}, params: [{{ index $r 4 }}]}
+                      operator: {type: and}
+                      query: {params: [B]}
+                      reducer: {type: last, params: []}
+                      type: query
+{{- end }}
+---
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: cloudkey-dashboard
+  namespace: {{ .Release.Namespace }}
+  labels: {grafana_dashboard: "1"}
+data:
+  cloudkey.json: |
+    {
+      "uid":"mt-silver-security", "title":"CloudKey | mt-silver security", "schemaVersion":39,
+      "tags":["security","cloudkey"], "refresh":"1m", "time":{"from":"now-24h","to":"now"},
+      "panels":[
+        {"id":1,"type":"timeseries","title":"SSH and Fail2ban events / 10 min","description":"Public-key logins include automation. Bans are logged actions, not verified firewall drops.","gridPos":{"x":0,"y":0,"w":24,"h":10},
+         "datasource":{"type":"loki","uid":"{{ $loki }}"},"targets":[{"refId":"A","queryType":"range","expr":"sum by (event) (count_over_time({host=\"mt-silver\",job=~\"ssh-journal|fail2ban\"} | regexp `(?P<event>Accepted publickey|Invalid user|Failed publickey|Ban|Unban|Found) ` | event != \"\" [10m]))"}]},
+        {"id":2,"type":"timeseries","title":"Log volume by source / 10 min","description":"Gaps can mean quiet periods or missing telemetry.","gridPos":{"x":0,"y":10,"w":24,"h":7},
+         "datasource":{"type":"loki","uid":"{{ $loki }}"},"targets":[{"refId":"A","queryType":"range","expr":"sum by (job) (count_over_time({host=\"mt-silver\",job=~\"ssh-journal|fail2ban\"}[10m]))"}]}
+      ]
+    }

@@ -21,21 +21,36 @@ agent:
     repository: woodpeckerci/woodpecker-agent
     # -- The pull policy for the image
     pullPolicy: IfNotPresent
-    # -- Overrides the image tag whose default is the chart appVersion.
-    tag: ''
+    # Keep agent and server on one explicit version. Drain the queue before changing it.
+    tag: &woodpeckerRuntime "v3.21.0"
 
   env:
     # -- Add the environment variables for the agent component
     WOODPECKER_SERVER: 'woodpecker-server:9000'
     WOODPECKER_BACKEND: kubernetes
     WOODPECKER_BACKEND_K8S_NAMESPACE: woodpecker
+    WOODPECKER_BACKEND_K8S_NAMESPACE_PER_ORGANIZATION: false
     WOODPECKER_BACKEND_K8S_STORAGE_CLASS: ''
     WOODPECKER_BACKEND_K8S_VOLUME_SIZE: 10G
     WOODPECKER_BACKEND_K8S_STORAGE_RWX: true
+    WOODPECKER_BACKEND_K8S_POD_AFFINITY: |
+      nodeAffinity:
+        requiredDuringSchedulingIgnoredDuringExecution:
+          nodeSelectorTerms:
+            - matchExpressions:
+                - key: kubernetes.io/hostname
+                  operator: NotIn
+                  values:
+                    - metal1
     WOODPECKER_BACKEND_K8S_POD_LABELS: ''
     WOODPECKER_BACKEND_K8S_POD_ANNOTATIONS: ''
     WOODPECKER_CONNECT_RETRY_COUNT: '1'
     WOODPECKER_MAX_WORKFLOWS: 10
+    # WOODPECKER_DATABASE_DATASOURCE:
+    #   valueFrom:
+    #     secretKeyRef:
+    #       name: woodpecker-database-secret
+    #       key: datasource
 
   # -- Add extra secret that is contains environment variables
   extraSecretNamesForEnvFrom:
@@ -184,19 +199,30 @@ server:
     repository: woodpeckerci/woodpecker-server
     # -- The image pull policy
     pullPolicy: IfNotPresent
-    # -- Overrides the image tag whose default is the chart appVersion.
-    tag: ''
+    # Keep agent and server on one explicit version. Drain the queue before changing it.
+    tag: *woodpeckerRuntime
 
   # -- Add environment variables for the server component
   env:
     WOODPECKER_HOST: https://ci.lajas.tech
-    WOODPECKER_WEBHOOK_HOST: http://woodpecker-server.woodpecker
+    WOODPECKER_GRPC_SECRET:
+      valueFrom:
+        secretKeyRef:
+          name: woodpecker-grpc
+          key: password
+    WOODPECKER_EXPERT_WEBHOOK_HOST: http://woodpecker-server.woodpecker
     WOODPECKER_GITEA: true
-    WOODPECKER_GITEA_URL: https://git.lajas.tech
+    WOODPECKER_GITEA_URL: http://gitea-http.gitea:3000
+    WOODPECKER_EXPERT_FORGE_OAUTH_HOST: https://git.lajas.tech
     WOODPECKER_OPEN: true
     WOODPECKER_ADMIN: gitea_admin
-    WOODPECKER_PLUGINS_PRIVILEGED: 'woodpeckerci/plugin-docker-buildx:latest'
+    WOODPECKER_PLUGINS_PRIVILEGED: 'woodpeckerci/plugin-docker-buildx,docker.io/woodpeckerci/plugin-docker-buildx'
     # WOODPECKER_GITHUB: "true"
+    # WOODPECKER_DATABASE_DATASOURCE:
+    #   valueFrom:
+    #     secretKeyRef:
+    #       name: woodpecker-database-secret
+    #       key: datasource
 
   # -- Add extra environment variables from the secrets list
   extraSecretNamesForEnvFrom:
@@ -233,7 +259,7 @@ server:
     # -- Enable the creation of the persistent volume
     enabled: true
     # -- Defines the size of the persistent volume
-    size: 10Gi
+    size: 2Gi
     # -- Defines the path where the volume should be mounted
     mountPath: '/var/lib/woodpecker'
     # -- Defines the storageClass of the persistent volume
@@ -309,6 +335,22 @@ server:
         hosts:
           - *host
 
+    grpc:
+      # -- Enable the GRPC ingress for the server component
+      enabled: false  # Migrated to Gateway API HTTPRoute
+      # -- Add annotations to the GRPC ingress
+      annotations: {}
+      # -- Defines which ingress controller will implement the GRPC resource
+      # ingressClassName: 'nginx'  # Migrated to Gateway API HTTPRoute
+      hosts:
+        - host: *host
+          paths:
+            - path: /
+      tls: []
+      #  - secretName: woodpecker-grpc-tls-certificate
+      #    hosts:
+      #      - *host
+
   # -- Specifies the ressources for the server component
   resources:
     {}
@@ -357,3 +399,6 @@ server:
       successThreshold: 1
       # -- When a probe fails, Kubernetes will try failureThreshold times before giving up (default: 3)
       failureThreshold: 3
+
+# -- Allow adding additional custom kubernets objects
+additionalObjects: []

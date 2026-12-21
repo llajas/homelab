@@ -2,6 +2,7 @@ apiVersion: apps/v1
 kind: StatefulSet
 metadata:
   name: {{ include "woodpecker-agent.fullname" . }}
+  namespace: {{ .Release.Namespace }}
   labels:
     {{- include "woodpecker-agent.labels" . | nindent 4 }}
 spec:
@@ -19,11 +20,9 @@ spec:
       labels:
         {{- include "woodpecker-agent.selectorLabels" . | nindent 8 }}
     spec:
-      {{- if and (semverCompare ">=1.19-0" .Capabilities.KubeVersion.GitVersion) (.Values.topologySpreadConstraints) }}
       {{- with .Values.topologySpreadConstraints }}
       topologySpreadConstraints:
         {{- toYaml . | nindent 8 }}
-      {{- end }}
       {{- end }}
       {{- with .Values.imagePullSecrets }}
       imagePullSecrets:
@@ -69,7 +68,14 @@ spec:
           env:
             {{- range $key, $value := .Values.env }}
             - name: {{ $key }}
+              {{- if kindIs "map" $value }}
+              {{- if $value.valueFrom }}
+              valueFrom:
+                {{- toYaml $value.valueFrom | nindent 16 }}
+              {{- end }}
+              {{- else }}
               value: {{ $value | quote }}
+              {{- end }}
             {{- end }}
           envFrom:
             {{- if .Values.mapAgentSecret }}
@@ -102,7 +108,7 @@ spec:
         {{- end }}
         {{- end }}
         {{- if .Values.extraVolumes }}
-          {{- toYaml .Values.extraVolumes | nindent 6 }}
+          {{- toYaml .Values.extraVolumes | nindent 8 }}
         {{- end }}
       {{- end }}
       {{- with .Values.dnsConfig }}
@@ -116,10 +122,13 @@ spec:
       kind: PersistentVolumeClaim
       metadata:
         name: agent-config
-        namespace: {{ $.namespace }}
+        {{- with .Values.persistence.labels }}
+        labels:
+          {{- toYaml . | nindent 10 }}
+        {{- end }}
+        {{- with .Values.persistence.annotations }}
         annotations:
-        {{- range $key, $value := .Values.persistence.annotations }}
-          {{ $key }}: {{ $value }}
+          {{- toYaml . | nindent 10 }}
         {{- end }}
       spec:
         accessModes:

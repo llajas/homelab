@@ -8,7 +8,7 @@ image:
   repository: homebridge/homebridge
   pullPolicy: IfNotPresent
   # Overrides the image tag whose default is the chart version.
-  tag: "latest"
+  tag: "2026-06-05"
 
 
 namespaceOverride: homebridge
@@ -61,8 +61,14 @@ service:
 extraServices:
   - name: plex-webhook
     type: LoadBalancer
+    loadBalancerIP: 10.138.0.227
+    labels:
+      io.cilium/bgp-announce: "true"
+    annotations:
+      lbipam.cilium.io/ips: 10.138.0.227
+      io.cilium/bgp-announce: "true"
     port: 32401
-    externalTrafficPolicy: Cluster
+    externalTrafficPolicy: Local
     targetPort: 32401
     protocol: TCP
 
@@ -71,8 +77,6 @@ ingress:
   # ingressClassName: nginx  # Migrated to Gateway API
   annotations:
     cert-manager.io/cluster-issuer: letsencrypt-prod
-    hajimari.io/appName: Homebridge
-    hajimari.io/icon: home-automation
   hosts:
     - homebridge.lajas.tech
   tls:
@@ -92,12 +96,20 @@ persistence:
   storageClassName: "longhorn"
   accessModes:
     - ReadWriteOnce
-  size: 1Gi
+  size: 1500Mi
   ## persistence.skipuninstall -- Do not delete the pvc upon helm uninstall
   skipuninstall: false
 
-nodeSelector:
-  feature.node.kubernetes.io/bluetooth-ready-node: "true"
+nodeSelector: {}
+
+affinity:
+  nodeAffinity:
+    preferredDuringSchedulingIgnoredDuringExecution:
+      - weight: 100
+        preference:
+          matchExpressions:
+            - key: node-role.kubernetes.io/master
+              operator: DoesNotExist
 
 initContainers:
   enabled: true

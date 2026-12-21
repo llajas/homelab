@@ -1,0 +1,46 @@
+apiVersion: cilium.io/v2
+kind: CiliumNetworkPolicy
+metadata:
+  name: pg-keep
+  annotations:
+    argocd.argoproj.io/sync-options: Prune=false,Delete=false
+    argocd.argoproj.io/sync-wave: "-1"
+spec:
+  endpointSelector:
+    matchLabels: {cnpg.io/cluster: pg-keep}
+  ingress:
+    - fromEndpoints:
+        - matchLabels: {cnpg.io/cluster: pg-keep}
+        - matchLabels:
+            k8s:io.kubernetes.pod.namespace: cnpg-system
+            app.kubernetes.io/name: cloudnative-pg
+      toPorts:
+        - ports: [{port: "8000", protocol: TCP}, {port: "5432", protocol: TCP}]
+    - fromEndpoints:
+        - matchLabels:
+            k8s:io.kubernetes.pod.namespace: monitoring-system
+            app.kubernetes.io/name: prometheus
+      toPorts:
+        - ports: [{port: "9187", protocol: TCP}]
+    - fromEntities: [host]
+      toPorts:
+        - ports: [{port: "8000", protocol: TCP}]
+  egress:
+    - toEntities: [kube-apiserver]
+      toPorts:
+        - ports: [{port: "6443", protocol: TCP}, {port: "443", protocol: TCP}]
+    - toEndpoints:
+        - matchLabels:
+            k8s:io.kubernetes.pod.namespace: kube-system
+            k8s-app: kube-dns
+      toPorts:
+        - ports: [{port: "53", protocol: ANY}]
+    - toEndpoints:
+        - matchLabels: {cnpg.io/cluster: pg-keep}
+      toPorts:
+        - ports: [{port: "5432", protocol: TCP}, {port: "8000", protocol: TCP}]
+    {{- if ne .Values.archive "disabled" }}
+    - toCIDR: ["10.8.0.8/32"]
+      toPorts:
+        - ports: [{port: "9443", protocol: TCP}]
+    {{- end }}

@@ -59,6 +59,7 @@ nav:
   - How-to guides:
     - how-to-guides/alternate-dns-setup.md
     - how-to-guides/expose-services-to-the-internet.md
+    - how-to-guides/openshell-cli-access.md
     - how-to-guides/use-both-github-and-gitea.md
     - how-to-guides/add-or-remove-nodes.md
     - how-to-guides/run-commands-on-multiple-nodes.md
@@ -70,6 +71,7 @@ nav:
     - Troubleshooting:
       - how-to-guides/troubleshooting/deployment.md
       - how-to-guides/troubleshooting/argocd.md
+      - how-to-guides/troubleshooting/cilium-off-link-vips.md
       - how-to-guides/troubleshooting/cert-manager.md
       - how-to-guides/troubleshooting/gitea.md
       - how-to-guides/troubleshooting/longhorn.md
@@ -78,7 +80,10 @@ nav:
     - Architecture:
       - reference/architecture/overview.md
       - reference/architecture/networking.md
+      - reference/architecture/lancache-dns-failover.md
       - reference/architecture/decision-records.md
+    - Hardware:
+      - reference/hardware/cloudkey.md
     - reference/license.md
     - reference/changelog.md
     - reference/roadmap.md

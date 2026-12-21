@@ -1,0 +1,64 @@
+uid: honcho-health
+title: Honcho — memory health
+schemaVersion: 39
+editable: false
+refresh: 1m
+time: {from: now-6h, to: now}
+tags: [honcho, memory]
+panels:
+  - id: 1
+    title: Reasoning p95 — server time, 30m
+    type: timeseries
+    datasource: &loki {type: loki, uid: P8E80F9AEF21F6940}
+    gridPos: {x: 0, "y": 0, w: 12, h: 8}
+    fieldConfig: &ms {defaults: {unit: ms, min: 0}, overrides: []}
+    targets:
+      - refId: A
+        expr: 'quantile_over_time(0.95,{namespace="honcho",container="api"} |= "PERFORMANCE dialectic_chat_" | regexp `total_duration=(?P<ms>[0-9]+)ms` | unwrap ms | __error__="" [30m]) by ()'
+  - id: 2
+    title: Reasoning log entries — not unique requests, 30m
+    type: timeseries
+    datasource: *loki
+    gridPos: {x: 12, "y": 0, w: 12, h: 8}
+    targets:
+      - refId: A
+        legendFormat: Over 90 seconds
+        expr: 'sum(count_over_time({namespace="honcho",container="api"} |= "PERFORMANCE dialectic_chat_" | regexp `total_duration=(?P<ms>[0-9]+)ms` | ms > 90000 | __error__="" [30m])) or vector(0)'
+      - refId: B
+        legendFormat: All timed entries
+        expr: 'sum(count_over_time({namespace="honcho",container="api"} |= "PERFORMANCE dialectic_chat_" |~ `total_duration=[0-9]+ms` [30m]))'
+  - id: 3
+    title: Observation processing p95 — 30m
+    type: timeseries
+    datasource: *loki
+    gridPos: {x: 0, "y": 8, w: 12, h: 8}
+    fieldConfig: *ms
+    targets:
+      - refId: A
+        expr: 'quantile_over_time(0.95,{namespace="honcho",container="deriver"} |= "PERFORMANCE" |= "observation_count=" | regexp `total_processing_time=(?P<ms>[0-9]+)ms` | unwrap ms | __error__="" [30m]) by ()'
+  - id: 4
+    title: Available replicas — not proof of recall
+    type: timeseries
+    datasource: &prom {type: prometheus, uid: prometheus}
+    gridPos: {x: 12, "y": 8, w: 12, h: 8}
+    targets:
+      - {refId: A, legendFormat: API, expr: 'max(kube_deployment_status_replicas_available{namespace="honcho",deployment="honcho-api"})'}
+      - {refId: B, legendFormat: Deriver, expr: 'max(kube_deployment_status_replicas_available{namespace="honcho",deployment="honcho-deriver"})'}
+      - {refId: C, legendFormat: PostgreSQL, expr: 'max(kube_statefulset_status_replicas_ready{namespace="honcho",statefulset="honcho-postgres"})'}
+      - {refId: D, legendFormat: Ollama, expr: 'max(kube_deployment_status_replicas_available{namespace="open-webui",deployment="open-webui-ollama"})'}
+  - id: 5
+    title: Ollama container working set — RAM
+    type: timeseries
+    datasource: *prom
+    gridPos: {x: 0, "y": 16, w: 12, h: 8}
+    fieldConfig: &bytes {defaults: {unit: bytes, min: 0}, overrides: []}
+    targets:
+      - {refId: A, legendFormat: '{{pod}}', expr: 'max by(pod) (container_memory_working_set_bytes{namespace="open-webui",pod=~"open-webui-ollama-.*",container="ollama"})'}
+  - id: 6
+    title: GPU framebuffer used — all processes, not just Ollama
+    type: timeseries
+    datasource: *prom
+    gridPos: {x: 12, "y": 16, w: 12, h: 8}
+    fieldConfig: *bytes
+    targets:
+      - {refId: A, legendFormat: '{{hostname}} GPU {{gpu}}', expr: 'max by(hostname,gpu) (DCGM_FI_DEV_FB_USED_BYTES{job="nvidia-dcgm-exporter"})'}

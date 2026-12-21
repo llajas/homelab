@@ -1,0 +1,5 @@
+instances:
+  aku:
+    ip: 10.13.33.239
+    port: 11001
+    spki: "eJmadfvT2+t+ixYKz/AjoOxgizHdvdHnGd6HfFYm1OM="

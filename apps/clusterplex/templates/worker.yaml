@@ -5,7 +5,7 @@ global:
 image:
   repository: '{{ .Values.global.plexImage.repository }}'
   tag: '{{ .Values.global.plexImage.tag | default "latest" }}'
-  imagePullPolicy: '{{ .Values.global.plexImage.imagePullPolicy }}'
+  pullPolicy: '{{ .Values.global.plexImage.imagePullPolicy }}'
 
 controller:
   type: statefulset
@@ -22,7 +22,7 @@ configMaps:
       PGID: '{{ .Values.global.PGID | default "1000" }}'
       PUID: '{{ .Values.global.PUID | default "1000" }}'
       VERSION: docker
-      DOCKER_MODS: 'ghcr.io/pabloromeo/clusterplex_worker_dockermod:{{ .Values.global.clusterplexVersion | default .Chart.AppVersion }}'
+      DOCKER_MODS: '{{ .Values.global.clusterplexImages.workerDockerMod }}:{{ .Values.global.clusterplexVersion | default .Chart.AppVersion }}'
       ORCHESTRATOR_URL: 'http://{{ .Release.Name }}-orchestrator:{{ .Values.orchestrator.config.port | default "3500" }}'
       LISTENING_PORT: '{{ .Values.worker.config.port | default "3501" }}'
       STAT_CPU_INTERVAL: '{{ .Values.worker.config.cpuStatInterval | default "10000" }}'
@@ -37,7 +37,7 @@ initContainers:
   {{ if .Values.global.sharedStorage.transcode.enabled }}
   set-transcode-permissions:
     image: busybox:1.36.1
-    command: ['sh', '-c', 'chown -R {{ .Values.global.PUID | default "1000" }}:{{ .Values.global.PGID | default "1000" }} /transcode && chmod 0755 -R /transcode && echo "Configured /transcode permissions"' ]
+    command: ['sh', '-c', 'mkdir -p /transcode && chown {{ .Values.global.PUID | default "1000" }}:{{ .Values.global.PGID | default "1000" }} /transcode && chmod 0755 /transcode && echo "Configured /transcode permissions"' ]
     volumeMounts:
       - name: transcode
         mountPath: /transcode
@@ -104,7 +104,7 @@ volumeClaimTemplates:
 probes:
   {{ if .Values.worker.healthProbes.startup }}
   startup:
-    enabled: false
+    enabled: true
     custom: true
     spec:
       httpGet:

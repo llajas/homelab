@@ -1,0 +1,62 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: opencode-managed-config
+  namespace: {{ .Release.Namespace }}
+data:
+  opencode.json: |-
+    {
+      "$schema": "https://opencode.ai/config.json",
+      "mcp": {
+        "home-assistant": {
+          "type": "remote",
+          "url": "https://mcp-home-assistant.lajas.tech/mcp",
+          "enabled": true,
+          "timeout": 30000
+        },
+        "kubernetes": {
+          "type": "remote",
+          "url": "http://mcp-kubernetes.mcp-kubernetes.svc.cluster.local:8080/mcp",
+          "enabled": true,
+          "oauth": false,
+          "headers": {
+            "Authorization": "Bearer {env:KUBERNETES_TOKEN}"
+          },
+          "timeout": 30000
+        },
+        "woodpecker": {
+          "type": "remote",
+          "url": "https://mcp-woodpecker.lajas.tech/mcp",
+          "enabled": true,
+          "oauth": false,
+          "headers": {
+            "Authorization": "Bearer {env:WOODPECKER_TOKEN}"
+          }
+        },
+        "github": {
+          "type": "remote",
+          "url": "http://mcp-github.mcp-github.svc.cluster.local:8082",
+          "enabled": true,
+          "oauth": false,
+          "headers": {
+            "Authorization": "Bearer {env:GH_TOKEN}"
+          }
+        },
+        "atuin": {
+          "type": "local",
+          "command": ["/usr/local/bin/atuin", "mcp"],
+          "enabled": true,
+          "timeout": 30000
+        },
+        "tmux": {
+          "type": "remote",
+          "url": "http://mcp-tmux.mcp-tmux.svc.cluster.local:8080/mcp",
+          "enabled": true,
+          "oauth": false,
+          "headers": {
+            "Authorization": "Bearer {env:MCP_TMUX_API_KEY}"
+          },
+          "timeout": 30000
+        }
+      }
+    }

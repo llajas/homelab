@@ -1,0 +1,4 @@
+{{/* CDI removes the obsolete served alpha schema after installation. */}}
+{{- $parts := splitList "  - additionalPrinterColumns:" (.Files.Get "operator.yaml") -}}
+{{- if or (ne (len $parts) 3) (not (contains "name: v1alpha1" (index $parts 1))) (not (contains "name: v1beta1" (index $parts 2))) -}}{{ fail "Review CDI CRD versions" }}{{- end -}}
+{{ printf "%s  - additionalPrinterColumns:%s" (index $parts 0) (index $parts 2) | replace "kind: CustomResourceDefinition\nmetadata:\n  annotations:" "kind: CustomResourceDefinition\nmetadata:\n  annotations:\n    argocd.argoproj.io/sync-options: Prune=false,Delete=false" }}

@@ -5,11 +5,11 @@ metadata:
   namespace: longhorn-system
   annotations:
     cert-manager.io/cluster-issuer: letsencrypt-prod
-    hajimari.io/appName: Longhorn-UI
-    hajimari.io/icon: harddisk
 spec:
   parentRefs:
-  - name: public-gateway
+  - group: gateway.networking.k8s.io
+    kind: Gateway
+    name: public-gateway
     namespace: kube-system
     sectionName: https
   hostnames:
@@ -20,5 +20,8 @@ spec:
         type: PathPrefix
         value: /
     backendRefs:
-    - name: longhorn-frontend
+    - group: ""
+      kind: Service
+      name: longhorn-frontend
       port: 80
+      weight: 1

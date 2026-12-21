@@ -8,6 +8,8 @@ metadata:
 spec:
   parentRefs:
   - name: public-gateway
+    group: gateway.networking.k8s.io
+    kind: Gateway
     namespace: kube-system
     sectionName: https
   hostnames:
@@ -18,5 +20,8 @@ spec:
         type: PathPrefix
         value: /
     backendRefs:
-    - name: {{ include "common.names.fullname" . }}
+    - name: {{ include "byparr.fullname" . }}
+      group: ""
+      kind: Service
+      weight: 1
       port: {{ .Values.service.port }}

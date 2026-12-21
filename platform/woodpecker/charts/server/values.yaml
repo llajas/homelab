@@ -34,6 +34,11 @@ env:
   WOODPECKER_ADMIN: 'woodpecker,admin'
   WOODPECKER_HOST: 'https://xxxxxxx'
   # WOODPECKER_GITHUB: "true"
+  # WOODPECKER_DATABASE_DATASOURCE:
+  #   valueFrom:
+  #     secretKeyRef:
+  #       name: woodpecker-database-secret
+  #       key: datasource
 
 # -- Add extra environment variables from the secrets list
 extraSecretNamesForEnvFrom: []
@@ -102,6 +107,13 @@ persistentVolume:
   mountPath: '/var/lib/woodpecker'
   # -- Defines the storageClass of the persistent volume
   storageClass: ''
+  # -- Defines the access mode of the persistent volume
+  accessModes:
+    - 'ReadWriteOnce'
+  # -- Defines the labels of the persistent volume
+  labels: {}
+  # -- Defines the annotations of the persistent volume
+  annotations: {}
 
 # -- The image pull secrets
 imagePullSecrets: []
@@ -164,6 +176,22 @@ ingress:
   #  - secretName: chart-example-tls
   #    hosts:
   #      - chart-example.local
+
+  grpc:
+    # -- Enable the GRPC ingress for the server component
+    enabled: false
+    # -- Add annotations to the GRPC ingress
+    annotations: {}
+    # -- Defines which ingress controller will implement the GRPC resource
+    ingressClassName: ''
+    hosts:
+      - host: chart-example.local
+        paths:
+          - path: /
+    tls: []
+    #  - secretName: chart-example-grpc-tls
+    #    hosts:
+    #      - chart-example.local
 
 networkPolicy:
   # -- deploy networkpolicy
@@ -261,6 +289,18 @@ affinity: {}
 
 # -- Overrides the default DNS configuration
 dnsConfig: {}
+
+# -- Using topology spread constraints, you can ensure that there is at least one server
+# pod for each topology zone, e.g. one per arch for multi-architecture clusters
+# or one for each region for geographically distributed cloud-hosted clusters.
+# Ref: <https://kubernetes.io/docs/concepts/workloads/pods/pod-topology-spread-constraints/>
+topologySpreadConstraints: []
+# - maxSkew: 1
+#   topologyKey: "beta.kubernetes.io/arch"
+#   whenUnsatisfiable: "DoNotSchedule"
+#   labelSelector:
+#     matchLabels:
+#       "app.kubernetes.io/name": woodpecker-server
 
 # -- Enabled internal metrics endpoint.
 metrics:

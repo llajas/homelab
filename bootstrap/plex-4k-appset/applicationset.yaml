@@ -1,0 +1,99 @@
+apiVersion: argoproj.io/v1alpha1
+kind: ApplicationSet
+metadata:
+  name: plex-4k
+  namespace: argocd
+spec:
+  generators:
+    - list:
+        elements:
+          - name: radarr-4k
+            replicas: '1'
+            configSize: 5Gi
+            appName: Radarr 4K
+            authPrefix: RADARR
+            chartPath: apps/plex-apps/charts/radarr
+            hostname: radarr-4k.lajas.tech
+            imageTag: version-7.0.3.10918
+            mediaDirectory: media/movies-4k
+            oidcClientId: radarr-4k
+            onePasswordItemId: rs2giyoizmf4lznoylgvpk2nt4
+          - name: sonarr-4k
+            replicas: '1'
+            configSize: 5Gi
+            appName: Sonarr 4K
+            authPrefix: SONARR
+            chartPath: apps/plex-apps/charts/sonarr
+            hostname: sonarr-4k.lajas.tech
+            imageTag: develop-version-5.0.0.2997
+            mediaDirectory: media/tv-4k
+            oidcClientId: sonarr-4k
+            onePasswordItemId: 7gnbh36fyeo5c7z4ibhut7jlli
+  template:
+    metadata:
+      name: '{{name}}'
+    spec:
+      destination:
+        name: in-cluster
+        namespace: plex-apps
+      project: default
+      source:
+        repoURL: http://gitea-http.gitea:3000/ops/homelab
+        targetRevision: master
+        path: '{{chartPath}}'
+        helm:
+          releaseName: '{{name}}'
+          values: |
+            controller:
+              replicas: {{replicas}}
+              annotations:
+                operator.1password.io/item-path: "vaults/z3emsr5qi5xqk33wthv5fpmfqa/items/{{onePasswordItemId}}"
+                operator.1password.io/item-name: '{{name}}-oauth'
+                operator.1password.io/auto-restart: "true"
+            env:
+              {{authPrefix}}__APP__INSTANCENAME: '{{appName}}'
+              {{authPrefix}}__AUTH__METHOD: Oidc
+              {{authPrefix}}__AUTH__REQUIRED: Enabled
+              {{authPrefix}}__AUTH__OIDCAUTHORITY: 'https://auth.lajas.tech/oauth2/openid/{{oidcClientId}}'
+              {{authPrefix}}__AUTH__OIDCCLIENTID: '{{oidcClientId}}'
+              {{authPrefix}}__AUTH__OIDCCLIENTSECRET:
+                valueFrom:
+                  secretKeyRef:
+                    name: '{{name}}-oauth'
+                    key: password
+              {{authPrefix}}__AUTH__OIDCUSERIDENTIFIER: lauren@lajas.tech
+              {{authPrefix}}__AUTH__OIDCSCOPES: openid profile email
+              {{authPrefix}}__SERVER__TRUSTEDNETWORKS: 10.42.0.0/16
+            httpRoute:
+              enabled: true
+              name: '{{name}}'
+              hostname: '{{hostname}}'
+            image:
+              tag: '{{imageTag}}'
+            initContainers:
+              create-media-root:
+                image: docker.io/library/busybox:1.37.0
+                command:
+                  - /bin/sh
+                  - -c
+                  - mkdir -p -- "/plexmedia/{{mediaDirectory}}"
+                volumeMounts:
+                  - name: media
+                    mountPath: /plexmedia
+            persistence:
+              config:
+                retain: true
+                size: '{{configSize}}'
+      syncPolicy:
+        automated:
+          prune: true
+          selfHeal: true
+        retry:
+          limit: 10
+          backoff:
+            duration: 1m
+            factor: 2
+            maxDuration: 16m
+        syncOptions:
+          - ApplyOutOfSyncOnly=true
+          - ServerSideApply=true

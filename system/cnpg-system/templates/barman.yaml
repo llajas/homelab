@@ -1,0 +1,72 @@
+{{- range $tenant, $cluster := dict "atuin" "pg-atuin" "paperless" "pg-paperless" "keycloak" "pg-keycloak" "keep" "pg-keep" "planka" "pg-planka" "guacamole" "pg-guacamole" "tenant-01" "pg-01" }}
+# The chart still supplies its own leader-election Role in cnpg-system.
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata: {name: barman-{{ $tenant }}, namespace: cnpg-{{ $tenant }}}
+rules:
+  - apiGroups: [""]
+    resources: [secrets]
+    resourceNames: ["{{ $cluster }}-s3", "{{ $cluster }}-s3-ca"]
+    verbs: [get, list, watch]
+  - apiGroups: [barmancloud.cnpg.io]
+    resources: [objectstores]
+    verbs: [get, list, watch, patch, update]
+  - apiGroups: [barmancloud.cnpg.io]
+    resources: [objectstores/status]
+    verbs: [get, patch, update]
+  - apiGroups: [barmancloud.cnpg.io]
+    resources: [objectstores/finalizers]
+    verbs: [update]
+  - apiGroups: [postgresql.cnpg.io]
+    resources: [backups]
+    verbs: [get, list, watch]
+  - apiGroups: [postgresql.cnpg.io]
+    resources: [clusters/finalizers]
+    verbs: [update]
+  - apiGroups: [rbac.authorization.k8s.io]
+    resources: [roles, rolebindings]
+    verbs: [create, get, list, watch, patch, update]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata: {name: barman-{{ $tenant }}, namespace: cnpg-{{ $tenant }}}
+roleRef: {apiGroup: rbac.authorization.k8s.io, kind: Role, name: barman-{{ $tenant }}}
+subjects:
+  - {kind: ServiceAccount, name: cnpg-barman, namespace: cnpg-system}
+---
+{{- end }}
+apiVersion: policy/v1
+kind: PodDisruptionBudget
+metadata: {name: cnpg-barman}
+spec:
+  minAvailable: 1
+  selector:
+    matchLabels: {app.kubernetes.io/name: plugin-barman-cloud}
+---
+apiVersion: cilium.io/v2
+kind: CiliumNetworkPolicy
+metadata:
+  name: cnpg-barman
+  annotations:
+    argocd.argoproj.io/sync-wave: "-1"
+spec:
+  endpointSelector:
+    matchLabels: {app.kubernetes.io/name: plugin-barman-cloud}
+  ingress:
+    - fromEndpoints:
+        - matchLabels: {app.kubernetes.io/name: cloudnative-pg}
+      toPorts:
+        - ports: [{port: "9090", protocol: TCP}]
+    - fromEntities: [host]
+      toPorts:
+        - ports: [{port: "8081", protocol: TCP}]
+  egress:
+    - toEntities: [kube-apiserver]
+      toPorts:
+        - ports: [{port: "6443", protocol: TCP}, {port: "443", protocol: TCP}]
+    - toEndpoints:
+        - matchLabels:
+            k8s:io.kubernetes.pod.namespace: kube-system
+            k8s-app: kube-dns
+      toPorts:
+        - ports: [{port: "53", protocol: ANY}]

@@ -5,18 +5,6 @@
       length: 32
       special: true
 
-# Dex
-- name: dex.grafana
-  data:
-    - key: client_secret
-      length: 32
-      special: false
-- name: dex.gitea
-  data:
-    - key: client_secret
-      length: 32
-      special: false
-
 # Registry
 - name: registry.admin
   data:
@@ -24,16 +12,18 @@
       length: 32
       special: true
 
-# Tekton
-- name: tekton.webhook
-  data:
-    - key: token
-      length: 32
-      special: false
-
 # Woodpecker
 - name: woodpecker.agent
   data:
     - key: secret
       length: 32
+      special: false
+
+- name: keycloak.credentials
+  data:
+    - key: adminPassword
+      length: 48
+      special: false
+    - key: databasePassword
+      length: 48
       special: false

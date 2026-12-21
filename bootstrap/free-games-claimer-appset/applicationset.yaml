@@ -1,0 +1,44 @@
+apiVersion: argoproj.io/v1alpha1
+kind: ApplicationSet
+metadata:
+  name: free-games-claimer-instances
+  namespace: argocd
+spec:
+  goTemplate: true
+  goTemplateOptions: ['missingkey=error']
+  generators:
+    - list:
+        # See charts/free-games-claimer/README.md. Start suspended.
+        elements: []
+  template:
+    metadata:
+      name: '{{.instance}}'
+    spec:
+      project: default
+      destination:
+        name: in-cluster
+        namespace: '{{.instance}}'
+      source:
+        repoURL: http://gitea-http.gitea:3000/ops/homelab
+        targetRevision: master
+        path: charts/free-games-claimer
+        helm:
+          releaseName: '{{.instance}}'
+          parameters:
+            - name: schedule
+              value: '{{.schedule}}'
+              forceString: true
+            - name: stores.prime
+              value: '{{.prime}}'
+            - name: stores.gog
+              value: '{{.gog}}'
+            - name: suspend
+              value: '{{.suspend}}'
+      syncPolicy:
+        automated:
+          prune: true
+          selfHeal: true
+        syncOptions:
+          - CreateNamespace=true
+          - ApplyOutOfSyncOnly=true
+          - ServerSideApply=true

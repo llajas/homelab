@@ -1,0 +1,4 @@
+apiVersion: v2
+name: virtual-machines
+version: 0.0.0
+description: On-demand KubeVirt guests with independently retained CDI disks

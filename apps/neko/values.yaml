@@ -1,8 +1,9 @@
 app-template:
   defaultPodOptions:
     annotations:
-      operator.1password.io/item-path: "vaults/z3emsr5qi5xqk33wthv5fpmfqa/items/juneskn2alhutvm54mxzevi4lu"
-      operator.1password.io/item-name: "secrets"
+      operator.1password.io/item-path: "vaults/z3emsr5qi5xqk33wthv5fpmfqa/items/bae2spdv2ppnx3mc3yrlqd7fta"
+      operator.1password.io/item-name: "neko-oauth"
+      operator.1password.io/auto-restart: "true"
     securityContext:
       runAsUser: 0
       runAsGroup: 0
@@ -21,11 +22,22 @@ app-template:
                       values:
                         - "true"
         runtimeClassName: nvidia
+      initContainers:
+        chown-data:
+          image:
+            repository: busybox
+            tag: latest
+          command:
+            - sh
+            - -c
+            - chown -R 1000:1000 /home/neko/.local/share/neko /home/neko/Downloads
+          securityContext:
+            runAsUser: 0
       containers:
         main:
           image:
             repository: ghcr.io/m1k1o/neko/nvidia-microsoft-edge
-            tag: 3.0.7
+            tag: 3.2.0
             pullPolicy: IfNotPresent
           ports:
             - name: http
@@ -42,24 +54,30 @@ app-template:
             NEKO_SERVER_BIND: ":8080"
             NEKO_SERVER_PATH_PREFIX: "/"
             NEKO_SERVER_PROXY: "true"
-            NEKO_SERVER_CORS: "*"
 
-            # --- session/ui (as you had) ---
+            # --- session/ui ---
             NEKO_DESKTOP_SCREEN: "1920x1080@30"
             NEKO_SESSION_CONTROL_PROTECTION: "false"
             NEKO_SESSION_IMPLICIT_HOSTING: "false"
-            NEKO_SESSION_COOKIE_ENABLED: "false"
-            NEKO_MEMBER_PROVIDER: "multiuser"
-            NEKO_MEMBER_MULTIUSER_USER_PASSWORD:
+            NEKO_SESSION_COOKIE_ENABLED: "true"
+            NEKO_SESSION_MERCIFUL_RECONNECT: "true"
+            NEKO_SESSION_HEARTBEAT_INTERVAL: "10"
+            # Persist sessions to disk so reconnects survive pod restarts
+            NEKO_SESSION_FILE: "/home/neko/.local/share/neko/sessions.json"
+            NEKO_MEMBER_PROVIDER: "oauth"
+            NEKO_MEMBER_OAUTH_ENABLED: "true"
+            NEKO_MEMBER_OAUTH_AUTO_REDIRECT: "true"
+            NEKO_MEMBER_OAUTH_SUBJECT_FIELD: "jti"
+            NEKO_MEMBER_OAUTH_NAME: "Lajas.tech SSO"
+            NEKO_MEMBER_OAUTH_ADMIN_EMAILS: "lauren@lajas.tech"
+            NEKO_MEMBER_OAUTH_CLIENT_ID: "neko"
+            NEKO_MEMBER_OAUTH_CLIENT_SECRET:
               valueFrom:
                 secretKeyRef:
-                  name: secrets
-                  key: member-multiuser-user-password
-            NEKO_MEMBER_MULTIUSER_ADMIN_PASSWORD:
-              valueFrom:
-                secretKeyRef:
-                  name: secrets
-                  key: member-multiuser-admin-password
+                  name: neko-oauth
+                  key: password
+            NEKO_MEMBER_OAUTH_ISSUER_URL: "https://auth.lajas.tech/oauth2/openid/neko"
+            NEKO_MEMBER_OAUTH_REDIRECT_URL: "https://neko.lajas.tech/api/oauth/callback"
             NEKO_FILE_TRANSFER_ENABLED: "true"
             NEKO_FILE_TRANSFER_PATH: "/home/neko/Downloads"
 
@@ -73,19 +91,14 @@ app-template:
             NEKO_CAPTURE_VIDEO_PIPELINE: |
               ximagesrc display-name={display} show-pointer=true use-damage=false
                 ! video/x-raw,framerate=25/1
-                ! cudaupload ! cudaconvert ! queue
-                ! video/x-raw(memory:CUDAMemory),format=NV12
-                ! nvh264enc
+                ! videoconvert
+                ! video/x-raw,format=NV12
+                ! nvautogpuh264enc
                   name=encoder
-                  preset=2
                   gop-size=25
-                  spatial-aq=true
-                  temporal-aq=true
                   bitrate=4096
-                  vbv-buffer-size=4096
-                  rc-mode=6
                 ! h264parse config-interval=-1
-                ! video/x-h264,stream-format=byte-stream
+                ! video/x-h264,stream-format=byte-stream,profile=constrained-baseline,alignment=au
                 ! appsink name=appsink
             NEKO_CAPTURE_VIDEO_CODEC: "h264"
 
@@ -95,9 +108,9 @@ app-template:
             NEKO_WEBRTC_TCPMUX: "52100"
             NEKO_WEBRTC_ICELITE: "true"
             NEKO_WEBRTC_ICETRICKLE: "true"
-            NEKO_WEBRTC_ICESERVERS_FRONTEND: '[{"urls":["stun:stun.l.google.com:19302"]}]'
+            NEKO_WEBRTC_ICESERVERS_FRONTEND: '[]' # Keep backend nonempty: ICE Lite ignores it and Neko 3.2 otherwise defaults to Google STUN.
             NEKO_WEBRTC_ICESERVERS_BACKEND: '[{"urls":["stun:stun.l.google.com:19302"]}]'
-            NEKO_WEBRTC_NAT1TO1: "10.137.0.231"
+            NEKO_WEBRTC_NAT1TO1: "10.138.0.231"
 
           securityContext:
             runAsUser: 0
@@ -113,16 +126,19 @@ app-template:
           port: 8080
           targetPort: http
           protocol: HTTP
+          appProtocol: kubernetes.io/ws
           primary: true
 
     webrtc:
       controller: main
       type: LoadBalancer
-      externalTrafficPolicy: Cluster
-      loadBalancerClass: "io.cilium/l2-announcer"
-      loadBalancerIP: 10.137.0.231
+      externalTrafficPolicy: Local
+      loadBalancerIP: 10.138.0.231
+      labels:
+        io.cilium/bgp-announce: "true"
       annotations:
-        io.cilium/lb-ipam-ips: "10.137.0.231"
+        lbipam.cilium.io/ips: 10.138.0.231
+        io.cilium/bgp-announce: "true"
       ports:
         tcpmux:
           port: 52100
@@ -159,24 +175,28 @@ app-template:
           hosts:
             - neko.lajas.tech
 
+  persistence:
+    data:
+      accessMode: ReadWriteOnce
+      size: 2Gi
+      advancedMounts:
+        main:
+          main:
+            - path: /home/neko/.local/share/neko
+          chown-data:
+            - path: /home/neko/.local/share/neko
+    downloads:
+      accessMode: ReadWriteOnce
+      size: 2Gi
+      advancedMounts:
+        main:
+          main:
+            - path: /home/neko/Downloads
+          chown-data:
+            - path: /home/neko/Downloads
+
 httpRoute:
   enabled: true
   name: neko
   host: neko.lajas.tech
   annotations: {}
-
-  persistence:
-    data:
-      accessMode: ReadWriteOnce
-      size: 10Gi
-      advancedMounts:
-        main:
-          main:
-            - path: /home/neko/.local/share/neko
-    downloads:
-      accessMode: ReadWriteOnce
-      size: 10Gi
-      advancedMounts:
-        main:
-          main:
-            - path: /home/neko/Downloads

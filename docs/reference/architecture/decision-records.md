@@ -3,6 +3,68 @@
 These are the records of design decisions for future reference in order to understand why things are the way they are.
 They are not permanent, we can change them in the future if better alternatives become available.
 
+## Keep OpenShell on a private gRPC Gateway hostname
+
+**Context**
+
+The OpenShell gateway is a private `ClusterIP` Service. The CLI runs on the
+headless CloudKey, which has the cluster kubeconfig, while the interactive OIDC
+browser runs on a Mac. The client needs a stable gRPC endpoint, but this access
+must remain private and must not use the Cloudflare Tunnel or expose the shared
+public Gateway.
+
+The existing Cilium Gateway VIP is private and is routed within the homelab.
+Cloudflare Tunnel's public hostname path is not used for this gRPC endpoint.
+Moving the kubeconfig to the Mac or automating login in Ansible/chezmoi would
+move cluster credentials or per-user OIDC state to another provisioning flow.
+
+**Decision**
+
+Keep the Service as `ClusterIP` and route only the OpenShell gRPC hostname
+through a dedicated Cilium Gateway with a private VIP. An `HTTPRoute` in the
+`openshell` namespace carries the gRPC HTTP/2 requests through an alias Service
+to OpenShell. Pi-hole ExternalDNS watches `gateway-httproute` and publishes the
+route hostname to private DNS from the Gateway's private address; the route has
+no ExternalDNS annotation, and the Cloudflare ExternalDNS instance cannot see
+the private Gateway because it lacks the public Gateway label.
+
+Terminate client TLS at the dedicated Gateway with a cert-manager-managed
+private CA, then re-encrypt to OpenShell using `BackendTLSPolicy` and the
+OpenShell chart's existing backend CA. The local alias Service uses
+`appProtocol: kubernetes.io/h2c` so Cilium selects HTTP/2 upstream; the policy
+adds TLS origination and validates the chart-generated backend certificate.
+Cilium 1.20.5 does not apply BackendTLSPolicy settings to GRPCRoute backends, so
+the chart's GRPCRoute is disabled and this HTTPRoute handles gRPC transparently.
+The same private Gateway serves the Keycloak broker UI, which the Mac browser
+reaches through Pi-hole DNS. Keep the root CA private key in Kubernetes, not Git;
+CLI and browser clients trust only the public CA certificate. Keycloak brokers
+Kanidm authentication and maps only the `openshell_admins` and
+`openshell_users` memberships into OpenShell's `groups` claim. The upstream
+confidential client and callback are managed by Terraform in the private
+identity repository.
+
+The public Gateway's SSH listener is intentionally absent: Gitea SSH uses its
+separate LoadBalancer Service. Keep the source manifest aligned with this live
+state so a later Gateway sync cannot reintroduce the port-22 ingress conflict.
+
+**Consequences**
+
+- No WAN port-forward, Cloudflare tunnel, or public DNS record is created. The
+  private hostname resolves only for clients using Pi-hole DNS and able to route
+  to the homelab LAN/VPN.
+- The CLI runs on the CloudKey and uses `https://openshell.lajas.tech`; no
+  Kubernetes Service port-forward is needed. During headless Authorization Code
+  + PKCE login only, an SSH local forward carries the Mac browser's
+  `127.0.0.1:18080` callback to the CloudKey.
+- OIDC tokens remain per-user state on the CloudKey and are never provisioned by
+  Ansible or chezmoi.
+- The private CA must be trusted by the Mac browser for Keycloak sign-in; it is
+  separate from OpenShell's internal backend CA.
+- The private CA root must be backed up securely. Replacing it requires updating
+  the CA trust file on each CLI host.
+- The exact commands, TLS checks, and recovery steps are in the
+  [OpenShell CLI access how-to](../../how-to-guides/openshell-cli-access.md).
+
 ??? Template
 
     ## Description of the the change
@@ -18,6 +80,61 @@ They are not permanent, we can change them in the future if better alternatives 
     **Consequences**
 
     - CHANGEME
+
+## Split ClusterPlex Gateway and direct Plex services
+
+**Context**
+
+Plex needs two different access paths with different networking tradeoffs:
+
+- `plex.lajas.tech` is normal HTTPS web access. LAN clients resolve it to the
+  public Gateway VIP, and public clients reach the same Gateway through
+  Cloudflare Tunnel.
+- Direct Plex clients can still use Plex's native `:32400` access path, where
+  preserving the original client IP is useful for Plex behavior and logging.
+
+Those paths cannot safely share one Kubernetes `LoadBalancer` Service. When a
+Cilium Gateway `HTTPRoute` points at a `LoadBalancer` Service that also uses
+`externalTrafficPolicy: Local`, Cilium Gateway can return `no healthy upstream`.
+Changing the Service to `externalTrafficPolicy: Cluster` makes the Gateway path
+work, but it removes the direct Plex path's source-IP preservation. This matches
+the behavior tracked in [cilium/cilium#41482](https://github.com/cilium/cilium/issues/41482).
+
+**Decision**
+
+Expose ClusterPlex with two Services:
+
+- `clusterplex-pms-web`: a dedicated `ClusterIP` Service on port `32400`, used
+  only as the Gateway API `HTTPRoute` backend for `plex.lajas.tech`.
+- `clusterplex-pms`: a direct `LoadBalancer` Service for Plex client access on
+  `10.138.0.228`, keeping `externalTrafficPolicy: Local` and publishing the
+  optional direct name `pleks.lajas.tech`.
+
+The `clusterplex-plex` `HTTPRoute` keeps the Cloudflare/ExternalDNS annotations
+that publish `plex.lajas.tech` to `homelab-tunnel.lajas.tech`, but its backend
+references `clusterplex-pms-web` instead of the direct LoadBalancer Service.
+Cloudflared then forwards tunneled `*.lajas.tech` traffic to the public Gateway,
+where Gateway API hostname routing selects the matching `HTTPRoute`.
+
+Do not assign the Gateway VIP `10.138.0.226` to the direct Plex Service. That VIP
+belongs to `kube-system/public-gateway` and should receive HTTPS traffic on
+ports `80` and `443`; direct Plex `:32400` traffic stays on `10.138.0.228`.
+
+**Consequences**
+
+- Gateway-backed Plex access uses a normal ClusterIP backend and avoids the
+  Cilium `no healthy upstream` failure mode.
+- Direct Plex clients can still use `10.138.0.228:32400` or
+  `pleks.lajas.tech:32400` while preserving client IPs with
+  `externalTrafficPolicy: Local`.
+- `plex.lajas.tech` must not be published by the direct LoadBalancer Service;
+  it belongs to the Gateway/Cloudflare Tunnel path.
+- Public DNS and Cloudflare Tunnel are separate layers: the HTTPRoute annotation
+  points public DNS at `homelab-tunnel.lajas.tech`, while cloudflared's wildcard
+  ingress rule forwards tunneled requests to the Gateway Service.
+- Plex may see Gateway/Envoy as the peer on the HTTPS path unless it honors
+  forwarded headers such as `X-Forwarded-For`. Real client IP preservation is
+  guaranteed only on the separate direct Plex LoadBalancer path.
 
 ## Remove the Docker wrapper for Nix shell
 

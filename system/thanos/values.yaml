@@ -21,6 +21,15 @@ thanos:
   query:
     enabled: true
     replicaCount: 1
+    resources:
+      requests:
+        cpu: 200m
+        memory: 512Mi
+        ephemeral-storage: 50Mi
+      limits:
+        cpu: 1
+        memory: 1Gi
+        ephemeral-storage: 2Gi
     replicaLabel:
       - replica
     dnsDiscovery:
@@ -34,14 +43,28 @@ thanos:
       hostname: thanos.lajas.tech
       annotations:
         cert-manager.io/cluster-issuer: letsencrypt-prod
-        hajimari.io/appName: Thanos
-        hajimari.io/icon: database-search
       tls: true
 
   # Query Frontend - caching layer for queries
   queryFrontend:
     enabled: true
     replicaCount: 1
+    extraFlags:
+      - --query-range.split-interval=24h
+      - --query-range.max-query-parallelism=4
+      - --query-range.max-retries-per-request=3
+      - --query-range.max-query-length=220d
+      - --query-frontend.log-queries-longer-than=30s
+      - --query-frontend.compress-responses
+    resources:
+      requests:
+        cpu: 200m
+        memory: 256Mi
+        ephemeral-storage: 50Mi
+      limits:
+        cpu: 1
+        memory: 512Mi
+        ephemeral-storage: 2Gi
     ingress:
       enabled: false
 
@@ -49,6 +72,15 @@ thanos:
   storegateway:
     enabled: true
     replicaCount: 1
+    resources:
+      requests:
+        cpu: 200m
+        memory: 2Gi
+        ephemeral-storage: 50Mi
+      limits:
+        cpu: 1
+        memory: 4Gi
+        ephemeral-storage: 4Gi
     persistence:
       enabled: true
       size: 8Gi
@@ -59,6 +91,15 @@ thanos:
     retentionResolutionRaw: 30d
     retentionResolution5m: 60d
     retentionResolution1h: 1y
+    resources:
+      requests:
+        cpu: 100m
+        memory: 512Mi
+        ephemeral-storage: 50Mi
+      limits:
+        cpu: 500m
+        memory: 1536Mi
+        ephemeral-storage: 2Gi
     persistence:
       enabled: true
       size: 8Gi

@@ -2,9 +2,9 @@ apiVersion: v2
 name: woodpecker
 description: A Helm chart for Woodpecker CI
 type: application
-version: 3.3.0
+version: 3.7.8
 # renovate: datasource=github-releases depName=woodpecker-ci/woodpecker extractVersion=^v(?<version>.*)$
-appVersion: 3.9.0
+appVersion: 3.21.0
 home: https://woodpecker-ci.org/
 icon: https://avatars.githubusercontent.com/u/84780935?s=200&v=4
 
@@ -22,8 +22,8 @@ keywords:
   - kubernetes
 
 sources:
+  - https://github.com/woodpecker-ci/helm.git  # First item because it's used by `helm push` for the `org.opencontainers.image.source` OCI annotation
   - https://github.com/woodpecker-ci/woodpecker.git
-  - https://github.com/woodpecker-ci/helm.git
 
 dependencies:
   - name: server

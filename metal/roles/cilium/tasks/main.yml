@@ -1,11 +1,15 @@
-- name: Install Cilium
+- name: Install or upgrade Cilium
   kubernetes.core.helm:
     name: cilium
     chart_ref: cilium
     chart_repo_url: "{{ cilium_repo_url }}"
     chart_version: "{{ cilium_version }}"
+    release_state: present
     release_namespace: "{{ cilium_namespace }}"
     values: "{{ cilium_values }}"
+    reset_values: true
+    wait: true
+    wait_timeout: 10m0s
 
 - name: Wait for Cilium CRDs
   kubernetes.core.k8s_info:
@@ -14,7 +18,9 @@
   loop:
     - ciliuml2announcementpolicies.cilium.io
     - ciliumloadbalancerippools.cilium.io
-    - ciliumbgppeeringpolicies.cilium.io
+    - ciliumbgpclusterconfigs.cilium.io
+    - ciliumbgppeerconfigs.cilium.io
+    - ciliumbgpadvertisements.cilium.io
   register: crd
   until: crd.resources is defined and crd.resources | length > 0
   retries: 5
@@ -26,4 +32,6 @@
   loop:
     - ciliuml2announcementpolicy.yaml
     - ciliumloadbalancerippool.yaml
-    - ciliumbgppeeringpolicy.yaml
+    - ciliumbgppeerconfig.yaml
+    - ciliumbgpclusterconfig.yaml
+    - ciliumbgpadvertisement.yaml
