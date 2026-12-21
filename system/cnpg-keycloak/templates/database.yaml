@@ -1,0 +1,20 @@
+apiVersion: postgresql.cnpg.io/v1
+kind: Database
+metadata:
+  name: keycloak-mixed
+  namespace: {{ .Release.Namespace }}
+  annotations:
+    argocd.argoproj.io/sync-wave: "1"
+    argocd.argoproj.io/sync-options: Prune=false,Delete=false
+spec:
+  cluster:
+    name: pg-keycloak
+  name: keycloak_mixed
+  owner: keycloak
+  ensure: present
+  databaseReclaimPolicy: retain
+  template: template0
+  encoding: UTF8
+  localeProvider: libc
+  localeCollate: C
+  localeCType: en_US.UTF-8

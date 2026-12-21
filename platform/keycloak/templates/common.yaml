@@ -35,7 +35,7 @@ controllers:
     containers:
       app:
         env:
-          KC_DB_URL: jdbc:postgresql://pg-keycloak-rw.cnpg-keycloak.svc.cluster.local:5432/keycloak?sslmode=verify-full&sslrootcert=/etc/keycloak-db/ca.crt
+          KC_DB_URL: jdbc:postgresql://pg-keycloak-rw.cnpg-keycloak.svc.cluster.local:5432/keycloak_mixed?sslmode=verify-full&sslrootcert=/etc/keycloak-db/ca.crt
           KC_DB_PASSWORD:
             valueFrom:
               secretKeyRef: {name: keycloak-cnpg, key: password}
