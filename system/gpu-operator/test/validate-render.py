@@ -12,7 +12,7 @@ assert dep['spec']['template']['spec']['containers'][0]['image']=='nvcr.io/nvidi
 assert cp['driver']['enabled'] is False
 assert cp['cdi']['enabled'] is False
 assert cp['operator']['runtimeClass']=='nvidia'
-assert cp['toolkit']['version']=='v1.20.2'
+assert cp['toolkit']['version']=='v1.20.3'
 env={x['name']:x['value'] for x in cp['toolkit']['env']}
 assert env['CONTAINERD_CONFIG']=='/var/lib/rancher/k3s/agent/etc/containerd/config.toml'
 assert env['CONTAINERD_SOCKET']=='/run/k3s/containerd/containerd.sock'
