@@ -21,7 +21,7 @@ check(){
     done
 }
 if [[ $1 == verify ]]; then check "$bundle"; exit; fi
-if [[ $1 == apply ]]; then grep -qxF USE_SSL=\"yes\" /boot/config/ident.cfg; test -s state.tar; fi
+if [[ $1 == apply ]]; then fromdos < /boot/config/ident.cfg | grep -qxF USE_SSL=\"yes\"; test -s state.tar; fi
 d=$(mktemp -d /run/unraid-acme.XXXXXXXX)
 trap "rm -rf -- $d" EXIT
 mkdir "$d/le"
