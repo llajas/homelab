@@ -38,20 +38,16 @@ for gen in releases:
     assert '--policy=upsert-only' in flags
     if name == 'external-dns-unifi':
         assert spec['syncPolicy']['automated']['enabled'] is False
-        for preview in (deploy, next(x for x in render(name, item['path']) if x['kind'] == 'Deployment')):
-            controller, = preview['spec']['template']['spec']['containers']
-            assert [f for f in controller['args'] if f.startswith('--provider=')] == ['--provider=inmemory']
-            assert 'UNIFI_API_KEY' not in str(preview)
-        assert '--inmemory-zone=lajas.tech' in flags and '--dry-run' in flags
-        # Exercise the separate live render without contacting the provider.
-        live = render(name, item['path'], '-f', '/dev/stdin', '--set',
-                      'external-dns.provider.name=webhook', '--set-json',
-                      'external-dns.extraArgs=[]', values=helm['values'].encode())
-        writer, = [d for d in live if d['kind'] == 'Deployment']
-        main, sidecar = writer['spec']['template']['spec']['containers']
-        flags = main['args']
-        assert '--dry-run' not in flags and '--policy=upsert-only' in flags
-        assert {'--provider=webhook', '--managed-record-types=A',
+        preview, = [x for x in render(name, item['path']) if x['kind'] == 'Deployment']
+        controller, = preview['spec']['template']['spec']['containers']
+        assert {'--provider=inmemory', '--inmemory-zone=lajas.tech', '--dry-run'} <= set(controller['args'])
+        assert 'UNIFI_API_KEY' not in str(preview)
+        assert {'--events', '--interval=5m', '--registry=txt', '--txt-prefix=k8s.unifi.%{record_type}-'} <= set(flags)
+        assert not any(f.startswith(('--dry-run', '--once', '--inmemory-')) for f in flags)
+        assert [f for f in flags if f.startswith('--provider=')] == ['--provider=webhook']
+        assert 'UNIFI_API_KEY' not in str(main)
+        sidecar, = rest
+        assert {'--managed-record-types=A',
                 '--domain-filter=lajas.tech', '--exclude-domains=vm.lajas.tech',
                 '--txt-owner-id=homelab-unifi'} <= set(flags), flags
         env = {x['name']: x for x in sidecar['env']}
