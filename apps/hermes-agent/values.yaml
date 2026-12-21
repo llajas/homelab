@@ -137,6 +137,30 @@ hermes-agent:
     - apiVersion: onepassword.com/v1
       kind: OnePasswordItem
       metadata:
+        name: unifi-firewall-caller
+        namespace: "{{ .Release.Namespace }}"
+      spec:
+        itemPath: vaults/z3emsr5qi5xqk33wthv5fpmfqa/items/azdk2rsbx6izatmwsqv4ja3bpe
+    - apiVersion: v1
+      kind: ConfigMap
+      metadata:
+        name: unifi-trust
+        namespace: "{{ .Release.Namespace }}"
+      data:
+        ca.crt: |
+          -----BEGIN CERTIFICATE-----
+          MIIBdTCCARygAwIBAgIUWtZcKYXbuPCfke+bM49KsTK8dFUwCgYIKoZIzj0EAwIw
+          GTEXMBUGA1UEAxMObWNwLXVuaWZpLXJvb3QwHhcNMjYxMjIxMTExNTU4WhcNMzYx
+          MjE4MTExNTU4WjAZMRcwFQYDVQQDEw5tY3AtdW5pZmktcm9vdDBZMBMGByqGSM49
+          AgEGCCqGSM49AwEHA0IABEvWboga3bQy2iaBX6sHOUPG4QxRYFF9x/+yumTeYJyo
+          vR756M2zgMjVPspRm+jqrsEtVD8o8VrEZrpJ2ZKhj/ajQjBAMA4GA1UdDwEB/wQE
+          AwIBhjAPBgNVHRMBAf8EBTADAQH/MB0GA1UdDgQWBBSc7JcSilR+6JkpPzNcJ9qJ
+          R3SmXDAKBggqhkjOPQQDAgNHADBEAiAtFvqqnPgqr+mQSRCNlsbmdoKG1FpPuTVf
+          CGQ1s/jd6QIgY5wUIfx9fo8T0T3rrmoVP4yK730ZLvcsFz6Vns6IVK4=
+          -----END CERTIFICATE-----
+    - apiVersion: onepassword.com/v1
+      kind: OnePasswordItem
+      metadata:
         name: obsidian-mcp-caller
         namespace: "{{ .Release.Namespace }}"
       spec:
@@ -338,6 +362,14 @@ hermes-agent:
                     protocol: TCP
           - toEndpoints:
               - matchLabels:
+                  k8s:io.kubernetes.pod.namespace: mcp-unifi
+                  k8s:app: mcp-unifi
+            toPorts:
+              - ports:
+                  - port: "8443"
+                    protocol: TCP
+          - toEndpoints:
+              - matchLabels:
                   k8s:io.kubernetes.pod.namespace: honcho
                   k8s:app.kubernetes.io/name: honcho
                   k8s:app.kubernetes.io/component: api
@@ -447,6 +479,16 @@ hermes-agent:
         ports:
           - protocol: TCP
             port: 8086
+      - to:
+          - namespaceSelector:
+              matchLabels:
+                kubernetes.io/metadata.name: mcp-unifi
+            podSelector:
+              matchLabels:
+                app: mcp-unifi
+        ports:
+          - protocol: TCP
+            port: 8443
       - to:
           - namespaceSelector:
               matchLabels:
