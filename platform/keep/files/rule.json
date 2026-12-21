@@ -1,0 +1,21 @@
+{
+  "ruleName": "Honcho inference",
+  "sqlQuery": {
+    "sql": "(service = :service AND labels.alertname IN (:a, :b))",
+    "params": {
+      "service": "honcho",
+      "a": "Honcho queue processing failed",
+      "b": "HonchoOllamaOOM"
+    }
+  },
+  "celQuery": "service == \"honcho\" && (labels.alertname == \"Honcho queue processing failed\" || labels.alertname == \"HonchoOllamaOOM\")",
+  "timeframeInSeconds": 600,
+  "timeUnit": "minutes",
+  "groupingCriteria": [
+    "service"
+  ],
+  "resolveOn": "never",
+  "createOn": "any",
+  "requireApprove": false,
+  "incidentNameTemplate": "Honcho inference"
+}
