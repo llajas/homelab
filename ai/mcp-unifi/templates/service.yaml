@@ -1,0 +1,106 @@
+{{- if .Values.enabled }}
+{{- $ip := required "consoleIP" .Values.consoleIP }}
+{{- if not (regexMatch "^([0-9]{1,3}\\.){3}[0-9]{1,3}$" $ip) }}{{ fail "expected one IPv4 address" }}{{ end }}
+{{- if eq .Values.backendItem .Values.callerItem }}{{ fail "separate items required" }}{{ end }}
+{{- range $name, $id := dict "backend" .Values.backendItem "caller" .Values.callerItem }}
+---
+apiVersion: onepassword.com/v1
+kind: OnePasswordItem
+metadata: {name: {{ $name }}}
+spec:
+  itemPath: vaults/z3emsr5qi5xqk33wthv5fpmfqa/items/{{ required $name $id }}
+{{- end }}
+---
+apiVersion: cert-manager.io/v1
+kind: Issuer
+metadata: {name: local}
+spec: {selfSigned: {}}
+---
+apiVersion: cert-manager.io/v1
+kind: Certificate
+metadata: {name: mcp}
+spec:
+  secretName: mcp-tls
+  dnsNames: [mcp.mcp-unifi.svc.cluster.local]
+  issuerRef: {name: local}
+---
+apiVersion: v1
+kind: Service
+metadata: {name: mcp}
+spec:
+  type: ClusterIP
+  selector: {app: mcp-unifi}
+  ports: [{port: 8443, targetPort: 8443}]
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata: {name: firewall-only}
+spec:
+  podSelector: {}
+  policyTypes: [Ingress, Egress]
+  ingress:
+    - from:
+        - namespaceSelector: {matchLabels: {kubernetes.io/metadata.name: hermes-agent}}
+          podSelector: {matchLabels: {app.kubernetes.io/name: hermes-agent, app.kubernetes.io/instance: hermes-agent}}
+      ports: [{protocol: TCP, port: 8443}]
+  egress:
+    - to: [{ipBlock: {cidr: {{ $ip }}/32}}]
+      ports: [{protocol: TCP, port: 443}]
+---
+apiVersion: v1
+kind: ConfigMap
+metadata: {name: gateway}
+data:
+  server.py: |
+{{ .Files.Get "server.py" | indent 4 }}
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata: {name: mcp-unifi}
+spec:
+  replicas: 1
+  selector: {matchLabels: {app: mcp-unifi}}
+  template:
+    metadata:
+      labels: {app: mcp-unifi}
+      annotations:
+        checksum/server: {{ .Files.Get "server.py" | sha256sum }}
+    spec:
+      automountServiceAccountToken: false
+      enableServiceLinks: false
+      hostAliases:
+        - ip: {{ $ip | quote }}
+          hostnames: [{{ required "consoleHost" .Values.consoleHost | quote }}]
+      securityContext: {runAsNonRoot: true, runAsUser: 10000, fsGroup: 10000, seccompProfile: {type: RuntimeDefault}}
+      containers:
+        - name: gateway
+          image: registry.lajas.tech/hermes-agent-runtime:0.0.66@sha256:b74bb1193601326c399cf99c8d778040466eb7be115e3e3b867534697428d481
+          command: [/opt/hermes/.venv/bin/python, -IB, /app/server.py]
+          env:
+            - name: CONSOLE_HOST
+              value: {{ .Values.consoleHost | quote }}
+          resources: {requests: {cpu: 20m, memory: 96Mi}, limits: {cpu: 500m, memory: 256Mi}}
+          securityContext: {readOnlyRootFilesystem: true, allowPrivilegeEscalation: false, capabilities: {drop: [ALL]}}
+          readinessProbe: {tcpSocket: {port: 8443}}
+          volumeMounts:
+            - {name: code, mountPath: /app, readOnly: true}
+            - {name: auth, mountPath: /run/auth, readOnly: true}
+            - {name: tls, mountPath: /run/tls, readOnly: true}
+      volumes:
+        - name: code
+          configMap: {name: gateway}
+        - name: tls
+          secret: {secretName: mcp-tls, defaultMode: 0440}
+        - name: auth
+          projected:
+            defaultMode: 0440
+            sources:
+              - secret:
+                  name: backend
+                  items:
+                    - {key: UNIFI_API_KEY, path: UNIFI_API_KEY}
+                    - {key: UNIFI_SITE_ID, path: UNIFI_SITE_ID}
+              - secret:
+                  name: caller
+                  items: [{key: UNIFI_MCP_CALLER, path: UNIFI_MCP_CALLER}]
+{{- end }}
