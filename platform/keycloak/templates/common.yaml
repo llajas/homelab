@@ -1,0 +1,53 @@
+{{/* Render app-template's common library directly so the parent controls the switch. */}}
+{{- if not (kindIs "bool" .Values.useCnpg) }}
+  {{- fail "useCnpg must be a boolean" }}
+{{- end }}
+{{- $v := deepCopy (index .Values "app-template") }}
+{{- range $resource := list $v.controllers.postgresql $v.service.postgresql $v.persistence.database }}
+  {{- if and (hasKey $resource "enabled") (not (and (kindIs "bool" $resource.enabled) $resource.enabled)) }}
+    {{- fail "keep source PostgreSQL Deployment, Service and PVC enabled for rollback" }}
+  {{- end }}
+{{- end }}
+{{- if or (not $v.persistence.database.retain) $v.persistence.database.existingClaim (ne $v.persistence.database.type "persistentVolumeClaim") }}
+  {{- fail "keep source PVC directly managed and retained" }}
+{{- end }}
+{{- $ca := .Files.Get "files/pg-keycloak-ca.crt" | trim }}
+{{- if and $ca (not (regexMatch `^-----BEGIN CERTIFICATE-----[A-Za-z0-9+/=\r\n]+-----END CERTIFICATE-----$` $ca)) }}
+  {{- fail "expected one public pg-keycloak CA certificate" }}
+{{- end }}
+{{- if .Values.useCnpg }}
+  {{- $_ := required "missing pg-keycloak CA" $ca }}
+  {{- $_ := mustMergeOverwrite $v (include "keycloak.cnpg" . | fromYaml) }}
+{{- end }}
+{{/* Preserve existing app-template labels and release-derived resource names. */}}
+{{- $_ := set $v "common" .Values.common }}
+{{- $_ := set $v "global" (merge (default dict $v.global) (dict "nameOverride" .Release.Name)) }}
+{{- $chart := dict "Name" "app-template" "Version" .Subcharts.common.Chart.Version }}
+{{- $ctx := merge (dict "Values" $v "Chart" $chart) (omit . "Values" "Chart") }}
+{{ include "bjw-s.common.loader.all" $ctx }}
+
+{{- define "keycloak.cnpg" -}}
+controllers:
+  keycloak:
+    pod:
+      labels:
+        cnpg-client: pg-keycloak
+    containers:
+      app:
+        env:
+          KC_DB_URL: jdbc:postgresql://pg-keycloak-rw.cnpg-keycloak.svc.cluster.local:5432/keycloak?sslmode=verify-full&sslrootcert=/etc/keycloak-db/ca.crt
+          KC_DB_PASSWORD:
+            valueFrom:
+              secretKeyRef: {name: keycloak-cnpg, key: password}
+persistence:
+  db-ca:
+    type: secret
+    name: keycloak-cnpg
+    items:
+      - {key: ca.crt, path: ca.crt}
+    advancedMounts:
+      keycloak:
+        app:
+          - path: /etc/keycloak-db
+            readOnly: true
+{{- end }}
