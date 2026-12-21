@@ -1,0 +1,8 @@
+# Create before the operator's namespaced RBAC. The cnpg-atuin Application reuses it.
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: cnpg-atuin
+  annotations:
+    argocd.argoproj.io/sync-wave: "-2"
+    argocd.argoproj.io/sync-options: Prune=false,Delete=false

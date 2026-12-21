@@ -9,6 +9,8 @@ spec:
   # Cilium Gateway API upstream TLS context: https://github.com/cilium/cilium/issues/31352
   parentRefs:
   - name: public-gateway
+    group: gateway.networking.k8s.io
+    kind: Gateway
     namespace: kube-system
     sectionName: https
   hostnames:
@@ -20,4 +22,7 @@ spec:
         value: /
     backendRefs:
     - name: kanidm-http-bridge
+      group: ""
+      kind: Service
+      weight: 1
       port: 8080

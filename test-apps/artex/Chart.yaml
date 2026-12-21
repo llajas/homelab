@@ -1,0 +1,8 @@
+apiVersion: v2
+name: artex
+description: Static ARTEX mock panel preview only
+type: application
+version: 0.1.0
+home: https://github.com/BaaRai/ARTEX
+sources:
+  - https://github.com/BaaRai/ARTEX/tree/9c5069c6534391fd9ee656457cd8d53c6e9aa185/web

@@ -8,21 +8,25 @@ spec:
     - list:
         elements:
           - name: radarr-4k
+            replicas: '1'
+            configSize: 5Gi
             appName: Radarr 4K
             authPrefix: RADARR
             chartPath: apps/plex-apps/charts/radarr
             hostname: radarr-4k.lajas.tech
             imageTag: version-7.0.3.10918
-            mediaDirectory: movies-4k
+            mediaDirectory: media/movies-4k
             oidcClientId: radarr-4k
             onePasswordItemId: rs2giyoizmf4lznoylgvpk2nt4
           - name: sonarr-4k
+            replicas: '1'
+            configSize: 5Gi
             appName: Sonarr 4K
             authPrefix: SONARR
             chartPath: apps/plex-apps/charts/sonarr
             hostname: sonarr-4k.lajas.tech
             imageTag: develop-version-5.0.0.2997
-            mediaDirectory: tv-4k
+            mediaDirectory: media/tv-4k
             oidcClientId: sonarr-4k
             onePasswordItemId: 7gnbh36fyeo5c7z4ibhut7jlli
   template:
@@ -41,6 +45,7 @@ spec:
           releaseName: '{{name}}'
           values: |
             controller:
+              replicas: {{replicas}}
               annotations:
                 operator.1password.io/item-path: "vaults/z3emsr5qi5xqk33wthv5fpmfqa/items/{{onePasswordItemId}}"
                 operator.1password.io/item-name: '{{name}}-oauth'
@@ -62,7 +67,6 @@ spec:
             httpRoute:
               enabled: true
               name: '{{name}}'
-              appName: '{{appName}}'
               hostname: '{{hostname}}'
             image:
               tag: '{{imageTag}}'
@@ -79,6 +83,7 @@ spec:
             persistence:
               config:
                 retain: true
+                size: '{{configSize}}'
       syncPolicy:
         automated:
           prune: true

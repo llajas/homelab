@@ -38,6 +38,10 @@ spec:
               value: {{ .Values.recyclarr.sonarrUrl | quote }}
             - name: RADARR_BASE_URL
               value: {{ .Values.recyclarr.radarrUrl | quote }}
+            - name: SONARR_4K_BASE_URL
+              value: {{ .Values.recyclarr.sonarr4kUrl | quote }}
+            - name: RADARR_4K_BASE_URL
+              value: {{ .Values.recyclarr.radarr4kUrl | quote }}
             - name: RECYCLARR_DATA_DIR
               value: /data
           envFrom:

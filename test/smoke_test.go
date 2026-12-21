@@ -20,7 +20,6 @@ func TestSmoke(t *testing.T) {
 		{"argocd-server", "argocd"},
 		{"gitea", "gitea"},
 		{"grafana", "grafana"},
-		{"hajimari", "hajimari"},
 		{"registry-docker-registry", "registry"},
 		{"tekton-dashboard", "tekton-pipelines"},
 	}

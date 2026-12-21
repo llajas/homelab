@@ -1,0 +1,60 @@
+{{- if .Values.previewClaim }}
+{{- if not (regexMatch "^[a-z0-9]([-a-z0-9]{0,61}[a-z0-9])?$" .Values.previewClaim) }}
+{{- fail "Use a dedicated preview claim with a DNS label name" }}
+{{- end }}
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: {{ .Release.Name }}-ui
+spec:
+  podSelector:
+    matchLabels: {preview: {{ .Release.Name | quote }}}
+  policyTypes: [Ingress, Egress]
+  ingress: []
+  egress: []
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: {{ .Release.Name }}-ui
+spec:
+  replicas: 1
+  strategy: {type: Recreate}
+  selector:
+    matchLabels: {preview: {{ .Release.Name | quote }}}
+  template:
+    metadata:
+      labels: {preview: {{ .Release.Name | quote }}}
+    spec:
+      automountServiceAccountToken: false
+      enableServiceLinks: false
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 101
+        runAsGroup: 101
+        seccompProfile: {type: RuntimeDefault}
+      containers:
+        - name: static-ui
+          image: nginxinc/nginx-unprivileged:stable-alpine
+          command: [nginx, -g, 'daemon off;']
+          ports: [{name: http, containerPort: 8080}]
+          readinessProbe:
+            httpGet: {path: /index.html, port: http}
+          securityContext:
+            readOnlyRootFilesystem: true
+            allowPrivilegeEscalation: false
+            capabilities: {drop: [ALL]}
+          resources:
+            requests: {cpu: 10m, memory: 16Mi}
+            limits: {cpu: 250m, memory: 128Mi}
+          volumeMounts:
+            - {name: site, mountPath: /usr/share/nginx/html, readOnly: true}
+            - {name: tmp, mountPath: /tmp}
+      volumes:
+        - name: site
+          persistentVolumeClaim:
+            claimName: {{ .Values.previewClaim | quote }}
+            readOnly: true
+        - name: tmp
+          emptyDir: {sizeLimit: 16Mi}
+{{- end }}

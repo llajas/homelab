@@ -7,12 +7,8 @@ spec:
   generators:
     - list:
         elements:
-          - name: vibepollo-access-sector-nu
-            namespace: sector-nu
-            valueFile: values-sector-nu.yaml
-          - name: vibepollo-access-aku
-            namespace: aku
-            valueFile: values-aku.yaml
+          - name: vibepollo-access
+            namespace: vibepollo-access
   template:
     metadata:
       name: '{{name}}'
@@ -27,8 +23,10 @@ spec:
         path: charts/vibepollo-access
         helm:
           valueFiles:
-            - values.yaml
-            - '{{valueFile}}'
+            - values-sector-nu.yaml
+            - values-aku.yaml
+          valuesObject:
+            enabled: true
       syncPolicy:
         automated:
           prune: true

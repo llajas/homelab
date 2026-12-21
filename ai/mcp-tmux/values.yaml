@@ -1,0 +1,110 @@
+---
+mcp:
+  mode: direct
+  replicaCount: 1
+  containerPort: 8080
+  serviceAccount:
+    create: false
+    automountServiceAccountToken: false
+
+  image:
+    repository: registry.lajas.tech/mcp-tmux
+    tag: "0.0.4"
+    pullPolicy: IfNotPresent
+  args:
+    - --stdio
+    - tmux-mcp-rs --config /etc/tmux-mcp/config.toml
+    - --outputTransport
+    - streamableHttp
+    - --port
+    - "8080"
+    - --streamableHttpPath
+    - /mcp
+    - --stateful
+    - --logLevel
+    - info
+    - --healthEndpoint
+    - /healthz
+  env:
+    - name: HOME
+      value: /tmp/tmux-work/home
+    - name: TMPDIR
+      value: /tmp/tmux-work
+    - name: SUPERGATEWAY_API_KEY
+      valueFrom:
+        secretKeyRef:
+          name: mcp-tmux-auth
+          key: MCP_TMUX_API_KEY
+  service:
+    type: ClusterIP
+    port: 8080
+  podSecurityContext:
+    fsGroup: 1000
+    seccompProfile:
+      type: RuntimeDefault
+  securityContext:
+    allowPrivilegeEscalation: false
+    capabilities:
+      drop:
+        - ALL
+    readOnlyRootFilesystem: true
+    runAsGroup: 1000
+    runAsNonRoot: true
+    runAsUser: 1000
+  configMap:
+    enabled: true
+    mountPath: /etc/tmux-mcp
+    data:
+      config.toml: |
+        [ssh]
+        remote = "-n -o BatchMode=yes -o IdentitiesOnly=yes -o StrictHostKeyChecking=yes -o UserKnownHostsFile=/tmp/tmux-work/known_hosts -o GlobalKnownHostsFile=/dev/null -i /tmp/tmux-work/id_ed25519 red@mt-silver.johto.lajas.tech"
+
+        [security]
+        enabled = true
+        allow_execute_command = true
+        allow_raw_mode = true
+        allow_send_keys = true
+        allow_kill = true
+        allow_create = true
+        allow_split = true
+        allow_rename = true
+        allow_move = true
+        allow_capture = true
+        allow_list = true
+
+        [security.tools]
+        mode = "allow"
+        items = ["@read", "@execute", "@raw-input", "@kill", "@create", "@split", "@rename", "@move"]
+  volumes:
+    - name: tmux-ssh
+      secret:
+        secretName: mcp-tmux-ssh
+        defaultMode: 0444
+        items:
+          - key: private-key
+            path: private-key
+          - key: known_hosts
+            path: known_hosts
+    - name: tmux-work
+      emptyDir: {}
+  volumeMounts:
+    - name: tmux-ssh
+      mountPath: /run/tmux-ssh
+      readOnly: true
+    - name: tmux-work
+      mountPath: /tmp/tmux-work
+  resources:
+    requests:
+      cpu: 100m
+      memory: 256Mi
+    limits:
+      cpu: "1"
+      memory: 512Mi
+
+onePassword:
+  vault: z3emsr5qi5xqk33wthv5fpmfqa
+  items:
+    - name: mcp-tmux-ssh
+      item: 4akfuxcnmy4ittsanxbnnyz6xi
+    - name: mcp-tmux-auth
+      item: b4bssjzx57co4k5tybu4k3cqx4

@@ -1,0 +1,10 @@
+apiVersion: v2
+name: keycloak
+description: Private Keycloak broker for OpenShell OIDC
+type: application
+version: 0.0.0
+appVersion: 26.8.2
+dependencies:
+  - name: app-template
+    version: 5.3.0
+    repository: https://bjw-s-labs.github.io/helm-charts

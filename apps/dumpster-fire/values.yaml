@@ -24,7 +24,7 @@ app-template:
         app:
           image:
             repository: registry.lajas.tech/dumpster-fire-controller
-            tag: 0.0.12
+            tag: "0.0.29@sha256:f78ba3481b413ecdf16e1a85f04e5c9c549790ed7a3c67e55147e96eae4423d4"
             pullPolicy: Always
           env:
             AUSTIN_FIRE_HOST:
@@ -38,6 +38,7 @@ app-template:
                   name: dumpster-fire-api
                   key: api-key
             AUSTIN_FIRE_ENABLED: "true"
+            AUSTIN_FIRE_FLAME_OBSERVER_ENABLED: "true"
             AUSTIN_FIRE_STATE_PATH: /data/austin_dumpster_fire_state.json
             AUSTIN_FIRE_TIMEOUT_MINUTES: "15"
             PYTHONDONTWRITEBYTECODE: "1"

@@ -6,13 +6,13 @@ global:
     repository: linuxserver/plex
 
     # -- The image tag to use
-    tag: 1.43.5
+    tag: 1.43.6@sha256:cccb24c602dffb1b157d6170827bfde7947823e9dffcb4e3a13736edc373c8a8
 
     # -- Defines when the image should be pulled. Options are Always (default), IfNotPresent, and Never
     imagePullPolicy: IfNotPresent
 
   # -- The ClusterPlex image tag for the dockermods and orchestrator
-  clusterplexVersion: sha-b6521994
+  clusterplexVersion: "0.0.18"
 
   clusterplexImages:
     pmsDockerMod: registry.lajas.tech/clusterplex-pms-dockermod
@@ -494,7 +494,7 @@ worker:
   # @default -- See below
   config:
     # -- The number of instances of the worker to run
-    replicas: 2
+    replicas: 1
 
     # -- The port the worker will expose its metrics on for the orchestrator to find
     port: 3501

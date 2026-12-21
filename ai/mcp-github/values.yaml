@@ -1,0 +1,38 @@
+---
+app-template:
+  defaultPodOptions:
+    automountServiceAccountToken: false
+
+  controllers:
+    mcp-github:
+      containers:
+        app:
+          image:
+            repository: ghcr.io/github/github-mcp-server
+            tag: v2.3.0
+            pullPolicy: IfNotPresent
+          command:
+            - /server/github-mcp-server
+          args:
+            - http
+            - --scope-challenge
+          ports:
+            - name: http
+              containerPort: 8082
+              protocol: TCP
+          securityContext:
+            allowPrivilegeEscalation: false
+            capabilities:
+              drop:
+                - ALL
+            runAsNonRoot: true
+            runAsUser: 65532
+            runAsGroup: 65532
+
+  service:
+    app:
+      controller: mcp-github
+      type: ClusterIP
+      ports:
+        http:
+          port: 8082

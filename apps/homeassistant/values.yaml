@@ -8,7 +8,7 @@ replicaCount: 1
 image:
   repository: ghcr.io/home-assistant/home-assistant
   pullPolicy: IfNotPresent
-  tag: 2026.8.2
+  tag: 2026.12.2
 
 imagePullSecrets: []
 
@@ -45,10 +45,10 @@ httpRoute:
   labels: {}
   annotations:
     cert-manager.io/cluster-issuer: letsencrypt-prod
-    hajimari.io/appName: Home-Assistant
-    hajimari.io/icon: home-assistant
   parentRefs:
     - name: public-gateway
+      group: gateway.networking.k8s.io
+      kind: Gateway
       namespace: kube-system
       sectionName: https
   hostnames:

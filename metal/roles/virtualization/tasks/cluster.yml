@@ -1,8 +1,26 @@
 ---
 # metal/roles/virtualization/tasks/cluster.yml
+- name: Inspect incomplete GPU operation and pending reboot
+  ansible.builtin.stat:
+    path: "{{ item }}"
+  loop:
+    - /var/lib/fedora45-gpu-transaction-incomplete
+    - /var/lib/fedora45-gpu-reboot-required
+  register: virtualization_gpu_markers
+  become: true
+
+- name: Stop before package changes after an interrupted GPU transaction
+  ansible.builtin.assert:
+    that:
+      - not virtualization_gpu_markers.results[0].stat.exists
+      - not virtualization_gpu_markers.results[1].stat.exists or (hostvars[inventory_hostname].gpu_type is defined and (hostvars[inventory_hostname].gpu_driver_owner | default("")) == "host" and (ansible_facts.distribution | default("")) == "Fedora" and (ansible_facts.distribution_version | default("")) == "45")
+    fail_msg: Recover the incomplete GPU transaction or restore GPU inventory before any package task.
+
 - name: Install OS Packages on virtual machines
   include_tasks: vm_install_packages.yml
-  when: hostvars[inventory_hostname].virtual | default(false)
+  when:
+    - hostvars[inventory_hostname].virtual | default(false) | bool
+    - not virtualization_gpu_markers.results[1].stat.exists
 
 - name: Install GPU Drivers
   include_tasks: gpu_install_drivers.yml

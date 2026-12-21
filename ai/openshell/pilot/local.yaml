@@ -1,0 +1,18 @@
+version: 1
+filesystem_policy:
+  include_workdir: true
+  read_only: [/bin, /usr, /lib, /proc, /dev/urandom, /etc, /var/log]
+  read_write: [/sandbox, /tmp, /dev/null]
+landlock:
+  compatibility: hard_requirement
+network_policies:
+  local_model:
+    endpoints:
+      - host: open-webui-ollama.open-webui.svc.cluster.local
+        port: 11434
+        protocol: rest
+        enforcement: enforce
+        rules:
+          - allow: {method: POST, path: /v1/chat/completions}
+    binaries:
+      - path: /usr/local/lib/node_modules/opencode-ai/bin/opencode.exe

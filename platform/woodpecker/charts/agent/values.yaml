@@ -18,7 +18,6 @@ command: []
 args: []
 
 env:
-  # -- Add the environment variables for the agent component
   WOODPECKER_SERVER: 'woodpecker-server:9000'
   WOODPECKER_BACKEND: kubernetes
   WOODPECKER_BACKEND_K8S_NAMESPACE: woodpecker
@@ -72,6 +71,10 @@ persistence:
   # -- Defines the access mode of the persistent volume
   accessModes:
     - ReadWriteOnce
+  # -- Defines the labels of the persistent volume
+  labels: {}
+  # -- Defines the annotations of the persistent volume
+  annotations: {}
 
 # -- The image pull secrets
 imagePullSecrets: []

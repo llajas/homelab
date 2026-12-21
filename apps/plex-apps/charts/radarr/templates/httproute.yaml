@@ -6,11 +6,11 @@ metadata:
   namespace: {{ .Release.Namespace }}
   annotations:
     cert-manager.io/cluster-issuer: letsencrypt-prod
-    hajimari.io/appName: {{ .Values.httpRoute.appName }}
-    hajimari.io/icon: radar
 spec:
   parentRefs:
   - name: public-gateway
+    group: gateway.networking.k8s.io
+    kind: Gateway
     namespace: kube-system
     sectionName: https
   hostnames:
@@ -22,5 +22,8 @@ spec:
         value: /
     backendRefs:
     - name: {{ include "common.names.fullname" . }}
+      group: ""
+      kind: Service
+      weight: 1
       port: {{ .Values.service.main.ports.http.port }}
 {{- end }}

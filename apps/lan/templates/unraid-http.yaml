@@ -24,6 +24,32 @@ subsets:
   ports:
   - port: {{ .Values.unraidHttp.service.port }}
 
+---
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: unraid-backend-ca
+  namespace: {{ .Release.Namespace }}
+data:
+  ca.crt: |
+{{ .Files.Get "isrg-roots.pem" | indent 4 }}
+---
+apiVersion: gateway.networking.k8s.io/v1
+kind: BackendTLSPolicy
+metadata:
+  name: unraid
+  namespace: {{ .Release.Namespace }}
+spec:
+  targetRefs:
+  - group: ""
+    kind: Service
+    name: {{ .Values.unraidHttp.name }}
+  validation:
+    hostname: {{ .Values.unraidHttp.tlsHostname | quote }}
+    caCertificateRefs:
+    - group: ""
+      kind: ConfigMap
+      name: unraid-backend-ca
 {{- if .Values.unraidHttp.ingress.enabled }}
 ---
 apiVersion: gateway.networking.k8s.io/v1
@@ -36,6 +62,8 @@ metadata:
 spec:
   parentRefs:
   - name: public-gateway
+    group: gateway.networking.k8s.io
+    kind: Gateway
     namespace: kube-system
     sectionName: https
   hostnames:
@@ -47,6 +75,9 @@ spec:
         value: /
     backendRefs:
     - name: {{ .Values.unraidHttp.name }}
+      group: ""
+      kind: Service
+      weight: 1
       port: {{ .Values.unraidHttp.service.port }}
 {{- end }}
 {{- end }}

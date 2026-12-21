@@ -70,8 +70,6 @@ ingress:
     # ingressClassName: nginx  # Migrated to Gateway API HTTPRoute
     annotations:
       cert-manager.io/cluster-issuer: letsencrypt-prod
-      hajimari.io/appName: Sonarr
-      hajimari.io/icon: television-classic
     hosts:
       - host: &host sonarr.lajas.tech
         paths:
@@ -85,7 +83,6 @@ ingress:
 httpRoute:
   enabled: true
   name: sonarr
-  appName: Sonarr
   hostname: sonarr.lajas.tech
 
 # -- Configures the probes for the main Pod.

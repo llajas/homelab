@@ -77,8 +77,6 @@ ingress:
   # ingressClassName: nginx  # Migrated to Gateway API
   annotations:
     cert-manager.io/cluster-issuer: letsencrypt-prod
-    hajimari.io/appName: Homebridge
-    hajimari.io/icon: home-automation
   hosts:
     - homebridge.lajas.tech
   tls:

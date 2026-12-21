@@ -1,0 +1,488 @@
+hermes-agent:
+  podLabels:
+    obsidian-client: obsidian
+  image:
+    repository: registry.lajas.tech/hermes-agent-runtime
+    tag: "0.0.66@sha256:b74bb1193601326c399cf99c8d778040466eb7be115e3e3b867534697428d481"
+  fullnameOverride: hermes-agent
+  resources:
+    requests:
+      memory: 3Gi
+    limits:
+      memory: 6Gi
+  persistence:
+    size: 20Gi
+  config:
+    kanban:
+      max_in_progress: 3
+    mcp_servers:
+      obsidian:
+        url: https://mcp.obsidian.svc.cluster.local:8443/mcp
+        protocol: legacy
+        ssl_verify: /run/obsidian/server.crt
+        strict_redirect_headers: true
+        headers:
+          Authorization: "Bearer ${OBSIDIAN_MCP_CALLER}"
+        trust: untrusted
+        sampling: {enabled: false}
+        tools:
+          resources: false
+          prompts: false
+          include: [vault_read, vault_get_document_map, search_simple, tag_list, active_file_get_path]
+      grafana:
+        url: http://mcp-grafana.mcp-grafana.svc:8000/mcp
+        headers:
+          Authorization: "Bearer ${MCP_GRAFANA_SERVER_TOKEN}"
+        trust: untrusted
+        tools:
+          resources: false
+          prompts: false
+      home-assistant:
+        url: https://mcp-home-assistant.lajas.tech/mcp
+        auth: oauth
+        trust: untrusted
+        tools:
+          resources: false
+          prompts: false
+      unraid:
+        url: https://unraid.mgmt.lajas.tech:6750/mcp
+        ssl_verify: /run/unraid/server-ca.crt
+        client_cert: /run/unraid/client.crt
+        client_key: /run/unraid/client.key
+        strict_redirect_headers: true
+        headers:
+          Authorization: "Bearer ${UNRAID_MCP_BEARER_TOKEN}"
+        trust: untrusted
+        tools:
+          resources: false
+          prompts: false
+      tmux:
+        url: http://mcp-tmux.mcp-tmux.svc.cluster.local:8080/mcp
+        headers:
+          Authorization: "Bearer ${MCP_TMUX_API_KEY}"
+        trust: untrusted
+        tools:
+          resources: false
+          prompts: false
+      kubernetes:
+        url: http://mcp-kubernetes.mcp-kubernetes.svc.cluster.local:8080/mcp
+        headers:
+          Authorization: "Bearer ${KUBERNETES_TOKEN}"
+        trust: untrusted
+        tools:
+          resources: false
+          prompts: false
+    model:
+      provider: openai-codex
+      default: gpt-5.6-terra
+    memory:
+      provider: honcho
+    dashboard:
+      oauth:
+        self_hosted:
+          issuer: https://auth.lajas.tech/oauth2/openid/hermes-agent
+  auth:
+    deviceFlow:
+      enabled: true
+      provider: openai-codex
+      notify: logs
+  env:
+    OPENAI_API_KEY: unused
+  extraEnvFrom:
+    - secretRef:
+        name: hermes-agent-secrets
+  extraVolumes:
+    - name: obsidian-trust
+      configMap: {name: obsidian-trust}
+    - name: unraid-client
+      secret:
+        secretName: mcp-unraid-client
+        defaultMode: 0444
+        items:
+          - {key: SERVER_CA, path: server-ca.crt}
+          - {key: CLIENT_CERT, path: client.crt}
+          - {key: CLIENT_KEY, path: client.key}
+  extraVolumeMounts:
+    - name: obsidian-trust
+      mountPath: /run/obsidian
+      readOnly: true
+    - name: unraid-client
+      mountPath: /run/unraid
+      readOnly: true
+  extraEnv:
+    - name: OBSIDIAN_MCP_CALLER
+      valueFrom:
+        secretKeyRef: {name: obsidian-mcp-caller, key: password}
+    - name: UNRAID_MCP_BEARER_TOKEN
+      valueFrom:
+        secretKeyRef:
+          name: mcp-unraid-client
+          key: UNRAID_MCP_BEARER_TOKEN
+    - name: MCP_GRAFANA_SERVER_TOKEN
+      valueFrom:
+        secretKeyRef:
+          name: mcp-grafana-auth
+          key: MCP_GRAFANA_SERVER_TOKEN
+    - name: MCP_TMUX_API_KEY
+      valueFrom:
+        secretKeyRef:
+          name: mcp-tmux-auth
+          key: MCP_TMUX_API_KEY
+    - name: HERMES_DASHBOARD_OIDC_CLIENT_ID
+      valueFrom:
+        secretKeyRef:
+          name: hermes-agent-oidc-client-id
+          key: client_id
+  extraResources:
+    - apiVersion: onepassword.com/v1
+      kind: OnePasswordItem
+      metadata:
+        name: obsidian-mcp-caller
+        namespace: "{{ .Release.Namespace }}"
+      spec:
+        itemPath: vaults/z3emsr5qi5xqk33wthv5fpmfqa/items/homelab-obsidian-mcp-caller
+    # Public leaf only. Refresh this pin at cert-manager renewal before restarting the bridge.
+    - apiVersion: v1
+      kind: ConfigMap
+      metadata:
+        name: obsidian-trust
+        namespace: "{{ .Release.Namespace }}"
+      data:
+        server.crt: |
+          -----BEGIN CERTIFICATE-----
+          MIIC/zCCAeegAwIBAgIUBKR6Uzgf/PDF8Dxe7aXVjJv3OL8wDQYJKoZIhvcNAQEL
+          BQAwEzERMA8GA1UEChMIb2JzaWRpYW4wHhcNMjYxMjE5MDg1MjM5WhcNMjcwMzE5
+          MDg1MjM5WjATMREwDwYDVQQKEwhvYnNpZGlhbjCCASIwDQYJKoZIhvcNAQEBBQAD
+          ggEPADCCAQoCggEBAKnBEJ+jnQJjmPvOLybsFVARqSg06ejwIotKgzX8QOPx38os
+          ZRnSLiqwh2oNMT4sQdhgOPXHnmfnP1Acy5nZnBO8b1ghpIyyXdKaBmGIolMrnAgP
+          j600JDIy43kbdhtCiQmaSVU2RrkD6Qk0byblFAs+KHADq7FWhM04gusicJfJGGHS
+          VmKGR3GkVnwzw0tKSvFymfaoLgxbo/pyH1fYhEWt2uy3NC3BBq3WPJWUwTvILFOJ
+          /WlAe4DWccuhVrTYdHYLkQV1J4ILfPNTFGG159WdnpSPb08aTnhudznuM8sMgDo0
+          7ptU8Okj8Pm818IC1zcm26ERPAy1uEykZAl4JrMCAwEAAaNLMEkwDgYDVR0PAQH/
+          BAQDAgWgMAwGA1UdEwEB/wQCMAAwKQYDVR0RBCIwIIIebWNwLm9ic2lkaWFuLnN2
+          Yy5jbHVzdGVyLmxvY2FsMA0GCSqGSIb3DQEBCwUAA4IBAQCTV5KvEuzJx2OjqC0G
+          3SUfQyIEgR/Hz5zOOYyTECBnNhpfWMfMRmcDAvUMnd4yhVuUvThiRR+umPl7paRI
+          zmnSZB8KUYj4Nq78r+5quE9XOT+nIPf/wYnkvXIingWWG2cJ9TzioM5Of6RManCM
+          ei9z/9CcP1QjU08cef5UzaoaP6rCPEQucYf8k/ohwVixppoQYI72GLqREQD46QRn
+          F1Ye6npldNNCZ9YGAYGHMUptz6qjzp6PlTRGr9Qmtre/p60O77LVfGO6NVmpMKGv
+          UBRGAdZWU99T3OZf15lpfRO5uXSTICvvqWJrX8kgFJ2gZUF/nCHG72FQENTYfMf0
+          GZWw
+          -----END CERTIFICATE-----
+    - apiVersion: onepassword.com/v1
+      kind: OnePasswordItem
+      metadata:
+        name: mcp-unraid-client
+        namespace: "{{ .Release.Namespace }}"
+      spec:
+        itemPath: vaults/z3emsr5qi5xqk33wthv5fpmfqa/items/yykpwzadiyylrspd2yrtuo6a5i
+    - apiVersion: external-secrets.io/v1beta1
+      kind: ExternalSecret
+      metadata:
+        name: mcp-grafana-auth
+        namespace: "{{ .Release.Namespace }}"
+      spec:
+        refreshInterval: 1m
+        secretStoreRef:
+          kind: ClusterSecretStore
+          name: global-secrets
+        target:
+          name: mcp-grafana-auth
+          creationPolicy: Owner
+          deletionPolicy: Retain
+        data:
+          - secretKey: MCP_GRAFANA_SERVER_TOKEN
+            remoteRef:
+              key: mcp-grafana-source
+              property: MCP_GRAFANA_SERVER_TOKEN
+              conversionStrategy: Default
+              decodingStrategy: None
+              metadataPolicy: None
+    - apiVersion: onepassword.com/v1
+      kind: OnePasswordItem
+      metadata:
+        name: mcp-tmux-auth
+        namespace: "{{ .Release.Namespace }}"
+      spec:
+        itemPath: vaults/z3emsr5qi5xqk33wthv5fpmfqa/items/b4bssjzx57co4k5tybu4k3cqx4
+    - apiVersion: onepassword.com/v1
+      kind: OnePasswordItem
+      metadata:
+        name: hermes-agent-secrets
+        namespace: "{{ .Release.Namespace }}"
+      spec:
+        itemPath: vaults/z3emsr5qi5xqk33wthv5fpmfqa/items/gy7zr4o7r3ziuibzqktblqnooa
+    - apiVersion: onepassword.com/v1
+      kind: OnePasswordItem
+      metadata:
+        name: hermes-agent-oidc-client-id
+        namespace: "{{ .Release.Namespace }}"
+      spec:
+        itemPath: vaults/z3emsr5qi5xqk33wthv5fpmfqa/items/xcubpkbhx6cxagoeqevg4a4oqq
+    - apiVersion: v1
+      kind: Secret
+      metadata:
+        name: hermes-agent-kubernetes-token
+        namespace: "{{ .Release.Namespace }}"
+        annotations:
+          kubernetes.io/service-account.name: hermes-agent
+      type: kubernetes.io/service-account-token
+    - apiVersion: rbac.authorization.k8s.io/v1
+      kind: ClusterRoleBinding
+      metadata:
+        name: hermes-agent-cluster-admin
+      subjects:
+        - kind: ServiceAccount
+          name: hermes-agent
+          namespace: "{{ .Release.Namespace }}"
+      roleRef:
+        apiGroup: rbac.authorization.k8s.io
+        kind: ClusterRole
+        name: cluster-admin
+    - apiVersion: cilium.io/v2
+      kind: CiliumNetworkPolicy
+      metadata:
+        name: hermes-agent-gateway
+        namespace: "{{ .Release.Namespace }}"
+      spec:
+        endpointSelector:
+          matchLabels:
+            app.kubernetes.io/instance: hermes-agent
+            app.kubernetes.io/name: hermes-agent
+        ingress:
+          - fromEntities:
+              - ingress
+            toPorts:
+              - ports:
+                  - port: "9119"
+                    protocol: TCP
+        egress:
+          - toEndpoints:
+              - matchLabels:
+                  k8s:io.kubernetes.pod.namespace: obsidian
+                  k8s:app: obsidian-desktop
+            toPorts: [{ports: [{port: "8443", protocol: TCP}]}]
+          - toCIDR:
+              - 10.33.0.5/32
+            toPorts:
+              - ports:
+                  - port: "6750"
+                    protocol: TCP
+          - toEndpoints:
+              - matchLabels:
+                  k8s:io.kubernetes.pod.namespace: mcp-grafana
+                  k8s:app.kubernetes.io/name: mcp-grafana
+            toPorts:
+              - ports:
+                  - port: "8000"
+                    protocol: TCP
+          - toEndpoints:
+              - matchLabels:
+                  k8s:io.kubernetes.pod.namespace: kanidm
+                  k8s:app.kubernetes.io/name: kanidm-http-bridge
+              - matchLabels:
+                  k8s:io.kubernetes.pod.namespace: mcp-kubernetes
+                  k8s:app.kubernetes.io/name: kubernetes-mcp-server
+              - matchLabels:
+                  k8s:io.kubernetes.pod.namespace: mcp-tmux
+                  k8s:app.kubernetes.io/name: mcp
+                  k8s:app.kubernetes.io/instance: mcp-tmux
+              - matchLabels:
+                  k8s:io.kubernetes.pod.namespace: mcp-gitea
+                  k8s:app.kubernetes.io/name: mcp-gitea
+                  k8s:app.kubernetes.io/instance: mcp-gitea
+            toPorts:
+              - ports:
+                  - port: "8080"
+                    protocol: TCP
+          - toEndpoints:
+              - matchLabels:
+                  k8s:io.kubernetes.pod.namespace: mcp-woodpecker
+                  k8s:app.kubernetes.io/instance: mcp-woodpecker
+                  k8s:app.kubernetes.io/name: mcp-woodpecker
+            toPorts:
+              - ports:
+                  - port: "8000"
+                    protocol: TCP
+          - toEntities:
+              - ingress
+            toPorts:
+              - ports:
+                  - port: "443"
+                    protocol: TCP
+          - toEndpoints:
+              - matchLabels:
+                  k8s:io.kubernetes.pod.namespace: mcp-github
+                  k8s:app.kubernetes.io/name: mcp-github
+                  k8s:app.kubernetes.io/instance: mcp-github
+            toPorts:
+              - ports:
+                  - port: "8082"
+                    protocol: TCP
+          - toEndpoints:
+              - matchLabels:
+                  k8s:io.kubernetes.pod.namespace: mcp-argocd
+                  k8s:app.kubernetes.io/name: mcp-argocd
+                  k8s:app.kubernetes.io/instance: mcp-argocd
+            toPorts:
+              - ports:
+                  - port: "3000"
+                    protocol: TCP
+          - toEndpoints:
+              - matchLabels:
+                  k8s:io.kubernetes.pod.namespace: mcp-home-assistant
+                  k8s:app.kubernetes.io/name: mcp-home-assistant
+                  k8s:app.kubernetes.io/instance: mcp-home-assistant
+            toPorts:
+              - ports:
+                  - port: "8086"
+                    protocol: TCP
+          - toEndpoints:
+              - matchLabels:
+                  k8s:io.kubernetes.pod.namespace: honcho
+                  k8s:app.kubernetes.io/name: honcho
+                  k8s:app.kubernetes.io/component: api
+            toPorts:
+              - ports:
+                  - port: "8000"
+                    protocol: TCP
+  networkPolicy:
+    enabled: true
+    extraEgress:
+      - to:
+          - ipBlock:
+              cidr: 10.33.0.5/32
+        ports:
+          - protocol: TCP
+            port: 6750
+      - to:
+          - namespaceSelector:
+              matchLabels:
+                kubernetes.io/metadata.name: mcp-grafana
+            podSelector:
+              matchLabels:
+                app.kubernetes.io/name: mcp-grafana
+        ports:
+          - protocol: TCP
+            port: 8000
+      - to:
+          - namespaceSelector:
+              matchLabels:
+                kubernetes.io/metadata.name: mcp-kubernetes
+            podSelector:
+              matchLabels:
+                app.kubernetes.io/name: kubernetes-mcp-server
+                app.kubernetes.io/instance: mcp-kubernetes
+        ports:
+          - protocol: TCP
+            port: 8080
+      - to:
+          - namespaceSelector:
+              matchLabels:
+                kubernetes.io/metadata.name: mcp-woodpecker
+            podSelector:
+              matchLabels:
+                app.kubernetes.io/instance: mcp-woodpecker
+                app.kubernetes.io/name: mcp-woodpecker
+        ports:
+          - protocol: TCP
+            port: 8000
+      - to:
+          - namespaceSelector:
+              matchLabels:
+                kubernetes.io/metadata.name: mcp-tmux
+            podSelector:
+              matchLabels:
+                app.kubernetes.io/name: mcp
+                app.kubernetes.io/instance: mcp-tmux
+        ports:
+          - protocol: TCP
+            port: 8080
+      - to:
+          - namespaceSelector:
+              matchLabels:
+                kubernetes.io/metadata.name: mcp-gitea
+            podSelector:
+              matchLabels:
+                app.kubernetes.io/name: mcp-gitea
+                app.kubernetes.io/instance: mcp-gitea
+        ports:
+          - protocol: TCP
+            port: 8080
+      - to:
+          - ipBlock:
+              cidr: 10.138.0.226/32
+        ports:
+          - protocol: TCP
+            port: 443
+      - to:
+          - namespaceSelector:
+              matchLabels:
+                kubernetes.io/metadata.name: mcp-github
+            podSelector:
+              matchLabels:
+                app.kubernetes.io/name: mcp-github
+                app.kubernetes.io/instance: mcp-github
+        ports:
+          - protocol: TCP
+            port: 8082
+      - to:
+          - namespaceSelector:
+              matchLabels:
+                kubernetes.io/metadata.name: mcp-argocd
+            podSelector:
+              matchLabels:
+                app.kubernetes.io/name: mcp-argocd
+                app.kubernetes.io/instance: mcp-argocd
+        ports:
+          - protocol: TCP
+            port: 3000
+      - to:
+          - namespaceSelector:
+              matchLabels:
+                kubernetes.io/metadata.name: mcp-home-assistant
+            podSelector:
+              matchLabels:
+                app.kubernetes.io/name: mcp-home-assistant
+                app.kubernetes.io/instance: mcp-home-assistant
+        ports:
+          - protocol: TCP
+            port: 8086
+      - to:
+          - namespaceSelector:
+              matchLabels:
+                kubernetes.io/metadata.name: honcho
+            podSelector:
+              matchLabels:
+                app.kubernetes.io/name: honcho
+                app.kubernetes.io/component: api
+        ports:
+          - protocol: TCP
+            port: 8000
+  dashboard:
+    enabled: true
+    publicUrl: https://hermes-agent.lajas.tech
+    auth:
+      provider: external
+    trustedProxies:
+      - 10.137.0.0/24
+  service:
+    enabled: true
+  httpRoute:
+    enabled: true
+    annotations:
+      cert-manager.io/cluster-issuer: letsencrypt-prod
+    parentRefs:
+      - name: public-gateway
+        group: gateway.networking.k8s.io
+        kind: Gateway
+        namespace: kube-system
+        sectionName: https
+    hostnames:
+      - hermes-agent.lajas.tech
+    rules:
+      - matches:
+          - path:
+              type: PathPrefix
+              value: /
+        backendRefs:
+          - port: 9119

@@ -1,0 +1,29 @@
+keepMirror: true
+namespace: honcho
+
+images:
+  honcho: ghcr.io/plastic-labs/honcho:v3.6.1@sha256:2ced1a958f14c128ddb05e68deb549f9281681e44595a7a3c34adebf5b432b16
+  postgres: pgvector/pgvector:0.8.7-pg17@sha256:b513c48566e4777cd3370451400000c78eda6a08131d68f4c31d4a76f27bd8fd
+
+runtimeSecret: honcho-runtime
+
+validation:
+  renderFixtureSecret: false
+
+# Local vector space; only generation uses OpenAI.
+llm:
+  baseUrl: http://open-webui-ollama.open-webui.svc.cluster.local:11434/v1
+  chatModel: "gpt-6.1-terra"
+  embeddingModel: "qwen3-embedding:4b"
+  # Every text-generation feature Honcho has; each defaults to openai/gpt-5.4-mini
+  # and must be redirected individually -- there is no single global override.
+  chatFeatures:
+    - DERIVER_MODEL_CONFIG
+    - DIALECTIC_LEVELS__minimal__MODEL_CONFIG
+    - DIALECTIC_LEVELS__low__MODEL_CONFIG
+    - DIALECTIC_LEVELS__medium__MODEL_CONFIG
+    - DIALECTIC_LEVELS__high__MODEL_CONFIG
+    - DIALECTIC_LEVELS__max__MODEL_CONFIG
+    - SUMMARY_MODEL_CONFIG
+    - DREAM_DEDUCTION_MODEL_CONFIG
+    - DREAM_INDUCTION_MODEL_CONFIG

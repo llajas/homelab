@@ -1,0 +1,8 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: keycloak-realm-import
+  namespace: {{ .Release.Namespace }}
+data:
+  openshell-realm.json: |-
+{{ .Files.Get "files/openshell-realm.json" | indent 4 }}

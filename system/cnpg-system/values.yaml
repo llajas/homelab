@@ -1,0 +1,92 @@
+keepMirror: false
+cloudnative-pg:
+  fullnameOverride: cnpg-operator
+  replicaCount: 2
+  image:
+    tag: 1.31.0@sha256:6ed63fb1eabc68487e1abdc5ca70973ccb8caced885f887a8953f0260ca9293e
+  crds:
+    create: false # Render once with Argo retention in templates/crds.yaml.
+  config:
+    clusterWide: false
+    data:
+      # Discover CNPG-I plugin Services in the operator namespace as well.
+      WATCH_NAMESPACE: cnpg-paperless,cnpg-keep,cnpg-atuin,cnpg-system,cnpg-planka,cnpg-guacamole,cnpg-tenant-01
+  resources:
+    requests: {cpu: 100m, memory: 256Mi}
+  podDisruptionBudget:
+    enabled: true
+    minAvailable: 1
+  monitoring:
+    podMonitorEnabled: true
+  affinity:
+    nodeAffinity:
+      requiredDuringSchedulingIgnoredDuringExecution:
+        nodeSelectorTerms:
+          - matchExpressions:
+              - key: kubernetes.io/hostname
+                operator: In
+                values: [metal3, metal4, metal5]
+    podAntiAffinity:
+      requiredDuringSchedulingIgnoredDuringExecution:
+        - labelSelector:
+            matchLabels:
+              app.kubernetes.io/name: cloudnative-pg
+          topologyKey: kubernetes.io/hostname
+
+plugin-barman-cloud:
+  fullnameOverride: cnpg-barman
+  replicaCount: 2
+  image:
+    tag: v0.16.0@sha256:6404a416718bd7aad943c67a25a7bb20d0558b43edfeab0bf167f013ca435882
+  sidecarImage:
+    tag: v0.16.0@sha256:c669259e20ed1e11fad821f735c396c19d929985aa05b9544b13ecc8b5a386d0
+  crds:
+    create: false # Retain the upstream schema in templates/barman-crd.yaml.
+  rbac:
+    create: false # One Role per database namespace, not a ClusterRole.
+  additionalEnv:
+    - {name: WATCH_NAMESPACE, value: "cnpg-paperless,cnpg-keep,cnpg-atuin,cnpg-planka,cnpg-guacamole,cnpg-tenant-01"}
+  resources:
+    requests: {cpu: 50m, memory: 128Mi}
+  affinity:
+    nodeAffinity:
+      requiredDuringSchedulingIgnoredDuringExecution:
+        nodeSelectorTerms:
+          - matchExpressions:
+              - key: kubernetes.io/hostname
+                operator: In
+                values: [metal3, metal4, metal5]
+    podAntiAffinity:
+      requiredDuringSchedulingIgnoredDuringExecution:
+        - labelSelector:
+            matchLabels: {app.kubernetes.io/name: plugin-barman-cloud}
+          topologyKey: kubernetes.io/hostname
+
+# Inventory is independent of scrape discovery so a missing cluster still alerts.
+# Use a PodMonitor named after the Cluster, in the same namespace.
+observability:
+  clusters:
+    - namespace: cnpg-atuin
+      name: pg-atuin
+      instances: 3
+      backups: true
+    - namespace: cnpg-paperless
+      name: pg-paperless
+      instances: 3
+      backups: true
+    - namespace: cnpg-planka
+      name: pg-planka
+      instances: 3
+      backups: true
+    - namespace: cnpg-guacamole
+      name: pg-guacamole
+      instances: 3
+      backups: true
+    - namespace: cnpg-keep
+      name: pg-keep
+      instances: 3
+      backups: true
+    - namespace: cnpg-tenant-01
+      name: pg-01
+      instances: 3
+      backups: true

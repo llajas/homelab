@@ -1,0 +1,21 @@
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: '{{ .Release.Name }}-data'
+  namespace: '{{ .Release.Namespace }}'
+  annotations:
+    argocd.argoproj.io/sync-options: Prune=false,Delete=false
+spec:
+  storageClassName: longhorn
+  accessModes: [ReadWriteOncePod]
+  resources:
+    requests:
+      storage: 2Gi
+---
+apiVersion: onepassword.com/v1
+kind: OnePasswordItem
+metadata:
+  name: '{{ .Release.Name }}-vnc'
+  namespace: '{{ .Release.Namespace }}'
+spec:
+  itemPath: vaults/{{ .Values.onePasswordVault }}/items/homelab-{{ .Release.Name }}-vnc

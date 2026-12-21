@@ -1,0 +1,7 @@
+{{- $path := printf "%s/charts/plugin-barman-cloud/templates/crds/crds.yaml" .Chart.Name -}}
+{{- $raw := include $path (dict "Values" (dict "crds" (dict "create" true))) -}}
+{{- $keep := "helm.sh/resource-policy: keep" -}}
+{{- if or (ne (len (regexFindAll "kind: CustomResourceDefinition" $raw -1)) 1) (not (contains $keep $raw)) -}}
+{{- fail "Review Barman CRD and Argo retention before upgrading" -}}
+{{- end -}}
+{{ $raw | replace $keep (printf "%s\n    argocd.argoproj.io/sync-options: Prune=false,Delete=false" $keep) }}

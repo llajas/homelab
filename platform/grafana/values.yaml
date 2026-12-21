@@ -6,6 +6,57 @@ onepassword:
   oidcItemTitle: "homelab-kanidm-grafana-oidc-client-secret"
 
 grafana:
+  keepStage: true
+  keepMirror: true
+  keepRemoveContact: false
+  keepUnraid: false
+  keepKubernetes: false
+  # Grafana stores custom webhook headers as ordinary settings. Inject only
+  # on the fixed outbound TLS hop, never in the contact or its exports.
+  extraContainers: |
+    {{- if eq .Values.keepMirror true }}
+    - name: keep-header
+      image: caddy:2.11.9-alpine@sha256:003a97808e781aa9f7e75cc2f43d34d461099031faf5e20faefb9f61126836f0
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 65532
+        allowPrivilegeEscalation: false
+        readOnlyRootFilesystem: true
+        capabilities: {drop: [ALL]}
+      resources:
+        requests: {cpu: 5m, memory: 24Mi}
+        limits: {memory: 96Mi}
+      env:
+        - name: KEEP_KEY
+          valueFrom:
+            secretKeyRef: {name: keep-alert-ingest, key: password}
+      command: [/bin/sh, -ec]
+      args:
+        - |
+          exec caddy run --adapter caddyfile --config - <<'EOF'
+          {
+            admin off
+            persist_config off
+            auto_https off
+          }
+          :19218 {
+            bind 127.0.0.1
+            @event {
+              method POST
+              path /grafana
+            }
+            handle @event {
+              rewrite * /backend/alerts/event/grafana?
+              reverse_proxy https://keep.lajas.tech {
+                header_up Host keep.lajas.tech
+                header_up X-API-KEY {env.KEEP_KEY}
+                header_down -Location
+              }
+            }
+            respond 404
+          }
+          EOF
+    {{- end }}
   deploymentStrategy:
     type: Recreate
   ingress:
@@ -21,7 +72,6 @@ grafana:
       enabled: true
       searchNamespace: ALL
   envFromSecrets:
-    - name: grafana-secrets
     - name: grafana-onepassword
     - name: grafana-kanidm-oidc
   admin:
@@ -47,6 +97,7 @@ grafana:
       allow_assign_grafana_admin: true
   persistence:
     enabled: true
+    size: 2Gi
     annotations:
       argocd.argoproj.io/sync-options: Replace=false
 
@@ -157,7 +208,7 @@ grafana:
                     refId: C
                     type: threshold
               noDataState: OK
-              execErrState: Error
+              execErrState: KeepLast
               for: 0s
               annotations:
                 summary: 'BTRFS I/O Error on Unraid - /dev/{{ "{{" }} $labels.device {{ "}}" }}'
@@ -172,6 +223,86 @@ grafana:
               labels:
                 severity: critical
                 host: unraid
+              isPaused: false
+              notification_settings:
+                receiver: 'Discord{{ if eq .Values.keepUnraid true }} + Keep{{ end }}'
+            - uid: loki-gateway-unavailable
+              title: Loki Gateway Unavailable
+              condition: C
+              data:
+                - refId: A
+                  queryType: instant
+                  relativeTimeRange:
+                    from: 300
+                    to: 0
+                  datasourceUid: prometheus
+                  model:
+                    datasource:
+                      type: prometheus
+                      uid: prometheus
+                    editorMode: code
+                    expr: max(probe_success{target="loki-gateway"}) or vector(0)
+                    instant: true
+                    intervalMs: 30000
+                    legendFormat: __auto
+                    maxDataPoints: 43200
+                    range: false
+                    refId: A
+                - refId: B
+                  datasourceUid: __expr__
+                  model:
+                    conditions:
+                      - evaluator:
+                          params: []
+                          type: gt
+                        operator:
+                          type: and
+                        query:
+                          params:
+                            - B
+                        reducer:
+                          params: []
+                          type: last
+                        type: query
+                    datasource:
+                      type: __expr__
+                      uid: __expr__
+                    expression: A
+                    reducer: last
+                    refId: B
+                    type: reduce
+                - refId: C
+                  datasourceUid: __expr__
+                  model:
+                    conditions:
+                      - evaluator:
+                          params:
+                            - 1
+                          type: lt
+                        operator:
+                          type: and
+                        query:
+                          params:
+                            - C
+                        reducer:
+                          params: []
+                          type: last
+                        type: query
+                    datasource:
+                      type: __expr__
+                      uid: __expr__
+                    expression: B
+                    refId: C
+                    type: threshold
+              noDataState: Alerting
+              execErrState: KeepLast
+              for: 5m
+              annotations:
+                summary: Loki gateway is unavailable
+                description: The in-cluster HTTP probe to Loki's gateway has failed for five minutes. Check Loki gateway health and the Grafana-to-Loki network path.
+              labels:
+                severity: critical
+                service: loki
               isPaused: false
               notification_settings:
                 receiver: Discord

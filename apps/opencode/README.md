@@ -18,9 +18,10 @@ Verify these values in `values.yaml` before syncing the application:
 | `workspace.nfs.path` | `/mnt/user/ghq` | Matches the Unraid NFS export |
 | UID/GID | `1000:1000` | Matches the workstation user and NFS ownership |
 | `opSecrets.vault` | `z3emsr5qi5xqk33wthv5fpmfqa` | ID of the `homelab` vault |
-| `opSecrets.item` | `4msntvjd4yesnjuli2ywrkic5i` | ID of the `OpenCode Server` item |
-| Git CLI tokens | `gitea_token`, `github_token` | Fields on the existing OpenCode Server 1Password item |
-| Image | `registry.lajas.tech/opencode:0.0.12` | Built and pushed before Argo sync |
+| `opSecrets.secrets` | `OpenCode Server` | 1Password item synced as `opencode-server-auth` |
+| Kubernetes token | `kubernetes_token` | Field on the existing OpenCode Server 1Password item; bootstrap steps below |
+| Git and Woodpecker tokens | `gitea_token`, `github_token`, `woodpecker_token` | Fields on the existing OpenCode Server 1Password item |
+| Image | `registry.lajas.tech/opencode:0.0.15` | Built and pushed before Argo sync |
 
 The chart uses the published image tag; update it after the new image is pushed.
 
@@ -50,6 +51,69 @@ docker run --rm -it httpd:2.4.65-alpine htpasswd -nB opencode_server
 The command prompts for the password without placing it in shell history. Copy
 the complete `opencode_server:<hash>` line into the item. The local client reads
 the same plaintext from the item's `password` field.
+
+## Kubernetes MCP access
+
+OpenCode's `opencode` ServiceAccount is bound to the built-in `cluster-admin`
+ClusterRole. Its token is a legacy, non-expiring ServiceAccount token Secret
+created by the chart. This is intentionally broad and is not the Kubernetes
+recommended token type. Any code that can read OpenCode's `KUBERNETES_TOKEN`
+environment variable has full cluster-admin access. Store and use it only for
+this workload; create a separate ServiceAccount and token for each future MCP
+client.
+
+The first sync is a one-time bootstrap because the token must be copied from the
+cluster into 1Password:
+
+1. Add a normal text field named `kubernetes_token` to the existing OpenCode
+   Server 1Password item. It can be empty initially; the OpenCode container
+   waits for this field before it starts.
+2. Sync the OpenCode application first. App-template creates the `opencode`
+   ServiceAccount and its non-expiring token Secret. Do not sync the Kubernetes
+   MCP passthrough configuration until OpenCode has the token.
+3. Copy the token into the `kubernetes_token` field without printing it in
+   shared logs or committing it:
+
+   ```bash
+   token_secret=$(kubectl -n opencode get serviceaccount opencode \
+     -o jsonpath='{.secrets[0].name}')
+   kubectl -n opencode get secret "$token_secret" \
+     -o jsonpath='{.data.token}' | base64 --decode
+   ```
+
+4. Wait for the 1Password operator to update `opencode-server-auth`, then restart
+   OpenCode so its `KUBERNETES_TOKEN` environment variable gets the value:
+
+   ```bash
+   kubectl -n opencode rollout restart deployment/opencode
+   kubectl -n opencode rollout status deployment/opencode
+   ```
+
+5. Sync the Kubernetes MCP application. It requires a bearer token and uses the
+   caller's Kubernetes identity. Its own ServiceAccount token is only for
+   in-cluster provider initialization; the chart grants it no RBAC and requests
+   without a caller token are rejected.
+
+The MCP server requires a bearer token and forwards it to Kubernetes. Kubernetes
+therefore authorizes OpenCode's ServiceAccount for every tool call. Deleting the
+token Secret invalidates this legacy token when the API server's default
+ServiceAccount lookup is enabled; remove the ClusterRoleBinding as well to
+revoke the permissions. To rotate it, delete and recreate the token Secret,
+replace the 1Password field with the new token, wait for sync, and restart the
+deployment. Do not use `kubectl create token` for this workflow: those
+TokenRequest tokens expire, with their maximum lifetime controlled by the API
+server, and are not the persistent credential selected here.
+
+`kubectl create token` requests one hour by default. The API server can cap a
+requested TokenRequest lifetime with `service-account-max-token-expiration`; the
+repo's K3s config does not set that flag. TokenRequest tokens still expire and
+are not the persistent credential selected here. A legacy token Secret has no
+expiry claim and remains valid until revoked.
+
+This sends a long-lived cluster-admin bearer token over the in-cluster HTTP
+connection. NetworkPolicy restricts which pod can reach MCP, but does not encrypt
+that traffic. Treat node/network administration and access to the OpenCode pod
+as equivalent to cluster-admin access.
 
 ## Image
 
@@ -112,11 +176,13 @@ If direct `kubectl` or Helm access is later required, add narrowly scoped RBAC
 for the exact namespaces and resources; do not mount an administrator
 kubeconfig or grant `cluster-admin`.
 
-The OpenCode Server 1Password item supplies `gitea_token` as `GITEA_TOKEN` and
-`github_token` as `GH_TOKEN`; Gitea requests target the canonical
-`https://git.lajas.tech` URL used by repository remotes. Keep this URL rather
-than using the in-cluster service address so `tea` can match repository remotes
-and honor Gitea's canonical URLs.
+The OpenCode Server 1Password item's `OPENCODE_API_KEY` also authenticates the
+shared `mcp-tmux` service. The item supplies `gitea_token` as `GITEA_TOKEN` and
+`github_token` as `GH_TOKEN`, and `woodpecker_token` as `WOODPECKER_TOKEN` for
+the remote Woodpecker MCP's `Authorization` header. Gitea requests target the
+canonical `https://git.lajas.tech` URL used by repository remotes. Keep this URL
+rather than using the in-cluster service address so `tea` can match repository
+remotes and honor Gitea's canonical URLs.
 Add `github_token` as a normal text/password field to that item and store the
 GitHub token there. The existing `gitea_token` field name already matches the
 chart and does not need renaming. Use narrowly scoped tokens and never put their
@@ -133,9 +199,10 @@ under `/home/opencode/.config/opencode` on the Longhorn claim. Provider auth and
 session state belong under `/home/opencode/.local` on the same claim. TUI-only
 preferences such as `tui.json` stay on the workstation.
 
-The current project config only enables the `tmux` plugin. Review whether that
-plugin is needed by the remote backend before copying any global configuration.
-Do not copy the workstation configuration wholesale or commit credentials.
+The remote global configuration enables `oh-my-openagent` and connects to the
+shared in-cluster `mcp-tmux` endpoint over authenticated Streamable HTTP. The
+SSH key stays with the MCP service and is no longer mounted into this pod. Do
+not copy the workstation configuration wholesale or commit credentials.
 
 To authenticate providers, start a shell in the pod and run the supported
 OpenCode connect flow there. Complete any browser step locally; the resulting
@@ -145,20 +212,29 @@ credential must be written to the remote persistent home.
 kubectl -n opencode exec -it deploy/opencode -- opencode auth login
 ```
 
+## Observability follow-up
+
+- [ ] Make OpenCode runtime diagnostics visible through Kubernetes logging.
+  Collect `/home/opencode/.local/share/opencode/log/opencode.log` and
+  `/tmp/oh-my-opencode.log` through container stdout or a dedicated log
+  sidecar. Also emit sanitized startup diagnostics for the configuration loaded
+  from `/home/opencode/.config/opencode/opencode.jsonc`, including plugin and
+  connected-provider status, without exporting configuration contents or
+  credentials.
+
 ## Local client wrapper
 
-Keep the local OpenCode binary installed, then add the wrapper to the shell:
+Keep the local OpenCode binary installed and apply the dotfiles repository. Its
+`opencode-remote` function retrieves the proxy credentials from 1Password and
+attaches to the server:
 
 ```bash
-alias opencode="$HOME/ghq/github.com/llajas/homelab/scripts/opencode-remote"
-export OPENCODE_SERVER_USERNAME=opencode_server
-export OPENCODE_SERVER_PASSWORD="$(op read 'op://z3emsr5qi5xqk33wthv5fpmfqa/4msntvjd4yesnjuli2ywrkic5i/password')"
+opencode-remote
 ```
 
 The wrapper maps `$HOME/ghq` to `/workspace/ghq`, rejects directories outside
-that tree, and forwards remaining arguments to `opencode attach`. Override the
-defaults with `OPENCODE_LOCAL_ROOT`, `OPENCODE_REMOTE_ROOT`,
-`OPENCODE_SERVER_URL`, or `OPENCODE_REAL_BIN`.
+that tree, retrieves the server URL and credentials through the `creds` helper,
+and forwards remaining arguments to `opencode attach`.
 
 ## Migration and acceptance
 

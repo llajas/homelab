@@ -22,7 +22,7 @@ app-template:
         app:
           image:
             repository: registry.lajas.tech/start-game-identity-portal
-            tag: latest
+            tag: "0.0.46@sha256:339c763e1664dc2b57cbedc78f8f699d1aab5ed5e30cfefe5b5f82f25e06f65b"
             pullPolicy: Always
           securityContext:
             allowPrivilegeEscalation: false
@@ -86,7 +86,7 @@ app-template:
         app:
           image:
             repository: registry.lajas.tech/start-game-identity-portal
-            tag: sha-222c9a89
+            tag: "0.0.46@sha256:339c763e1664dc2b57cbedc78f8f699d1aab5ed5e30cfefe5b5f82f25e06f65b"
             pullPolicy: IfNotPresent
           command:
             - /app/portal-admin

@@ -1,127 +1,35 @@
-# Default values for nas-dependency-operator
-# Configured for homelab deployment
-
-# Number of replicas
-replicaCount: 1
-
-image:
-  # Use local registry for homelab
-  repository: registry.lajas.tech/nas-dependency-operator
-  pullPolicy: IfNotPresent
-  # Overrides the image tag whose default is the chart appVersion.
-  tag: "latest"
-
-imagePullSecrets: []
-nameOverride: ""
-fullnameOverride: ""
-
-serviceAccount:
-  # Specifies whether a service account should be created
-  create: true
-  # Annotations to add to the service account
-  annotations: {}
-  # The name of the service account to use.
-  # If not set and create is true, a name is generated using the fullname template
-  name: ""
-
-podAnnotations: {}
-
-podSecurityContext:
-  runAsNonRoot: true
-  seccompProfile:
-    type: RuntimeDefault
-
-securityContext:
-  allowPrivilegeEscalation: false
-  capabilities:
-    drop:
-      - ALL
-  readOnlyRootFilesystem: true
-
-resources:
-  limits:
-    cpu: 500m
-    memory: 128Mi
-  requests:
-    cpu: 10m
-    memory: 64Mi
-
-nodeSelector: {}
-
-tolerations: []
-
-# CRITICAL: Keep operator off UNRAID-hosted VMs
-# The operator must survive UNRAID shutdown to process webhooks
-affinity:
-  nodeAffinity:
-    requiredDuringSchedulingIgnoredDuringExecution:
-      nodeSelectorTerms:
-        - matchExpressions:
-            - key: homelab.llajas.io/hypervisor
-              operator: NotIn
-              values:
-                - unraid
-
-# Leader election configuration
-leaderElection:
-  enabled: true
-
-# Metrics configuration
-metrics:
-  enabled: true
-  # If true, use secure metrics endpoint with RBAC
-  secure: true
-  bindAddress: ":8443"
-  # Service Monitor for Prometheus Operator
-  serviceMonitor:
+nas-dependency-operator:
+  # The manager must survive a NAS outage.
+  affinity:
+    nodeAffinity:
+      requiredDuringSchedulingIgnoredDuringExecution:
+        nodeSelectorTerms:
+          - matchExpressions:
+              - key: kubernetes.io/hostname
+                operator: In
+                values: [metal2, metal5]
+  argocd:
     enabled: true
-    namespace: ""
-    interval: 30s
-    scrapeTimeout: 10s
-    labels: {}
-
-# Health probes
-healthProbes:
-  bindAddress: ":8081"
-
-# Logging configuration
-logging:
-  # Log level (debug, info, error)
-  level: info
-  # Development mode enables human-readable output
-  development: false
-
-# RBAC configuration
-rbac:
-  # Create ClusterRole and ClusterRoleBinding
-  create: true
-
-# ArgoCD integration settings (for AppProject RBAC)
-argocd:
-  # Enable RBAC for ArgoCD AppProject access
-  enabled: true
-  # ArgoCD namespace
-  namespace: argocd
-
-# Webhook notification server for instant NAS status updates
-notifyWebhook:
-  # Enable the webhook server for push-based notifications from NAS agents
-  enabled: true
-  # Port for the webhook HTTP server
-  port: 8080
-  # Auth token for webhook authentication (set directly, not recommended for production)
-  authToken: ""
-  # Use existing secret for auth token (recommended)
-  existingSecret:
-    name: "nas-webhook-token"
-    key: "token"
-  # Ingress configuration for external access
-  ingress:
-    enabled: false
-    className: "nginx"
-    host: "nas-webhook.lajas.tech"
-    annotations:
-      cert-manager.io/cluster-issuer: "letsencrypt-prod"
-    tls:
+    project: default
+    singleManager: true
+  notifyWebhook:
+    enabled: true
+    existingSecret:
+      name: nas-webhook-token
+    ingress:
+      host: nas-webhook.lajas.tech
+      annotations:
+        cert-manager.io/cluster-issuer: letsencrypt-prod
+  metrics:
+    tlsSecret: nas-manager-metrics-tls
+    serverName: nas-manager-metrics.lajas.tech
+    serviceMonitor:
       enabled: true
-      secretName: "nas-webhook-tls"
+      serviceAccount: monitoring-system-kube-pro-prometheus
+      serviceAccountNamespace: monitoring-system
+  monitoring:
+    dashboard: true
+    namespace: monitoring-system
+    receiver: Discord
+    alerts: true
+    observe: false

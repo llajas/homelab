@@ -1,0 +1,10 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: honcho-health-dashboard
+  namespace: monitoring-system
+  labels:
+    grafana_dashboard: "1"
+data:
+  honcho-health.json: |-
+    {{ .Files.Get "files/honcho-health.yaml" | fromYaml | mustToJson }}

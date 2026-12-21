@@ -2,6 +2,7 @@ apiVersion: apps/v1
 kind: StatefulSet
 metadata:
   name: {{ include "woodpecker-server.fullname" . }}
+  namespace: {{ .Release.Namespace }}
   {{- with .Values.statefulSet.annotations }}
   annotations:
     {{- toYaml . | nindent 4 }}
@@ -125,6 +126,10 @@ spec:
             - secretRef:
                 name: {{ . }}
             {{- end }}
+      {{- with .Values.topologySpreadConstraints }}
+      topologySpreadConstraints:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
       {{- with .Values.nodeSelector }}
       nodeSelector:
         {{- toYaml . | nindent 8 }}
@@ -151,8 +156,19 @@ spec:
     kind: PersistentVolumeClaim
     metadata:
       name: data
+      {{- with .Values.persistentVolume.labels }}
+      labels:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      {{- with .Values.persistentVolume.annotations }}
+      annotations:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
     spec:
-      accessModes: [ "ReadWriteOnce" ]
+      accessModes:
+      {{- range .Values.persistentVolume.accessModes }}
+        - {{ . | quote }}
+      {{- end }}
     {{- if .Values.persistentVolume.storageClass }}
     {{- if (eq "-" .Values.persistentVolume.storageClass) }}
       storageClassName: ""

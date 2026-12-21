@@ -1,0 +1,120 @@
+---
+# Fedora repositories and their keys are the host's pre-existing trust anchor.
+# Use the CLI before python3-libdnf5 exists; never let Ansible auto-install it.
+- name: Install signed Fedora prerequisites
+  ansible.builtin.command:
+    argv:
+      - dnf5
+      - -y
+      - --disablerepo=*
+      - --enablerepo=fedora,updates
+      - --setopt=install_weak_deps=0
+      - --exclude=kernel,kernel-core,kernel-modules,kernel-modules-core,kernel-modules-extra
+      - --setopt=fedora.gpgcheck=1
+      - --setopt=updates.gpgcheck=1
+      - install
+      - distribution-gpg-keys
+      - gnupg2
+      - mokutil
+  become: true
+  register: fedora45_gpu_prerequisites
+  changed_when: "'Nothing to do' not in fedora45_gpu_prerequisites.stdout"
+  environment:
+    LC_ALL: C
+  failed_when: >-
+    fedora45_gpu_prerequisites.rc != 0 or
+    (fedora45_gpu_prerequisites.stderr is search('(?i)((error|fail|warning).*scriptlet|scriptlet.*(error|fail|warning)|%posttrans.*(failed|error)|dracut.*(error|failed)|symbol lookup error|error: failed)')) or
+    (fedora45_gpu_prerequisites.stdout is
+     search('(?i)((error|fail|warning).*scriptlet|scriptlet.*(error|fail|warning)|%posttrans.*(failed|error)|dracut.*(error|failed)|symbol lookup error|error: failed)'))
+
+- name: Inspect the Fedora-provided RPM Fusion key on every run
+  ansible.builtin.command:
+    argv: [gpg, --batch, --with-colons, --show-keys, --fingerprint, /usr/share/distribution-gpg-keys/rpmfusion/RPM-GPG-KEY-rpmfusion-nonfree-fedora-45]
+  register: fedora45_gpu_key_info
+  changed_when: false
+
+- name: Require the exact pinned key and no additional keys
+  ansible.builtin.assert:
+    that:
+      - (fedora45_gpu_key_info.stdout | regex_findall('(?m)^fpr:::::::::([A-F0-9]+):')) == ['79BDB88F9BBF73910FD4095B6A2AF96194843C65']
+    fail_msg: RPM Fusion key file must contain exactly the independently pinned fingerprint.
+
+- name: Verify pinned Fedora-provided RPM Fusion key and import it
+  ansible.builtin.rpm_key:
+    key: /usr/share/distribution-gpg-keys/rpmfusion/RPM-GPG-KEY-rpmfusion-nonfree-fedora-45
+    fingerprint:
+      - 79BDB88F9BBF73910FD4095B6A2AF96194843C65
+    state: present
+  become: true
+
+- name: Create private RPM Fusion verification workspace
+  ansible.builtin.tempfile:
+    state: directory
+    prefix: fedora45-rpmfusion-
+  become: true
+  register: fedora45_gpu_verify_dir
+  changed_when: false
+
+- name: Verify and install signed RPM Fusion release
+  become: true
+  block:
+    - name: Download RPM Fusion nonfree release
+      ansible.builtin.get_url:
+        url: https://download1.rpmfusion.org/nonfree/fedora/rpmfusion-nonfree-release-45.noarch.rpm
+        dest: "{{ fedora45_gpu_verify_dir.path }}/release.rpm"
+        mode: '0600'
+        validate_certs: true
+      changed_when: false
+
+    - name: Initialize an isolated RPM verification database
+      ansible.builtin.command:
+        argv: [rpm, --dbpath, "{{ fedora45_gpu_verify_dir.path }}/rpmdb", --initdb]
+      changed_when: false
+
+    - name: Import the pinned key into the isolated RPM database
+      ansible.builtin.command:
+        argv: [rpmkeys, --dbpath, "{{ fedora45_gpu_verify_dir.path }}/rpmdb", --import, /usr/share/distribution-gpg-keys/rpmfusion/RPM-GPG-KEY-rpmfusion-nonfree-fedora-45]
+      changed_when: false
+
+    - name: Verify release signature with only the pinned key
+      ansible.builtin.command:
+        argv: [rpmkeys, --dbpath, "{{ fedora45_gpu_verify_dir.path }}/rpmdb", --checksig, --verbose, "{{ fedora45_gpu_verify_dir.path }}/release.rpm"]
+      register: fedora45_gpu_release_signature
+      changed_when: false
+
+    - name: Reject unsigned or incorrectly signed release RPMs
+      ansible.builtin.assert:
+        that:
+          - fedora45_gpu_release_signature.stdout is search('(?im)OpenPGP.*79BDB88F9BBF73910FD4095B6A2AF96194843C65.*OK')
+        fail_msg: RPM Fusion release must have a valid OpenPGP signature by the pinned nonfree key.
+
+    - name: Install the verified release RPM with local signature checking
+      ansible.builtin.command:
+        argv:
+          - dnf5
+          - -y
+          - --disablerepo=*
+          - --enablerepo=fedora,updates
+          - --setopt=install_weak_deps=0
+          - --exclude=kernel,kernel-core,kernel-modules,kernel-modules-core,kernel-modules-extra
+          - --setopt=fedora.gpgcheck=1
+          - --setopt=updates.gpgcheck=1
+          - --setopt=localpkg_gpgcheck=1
+          - install
+          - "{{ fedora45_gpu_verify_dir.path }}/release.rpm"
+      register: fedora45_gpu_release_install
+      changed_when: "'Nothing to do' not in fedora45_gpu_release_install.stdout"
+      environment:
+        LC_ALL: C
+      failed_when: >-
+        fedora45_gpu_release_install.rc != 0 or
+        (fedora45_gpu_release_install.stderr is search('(?i)((error|fail|warning).*scriptlet|scriptlet.*(error|fail|warning)|%posttrans.*(failed|error)|dracut.*(error|failed)|symbol lookup error|error: failed)')) or
+        (fedora45_gpu_release_install.stdout is
+         search('(?i)((error|fail|warning).*scriptlet|scriptlet.*(error|fail|warning)|%posttrans.*(failed|error)|dracut.*(error|failed)|symbol lookup error|error: failed)'))
+  always:
+    - name: Remove private RPM Fusion verification workspace
+      ansible.builtin.file:
+        path: "{{ fedora45_gpu_verify_dir.path }}"
+        state: absent
+      become: true
+      changed_when: false

@@ -1,0 +1,12 @@
+# The temporary unclaimed PMS, worker and orchestrator only need loopback.
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: plex-compat-loopback
+spec:
+  podSelector:
+    matchLabels:
+      woodpecker-ci.org/repo-id: "21"
+      woodpecker-ci.org/step: plex-compat
+  policyTypes: [Ingress]
+  ingress: []

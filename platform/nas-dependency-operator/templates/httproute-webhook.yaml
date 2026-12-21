@@ -1,3 +1,4 @@
+{{- with (index .Subcharts "nas-dependency-operator") }}
 {{- if .Values.notifyWebhook.enabled }}
 apiVersion: gateway.networking.k8s.io/v1
 kind: HTTPRoute
@@ -28,4 +29,5 @@ spec:
       name: {{ include "nas-dependency-operator.fullname" . }}-webhook
       port: 80
       weight: 1
+{{- end }}
 {{- end }}

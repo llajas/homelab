@@ -7,7 +7,9 @@ metadata:
     cert-manager.io/cluster-issuer: letsencrypt-prod
 spec:
   parentRefs:
-  - name: public-gateway
+  - group: gateway.networking.k8s.io
+    kind: Gateway
+    name: public-gateway
     namespace: kube-system
     sectionName: https
   hostnames:
@@ -18,5 +20,8 @@ spec:
         type: PathPrefix
         value: /
     backendRefs:
-    - name: paperless-ai
-      port: 80
+    - group: ""
+      kind: Service
+      weight: 1
+      name: paperless-ai
+      port: 3000

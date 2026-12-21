@@ -11,6 +11,18 @@
   delegate_to: localhost
   when: virtual | default(false)
 
+- name: Wait for SSH before bootstrapping Python
+  ansible.builtin.wait_for:
+    host: "{{ ansible_host | default(inventory_hostname) }}"
+    port: 22
+    timeout: 1000
+  delegate_to: localhost
+
+- name: Prepare the Ansible interpreter
+  ansible.builtin.import_role:
+    name: prerequisites
+    tasks_from: python
+
 - name: Wait for the machines to come online
   ansible.builtin.wait_for_connection:
     timeout: 1000

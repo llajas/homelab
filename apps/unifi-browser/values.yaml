@@ -1,8 +1,8 @@
 # Image settings
 image:
-  repository: scyto/unifibrowser
+  repository: registry.lajas.tech/unifi-browser-runtime
   pullPolicy: IfNotPresent
-  tag: latest
+  tag: 0.0.18
 
 # Replica count
 replicaCount: 1

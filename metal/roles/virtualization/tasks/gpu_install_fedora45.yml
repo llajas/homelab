@@ -1,0 +1,293 @@
+---
+# Prerequisites (including repo keys and mokutil) are deliberately explicit.
+- name: Refuse check mode for GPU module management
+  ansible.builtin.assert:
+    that: not ansible_check_mode
+    fail_msg: check mode cannot validate a module build
+
+- name: Inspect GPU transaction and reboot markers
+  ansible.builtin.stat:
+    path: "{{ item }}"
+  loop:
+    - /var/lib/fedora45-gpu-transaction-incomplete
+    - /var/lib/fedora45-gpu-reboot-required
+  register: gpu_markers
+
+- name: Refuse incomplete GPU operations
+  ansible.builtin.assert:
+    that: not gpu_markers.results[0].stat.exists
+    fail_msg: An earlier GPU package operation did not finish validation; recover it before continuing.
+
+- name: Check packages needed by read-only GPU preflight
+  ansible.builtin.command: rpm -q pciutils grubby dracut mokutil gawk kmod zstd
+  register: gpu_preflight_packages
+  changed_when: false
+  failed_when: false
+
+- name: Require installed prerequisites while a reboot is pending
+  ansible.builtin.assert:
+    that: gpu_preflight_packages.rc == 0
+    fail_msg: GPU reboot is pending and preflight packages are missing; recover manually before resuming.
+  when: gpu_markers.results[1].stat.exists
+
+- name: Install missing preflight packages under the transaction marker
+  when: gpu_preflight_packages.rc != 0
+  block:
+    - ansible.builtin.copy:
+        content: "Incomplete GPU operation: inspect and recover before clearing this marker.\n"
+        dest: /var/lib/fedora45-gpu-transaction-incomplete
+        mode: '0600'
+    - name: Install signed Fedora GPU preflight packages
+      ansible.builtin.command:
+        argv: [dnf5, -y, '--disablerepo=*', '--enablerepo=fedora,updates', '--setopt=install_weak_deps=0', '--exclude=kernel,kernel-core,kernel-modules,kernel-modules-core,kernel-modules-extra', '--setopt=fedora.gpgcheck=1', '--setopt=updates.gpgcheck=1', install, pciutils, grubby, dracut, mokutil, gawk, kmod, zstd]
+      environment: {LC_ALL: C}
+      register: gpu_preflight_install
+      changed_when: "'Nothing to do' not in gpu_preflight_install.stdout"
+      failed_when: >-
+        gpu_preflight_install.rc != 0 or
+        ((gpu_preflight_install.stdout ~ gpu_preflight_install.stderr) is search('(?i)((error|fail|warning).*scriptlet|scriptlet.*(error|fail|warning)|%posttrans.*(failed|error)|dracut.*(error|failed)|symbol lookup error|error: failed)'))
+
+- name: Read the currently running kernel independently
+  ansible.builtin.command:
+    argv: [uname, -r]
+  register: fedora45_gpu_running_kernel
+  changed_when: false
+
+- name: Read default boot kernel
+  ansible.builtin.command:
+    argv: [grubby, --default-kernel]
+  register: fedora45_gpu_boot_kernel
+  changed_when: false
+
+- name: Reject a different next boot kernel
+  ansible.builtin.assert:
+    that:
+      - fedora45_gpu_boot_kernel.stdout | trim == '/boot/vmlinuz-' ~ fedora45_gpu_running_kernel.stdout | trim
+    fail_msg: >-
+      Default boot kernel differs from the approved running kernel. Select and
+      boot the reviewed kernel through a separate approved maintenance procedure.
+
+- name: Inspect approved initramfs before transactions
+  ansible.builtin.command:
+    argv: [lsinitrd, "/boot/initramfs-{{ fedora45_gpu_running_kernel.stdout | trim }}.img"]
+  changed_when: false
+
+- name: Finish the preflight package transaction
+  ansible.builtin.file:
+    path: /var/lib/fedora45-gpu-transaction-incomplete
+    state: absent
+  when: gpu_preflight_packages.rc != 0
+
+- name: Inspect the attached GPU
+  ansible.builtin.command: lspci -nn
+  register: gpu_pci
+  changed_when: false
+
+- name: Require a supported NVIDIA GPU on the host
+  ansible.builtin.assert:
+    that: gpu_pci.stdout is search("(?i)NVIDIA.*(RTX|GTX)")
+    fail_msg: A supported NVIDIA GPU was not detected; check passthrough.
+
+- name: Check for a conflicting host NVIDIA container toolkit
+  ansible.builtin.command:
+    argv: [rpm, -q, nvidia-container-toolkit]
+  register: fedora45_gpu_host_toolkit
+  changed_when: false
+  failed_when: fedora45_gpu_host_toolkit.rc not in [0, 1]
+
+- name: Reject existing host toolkit
+  ansible.builtin.assert:
+    that:
+      - fedora45_gpu_host_toolkit.rc == 1
+    fail_msg: >-
+      A host NVIDIA container toolkit is installed. Resolve ownership and runtime
+      configuration before using the Operator-managed toolkit; this role will not remove it.
+
+- name: Check whether the existing host driver is already ready
+  ansible.builtin.shell: |
+    set -eu
+    version=$(rpm -q --qf '%{VERSION}' xorg-x11-drv-nvidia)
+    module=$(modinfo -k "{{ fedora45_gpu_running_kernel.stdout | trim }}" -F version nvidia)
+    active=$(nvidia-smi --query-gpu=driver_version --format=csv,noheader)
+    test -n "$version" && test "$version" = "$module"
+    printf '%s\n' "$active" | awk -v version="$version" 'NF { if ($0 != version) exit 1; n++ } END { if (!n) exit 1 }'
+  args:
+    executable: /bin/bash
+  register: gpu_ready_fast
+  changed_when: false
+  failed_when: false
+  when: not gpu_markers.results[1].stat.exists
+
+- name: Check Secure Boot before GPU package changes
+  ansible.builtin.include_tasks: gpu_secure_boot_preflight.yml
+  when: gpu_markers.results[1].stat.exists or gpu_ready_fast.rc | default(1) != 0
+
+- name: Install or resume the Fedora 45 host driver
+  when: gpu_markers.results[1].stat.exists or gpu_ready_fast.rc | default(1) != 0
+  block:
+    - name: Record GPU package operation before any transaction
+      when: not gpu_markers.results[1].stat.exists
+      ansible.builtin.copy:
+        content: "Incomplete GPU operation: inspect and recover before clearing this marker.\n"
+        dest: /var/lib/fedora45-gpu-transaction-incomplete
+        mode: '0600'
+      become: true
+      changed_when: false
+
+    - name: Bootstrap Fedora 45 GPU prerequisites and RPM Fusion trust
+      when: not gpu_markers.results[1].stat.exists
+      ansible.builtin.include_tasks: gpu_fedora45_rpmfusion.yml
+
+    - name: Install running-kernel build dependencies and RPM Fusion NVIDIA driver
+      when: not gpu_markers.results[1].stat.exists
+      ansible.builtin.command:
+        argv:
+          - dnf5
+          - -y
+          - --disablerepo=*
+          - --enablerepo=fedora,updates,rpmfusion-nonfree,rpmfusion-nonfree-updates
+          - --setopt=install_weak_deps=0
+          - --exclude=kernel,kernel-core,kernel-modules,kernel-modules-core,kernel-modules-extra
+          - --setopt=fedora.gpgcheck=1
+          - --setopt=updates.gpgcheck=1
+          - --setopt=rpmfusion-nonfree.gpgcheck=1
+          - --setopt=rpmfusion-nonfree-updates.gpgcheck=1
+          - install
+          - "kernel-devel-{{ fedora45_gpu_running_kernel.stdout | trim }}"
+          - akmods
+          - "akmod-nvidia"
+          - "xorg-x11-drv-nvidia-cuda"
+      become: true
+      register: fedora45_gpu_install
+      changed_when: "'Nothing to do' not in fedora45_gpu_install.stdout"
+      environment:
+        LC_ALL: C
+      failed_when: >-
+        fedora45_gpu_install.rc != 0 or
+        ((fedora45_gpu_install.stdout ~ fedora45_gpu_install.stderr) is
+         search('(?i)((error|fail|warning).*scriptlet|scriptlet.*(error|fail|warning)|%posttrans.*(failed|error)|dracut.*(error|failed)|symbol lookup error|error: failed)'))
+
+    - name: Check installed NVIDIA userspace driver version
+      ansible.builtin.command:
+        argv: [rpm, -q, --qf, '%{VERSION}', xorg-x11-drv-nvidia]
+      changed_when: false
+      register: fedora45_gpu_version
+
+    - name: Inspect module before the build
+      when: not gpu_markers.results[1].stat.exists
+      ansible.builtin.command:
+        argv: [modinfo, -k, "{{ fedora45_gpu_running_kernel.stdout | trim }}", -F, version, nvidia]
+      register: fedora45_gpu_module_before
+      changed_when: false
+      failed_when: false
+
+    - name: Build NVIDIA module for the running kernel and wait
+      when: not gpu_markers.results[1].stat.exists
+      ansible.builtin.command:
+        argv: [timeout, '900', akmods, --kernels, "{{ fedora45_gpu_running_kernel.stdout | trim }}", --akmod, nvidia]
+      become: true
+      register: fedora45_gpu_build
+      changed_when: >-
+        fedora45_gpu_install.changed or fedora45_gpu_module_before.rc != 0 or
+        (fedora45_gpu_module_before.stdout | trim) != (fedora45_gpu_version.stdout | trim)
+
+    - name: Wait for NVIDIA module metadata for the running kernel
+      ansible.builtin.command:
+        argv: [modinfo, -k, "{{ fedora45_gpu_running_kernel.stdout | trim }}", -F, version, nvidia]
+      register: fedora45_gpu_module
+      changed_when: false
+      until: fedora45_gpu_module.rc == 0 and (fedora45_gpu_module.stdout | trim) == (fedora45_gpu_version.stdout | trim)
+      retries: 12
+      delay: 5
+
+    - name: Recheck default boot kernel before declaring readiness
+      ansible.builtin.command:
+        argv: [grubby, --default-kernel]
+      register: fedora45_gpu_boot_kernel_final
+      changed_when: false
+
+    - name: Require default boot kernel unchanged
+      ansible.builtin.assert:
+        that:
+          - fedora45_gpu_boot_kernel_final.stdout | trim == '/boot/vmlinuz-' ~ fedora45_gpu_running_kernel.stdout | trim
+        fail_msg: Default boot kernel changed; stop and review kernel selection before restarting.
+
+    - name: Inspect approved initramfs after transactions
+      ansible.builtin.command:
+        argv: [lsinitrd, "/boot/initramfs-{{ fedora45_gpu_running_kernel.stdout | trim }}.img"]
+      changed_when: false
+
+    - name: Read current boot identity
+      ansible.builtin.slurp:
+        src: /proc/sys/kernel/random/boot_id
+      register: fedora45_gpu_boot_id
+
+    - name: Require a valid nonempty boot identity
+      ansible.builtin.assert:
+        that:
+          - fedora45_gpu_boot_id.content | b64decode | trim | length > 0
+
+    - name: Record the boot that performed GPU changes
+      ansible.builtin.copy:
+        content: "{{ fedora45_gpu_boot_id.content | b64decode | trim }}\n"
+        dest: /var/lib/fedora45-gpu-reboot-required
+        mode: '0600'
+      become: true
+      when: >-
+        not gpu_markers.results[1].stat.exists and
+        ((fedora45_gpu_install.changed | default(false)) or
+         (fedora45_gpu_build.changed | default(false)) or
+         (fedora45_gpu_prerequisites.changed | default(false)) or
+         (fedora45_gpu_release_install.changed | default(false)))
+
+    - name: Check for a required GPU reboot
+      ansible.builtin.stat:
+        path: /var/lib/fedora45-gpu-reboot-required
+      register: fedora45_gpu_reboot_marker
+
+    - name: Read the boot identity that requires a reboot
+      ansible.builtin.slurp:
+        src: /var/lib/fedora45-gpu-reboot-required
+      become: true
+      register: fedora45_gpu_previous_boot
+      when: fedora45_gpu_reboot_marker.stat.exists
+
+    - name: Clear GPU operation marker after package and boot validation
+      ansible.builtin.file:
+        path: /var/lib/fedora45-gpu-transaction-incomplete
+        state: absent
+      become: true
+      changed_when: false
+
+    - name: Require a valid GPU reboot marker
+      ansible.builtin.assert:
+        that: fedora45_gpu_previous_boot.content | b64decode | trim | length > 0
+      when: fedora45_gpu_reboot_marker.stat.exists
+
+    - name: Reboot after GPU driver changes
+      ansible.builtin.reboot:
+        reboot_timeout: 600
+      when:
+        - fedora45_gpu_reboot_marker.stat.exists
+        - fedora45_gpu_previous_boot.content | b64decode | trim == fedora45_gpu_boot_id.content | b64decode | trim
+
+    - name: Check currently active NVIDIA driver
+      ansible.builtin.command:
+        argv: [nvidia-smi, --query-gpu=driver_version, --format=csv,noheader]
+      register: fedora45_gpu_active
+      changed_when: false
+      failed_when: false
+
+    - name: Require the active driver to match installed userspace
+      ansible.builtin.assert:
+        that:
+          - fedora45_gpu_active.rc == 0
+          - (fedora45_gpu_active.stdout_lines | default([]) | unique | list) == [fedora45_gpu_version.stdout | trim]
+        fail_msg: NVIDIA driver is not active; investigate or perform the approved reboot before continuing.
+
+    - name: Clear reboot marker only after post-reboot driver readiness
+      ansible.builtin.file:
+        path: /var/lib/fedora45-gpu-reboot-required
+        state: absent
+      become: true
+      when: fedora45_gpu_reboot_marker.stat.exists

@@ -1,0 +1,37 @@
+---
+app-template:
+  defaultPodOptions:
+    automountServiceAccountToken: false
+
+  controllers:
+    mcp-gitea:
+      containers:
+        app:
+          image:
+            repository: registry.lajas.tech/gitea-mcp-runtime
+            tag: 0.0.2
+            pullPolicy: IfNotPresent
+          env:
+            MCP_MODE: http
+            GITEA_HOST: http://gitea-http.gitea:3000
+            GITEA_MIGRATION_ALLOWED_HOSTS: github.com,codefloe.com
+          ports:
+            - name: http
+              containerPort: 8080
+              protocol: TCP
+          securityContext:
+            allowPrivilegeEscalation: false
+            capabilities:
+              drop:
+                - ALL
+            runAsNonRoot: true
+            runAsUser: 65532
+            runAsGroup: 65532
+
+  service:
+    app:
+      controller: mcp-gitea
+      type: ClusterIP
+      ports:
+        http:
+          port: 8080

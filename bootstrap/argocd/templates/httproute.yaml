@@ -5,11 +5,11 @@ metadata:
   namespace: argocd
   annotations:
     cert-manager.io/cluster-issuer: letsencrypt-prod
-    hajimari.io/appName: ArgoCD
-    hajimari.io/icon: robot
 spec:
   parentRefs:
   - name: public-gateway
+    group: gateway.networking.k8s.io
+    kind: Gateway
     namespace: kube-system
     sectionName: https
   hostnames:
@@ -21,4 +21,7 @@ spec:
         value: /
     backendRefs:
     - name: argocd-server
+      group: ""
+      kind: Service
+      weight: 1
       port: 80

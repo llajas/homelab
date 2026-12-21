@@ -1,0 +1,416 @@
+# From repo root, render the rule spec in a temporary directory:
+# d=$(mktemp -d) && cp test/clusterplex-playback.test.yml "$d/"
+# helm template clusterplex apps/clusterplex -n clusterplex -s templates/plex-alerts.yaml | yq .spec > "$d/rules.yml"
+# (cd "$d" && promtool test rules clusterplex-playback.test.yml)
+rule_files:
+- rules.yml
+evaluation_interval: 1m
+tests:
+- name: idle
+  interval: 1m
+  input_series:
+  - series: tautulli_activity_up{job="telemetry"}
+    values: 1x40
+  - series: tautulli_history_up{job="telemetry"}
+    values: 1x40
+  - series: tautulli_libraries_up{job="telemetry"}
+    values: 1x40
+  - series: tautulli_plex_up{job="telemetry"}
+    values: 1x40
+  - series: workers_active{job="clusterplex-orchestrator"}
+    values: 1x40
+  - series: worker_last_stats_timestamp_seconds{job="clusterplex-orchestrator",worker_name="a"}
+    values: 0+60x40
+  - series: tautulli_libraries_last_success_timestamp_seconds{job="telemetry"}
+    values: 1+60x40
+  promql_expr_test:
+  - expr: ALERTS{alertstate="firing"}
+    eval_time: 35m
+    exp_samples: []
+- name: absent tautulli_activity_up{job="telemetry"}
+  interval: 1m
+  input_series:
+  - series: tautulli_activity_up{job="telemetry"}
+    values: _x16 1x20
+  - series: tautulli_history_up{job="telemetry"}
+    values: 1x40
+  - series: tautulli_libraries_up{job="telemetry"}
+    values: 1x40
+  - series: tautulli_plex_up{job="telemetry"}
+    values: 1x40
+  - series: workers_active{job="clusterplex-orchestrator"}
+    values: 1x40
+  - series: worker_last_stats_timestamp_seconds{job="clusterplex-orchestrator",worker_name="a"}
+    values: 0+60x40
+  - series: tautulli_libraries_last_success_timestamp_seconds{job="telemetry"}
+    values: 1+60x40
+  promql_expr_test:
+  - expr: ALERTS{alertstate="firing"}
+    eval_time: 14m
+    exp_samples: []
+  - expr: ALERTS{alertstate="firing"}
+    eval_time: 15m
+    exp_samples:
+    - labels: ALERTS{alertname="TautulliCollectorFailed",alertstate="firing",severity="warning",service="clusterplex",namespace="grafana"}
+      value: 1
+  - expr: ALERTS{alertstate="firing"}
+    eval_time: 16m
+    exp_samples: []
+- name: absent tautulli_history_up{job="telemetry"}
+  interval: 1m
+  input_series:
+  - series: tautulli_activity_up{job="telemetry"}
+    values: 1x40
+  - series: tautulli_history_up{job="telemetry"}
+    values: _x16 1x20
+  - series: tautulli_libraries_up{job="telemetry"}
+    values: 1x40
+  - series: tautulli_plex_up{job="telemetry"}
+    values: 1x40
+  - series: workers_active{job="clusterplex-orchestrator"}
+    values: 1x40
+  - series: worker_last_stats_timestamp_seconds{job="clusterplex-orchestrator",worker_name="a"}
+    values: 0+60x40
+  - series: tautulli_libraries_last_success_timestamp_seconds{job="telemetry"}
+    values: 1+60x40
+  promql_expr_test:
+  - expr: ALERTS{alertstate="firing"}
+    eval_time: 14m
+    exp_samples: []
+  - expr: ALERTS{alertstate="firing"}
+    eval_time: 15m
+    exp_samples:
+    - labels: ALERTS{alertname="TautulliCollectorFailed",alertstate="firing",severity="warning",service="clusterplex",namespace="grafana"}
+      value: 1
+  - expr: ALERTS{alertstate="firing"}
+    eval_time: 16m
+    exp_samples: []
+- name: absent tautulli_libraries_up{job="telemetry"}
+  interval: 1m
+  input_series:
+  - series: tautulli_activity_up{job="telemetry"}
+    values: 1x40
+  - series: tautulli_history_up{job="telemetry"}
+    values: 1x40
+  - series: tautulli_libraries_up{job="telemetry"}
+    values: _x16 1x20
+  - series: tautulli_plex_up{job="telemetry"}
+    values: 1x40
+  - series: workers_active{job="clusterplex-orchestrator"}
+    values: 1x40
+  - series: worker_last_stats_timestamp_seconds{job="clusterplex-orchestrator",worker_name="a"}
+    values: 0+60x40
+  - series: tautulli_libraries_last_success_timestamp_seconds{job="telemetry"}
+    values: 1+60x40
+  promql_expr_test:
+  - expr: ALERTS{alertstate="firing"}
+    eval_time: 14m
+    exp_samples: []
+  - expr: ALERTS{alertstate="firing"}
+    eval_time: 15m
+    exp_samples:
+    - labels: ALERTS{alertname="TautulliCollectorFailed",alertstate="firing",severity="warning",service="clusterplex",namespace="grafana"}
+      value: 1
+  - expr: ALERTS{alertstate="firing"}
+    eval_time: 16m
+    exp_samples: []
+- name: absent tautulli_plex_up{job="telemetry"}
+  interval: 1m
+  input_series:
+  - series: tautulli_activity_up{job="telemetry"}
+    values: 1x40
+  - series: tautulli_history_up{job="telemetry"}
+    values: 1x40
+  - series: tautulli_libraries_up{job="telemetry"}
+    values: 1x40
+  - series: tautulli_plex_up{job="telemetry"}
+    values: _x16 1x20
+  - series: workers_active{job="clusterplex-orchestrator"}
+    values: 1x40
+  - series: worker_last_stats_timestamp_seconds{job="clusterplex-orchestrator",worker_name="a"}
+    values: 0+60x40
+  - series: tautulli_libraries_last_success_timestamp_seconds{job="telemetry"}
+    values: 1+60x40
+  promql_expr_test:
+  - expr: ALERTS{alertstate="firing"}
+    eval_time: 14m
+    exp_samples: []
+  - expr: ALERTS{alertstate="firing"}
+    eval_time: 15m
+    exp_samples:
+    - labels: ALERTS{alertname="TautulliCollectorFailed",alertstate="firing",severity="warning",service="clusterplex",namespace="grafana"}
+      value: 1
+  - expr: ALERTS{alertstate="firing"}
+    eval_time: 16m
+    exp_samples: []
+- name: down then recovered
+  interval: 1m
+  input_series:
+  - series: tautulli_activity_up{job="telemetry"}
+    values: 1x40
+  - series: tautulli_history_up{job="telemetry"}
+    values: 0x15 1x20
+  - series: tautulli_libraries_up{job="telemetry"}
+    values: 1x40
+  - series: tautulli_plex_up{job="telemetry"}
+    values: 1x40
+  - series: workers_active{job="clusterplex-orchestrator"}
+    values: 1x40
+  - series: worker_last_stats_timestamp_seconds{job="clusterplex-orchestrator",worker_name="a"}
+    values: 0+60x40
+  - series: tautulli_libraries_last_success_timestamp_seconds{job="telemetry"}
+    values: 1+60x40
+  promql_expr_test:
+  - expr: ALERTS{alertstate="firing"}
+    eval_time: 14m
+    exp_samples: []
+  - expr: ALERTS{alertstate="firing"}
+    eval_time: 15m
+    exp_samples:
+    - labels: ALERTS{alertname="TautulliCollectorFailed",alertstate="firing",severity="warning",service="clusterplex",namespace="grafana"}
+      value: 1
+  - expr: ALERTS{alertstate="firing"}
+    eval_time: 16m
+    exp_samples: []
+- name: all absent
+  interval: 1m
+  input_series:
+  - series: workers_active{job="clusterplex-orchestrator"}
+    values: 1x40
+  - series: worker_last_stats_timestamp_seconds{job="clusterplex-orchestrator",worker_name="a"}
+    values: 0+60x40
+  promql_expr_test:
+  - expr: ALERTS{alertstate="firing"}
+    eval_time: 6m
+    exp_samples: []
+  - expr: ALERTS{alertstate="firing"}
+    eval_time: 15m
+    exp_samples:
+    - labels: ALERTS{alertname="TautulliCollectorFailed",alertstate="firing",severity="warning",service="clusterplex",namespace="grafana"}
+      value: 1
+  - expr: ALERTS{alertstate="firing"}
+    eval_time: 35m
+    exp_samples:
+    - labels: ALERTS{alertname="TautulliCollectorFailed",alertstate="firing",severity="warning",service="clusterplex",namespace="grafana"}
+      value: 1
+- name: identity only
+  interval: 1m
+  input_series:
+  - series: tautulli_activity_up{job="telemetry"}
+    values: 1x40
+  - series: tautulli_history_up{job="telemetry"}
+    values: 1x40
+  - series: tautulli_libraries_up{job="telemetry"}
+    values: 1x40
+  - series: tautulli_plex_up{job="telemetry"}
+    values: 0x5 1x20
+  - series: workers_active{job="clusterplex-orchestrator"}
+    values: 1x40
+  - series: worker_last_stats_timestamp_seconds{job="clusterplex-orchestrator",worker_name="a"}
+    values: 0+60x40
+  - series: tautulli_libraries_last_success_timestamp_seconds{job="telemetry"}
+    values: 1+60x40
+  promql_expr_test:
+  - expr: ALERTS{alertstate="firing"}
+    eval_time: 5m
+    exp_samples:
+    - labels: ALERTS{alertname="PlexConnectivityLost",alertstate="firing",severity="warning",service="clusterplex",namespace="grafana"}
+      value: 1
+  - expr: ALERTS{alertstate="firing"}
+    eval_time: 6m
+    exp_samples: []
+- name: frozen successful poll
+  interval: 1m
+  input_series:
+  - series: tautulli_activity_up{job="telemetry"}
+    values: 1x40
+  - series: tautulli_history_up{job="telemetry"}
+    values: 1x40
+  - series: tautulli_libraries_up{job="telemetry"}
+    values: 1x40
+  - series: tautulli_plex_up{job="telemetry"}
+    values: 1x40
+  - series: workers_active{job="clusterplex-orchestrator"}
+    values: 1x40
+  - series: worker_last_stats_timestamp_seconds{job="clusterplex-orchestrator",worker_name="a"}
+    values: 0+60x40
+  - series: tautulli_libraries_last_success_timestamp_seconds{job="telemetry"}
+    values: 1x31 1920
+  promql_expr_test:
+  - expr: ALERTS{alertstate="firing"}
+    eval_time: 30m
+    exp_samples: []
+  - expr: ALERTS{alertstate="firing"}
+    eval_time: 31m
+    exp_samples:
+    - labels: ALERTS{alertname="TautulliLibraryStale",alertstate="firing",severity="warning",service="clusterplex",namespace="grafana"}
+      value: 1
+  - expr: ALERTS{alertstate="firing"}
+    eval_time: 32m
+    exp_samples: []
+- name: startup failures
+  interval: 1m
+  input_series:
+  - series: tautulli_activity_up{job="telemetry"}
+    values: 1x40
+  - series: tautulli_history_up{job="telemetry"}
+    values: 1x40
+  - series: tautulli_libraries_up{job="telemetry"}
+    values: 0x31 1
+  - series: tautulli_plex_up{job="telemetry"}
+    values: 1x40
+  - series: workers_active{job="clusterplex-orchestrator"}
+    values: 1x40
+  - series: worker_last_stats_timestamp_seconds{job="clusterplex-orchestrator",worker_name="a"}
+    values: 0+60x40
+  - series: tautulli_libraries_last_success_timestamp_seconds{job="telemetry"}
+    values: 0x31 1920
+  promql_expr_test:
+  - expr: ALERTS{alertstate="firing"}
+    eval_time: 5m
+    exp_samples: []
+  - expr: ALERTS{alertstate="firing"}
+    eval_time: 15m
+    exp_samples:
+    - labels: ALERTS{alertname="TautulliCollectorFailed",alertstate="firing",severity="warning",service="clusterplex",namespace="grafana"}
+      value: 1
+  - expr: ALERTS{alertstate="firing"}
+    eval_time: 31m
+    exp_samples:
+    - labels: ALERTS{alertname="TautulliCollectorFailed",alertstate="firing",severity="warning",service="clusterplex",namespace="grafana"}
+      value: 1
+  - expr: ALERTS{alertstate="firing"}
+    eval_time: 32m
+    exp_samples: []
+- name: failed library after success
+  interval: 1m
+  input_series:
+  - series: tautulli_activity_up{job="telemetry"}
+    values: 1x40
+  - series: tautulli_history_up{job="telemetry"}
+    values: 1x40
+  - series: tautulli_libraries_up{job="telemetry"}
+    values: 1 0x30 1
+  - series: tautulli_plex_up{job="telemetry"}
+    values: 1x40
+  - series: workers_active{job="clusterplex-orchestrator"}
+    values: 1x40
+  - series: worker_last_stats_timestamp_seconds{job="clusterplex-orchestrator",worker_name="a"}
+    values: 0+60x40
+  - series: tautulli_libraries_last_success_timestamp_seconds{job="telemetry"}
+    values: 1x31 1920
+  promql_expr_test:
+  - expr: ALERTS{alertstate="firing"}
+    eval_time: 31m
+    exp_samples:
+    - labels: ALERTS{alertname="TautulliCollectorFailed",alertstate="firing",severity="warning",service="clusterplex",namespace="grafana"}
+      value: 1
+  - expr: ALERTS{alertstate="firing"}
+    eval_time: 32m
+    exp_samples: []
+- name: stale among two
+  interval: 1m
+  input_series:
+  - series: tautulli_activity_up{job="telemetry"}
+    values: 1x40
+  - series: tautulli_history_up{job="telemetry"}
+    values: 1x40
+  - series: tautulli_libraries_up{job="telemetry"}
+    values: 1x40
+  - series: tautulli_plex_up{job="telemetry"}
+    values: 1x40
+  - series: workers_active{job="clusterplex-orchestrator"}
+    values: 2x9
+  - series: worker_last_stats_timestamp_seconds{job="clusterplex-orchestrator",worker_name="a"}
+    values: 0+60x40
+  - series: tautulli_libraries_last_success_timestamp_seconds{job="telemetry"}
+    values: 1+60x40
+  - series: worker_last_stats_timestamp_seconds{job="clusterplex-orchestrator",worker_name="b"}
+    values: 0x4 300
+  promql_expr_test:
+  - expr: ALERTS{alertstate="firing"}
+    eval_time: 2m
+    exp_samples: []
+  - expr: ALERTS{alertstate="firing"}
+    eval_time: 4m
+    exp_samples:
+    - labels: ALERTS{alertname="ClusterPlexWorkerStatsStale",alertstate="firing",severity="warning",service="clusterplex",namespace="grafana"}
+      value: 1
+  - expr: ALERTS{alertstate="firing"}
+    eval_time: 5m
+    exp_samples: []
+- name: missing stats
+  interval: 1m
+  input_series:
+  - series: tautulli_activity_up{job="telemetry"}
+    values: 1x40
+  - series: tautulli_history_up{job="telemetry"}
+    values: 1x40
+  - series: tautulli_libraries_up{job="telemetry"}
+    values: 1x40
+  - series: tautulli_plex_up{job="telemetry"}
+    values: 1x40
+  - series: workers_active{job="clusterplex-orchestrator"}
+    values: 1x40
+  - series: worker_last_stats_timestamp_seconds{job="clusterplex-orchestrator",worker_name="a"}
+    values: _x3 180
+  - series: tautulli_libraries_last_success_timestamp_seconds{job="telemetry"}
+    values: 1+60x40
+  promql_expr_test:
+  - expr: ALERTS{alertstate="firing"}
+    eval_time: 1m
+    exp_samples: []
+  - expr: ALERTS{alertstate="firing"}
+    eval_time: 2m
+    exp_samples:
+    - labels: ALERTS{alertname="ClusterPlexWorkerStatsStale",alertstate="firing",severity="warning",service="clusterplex",namespace="grafana"}
+      value: 1
+  - expr: ALERTS{alertstate="firing"}
+    eval_time: 3m
+    exp_samples: []
+- name: unregistered
+  interval: 1m
+  input_series:
+  - series: tautulli_activity_up{job="telemetry"}
+    values: 1x40
+  - series: tautulli_history_up{job="telemetry"}
+    values: 1x40
+  - series: tautulli_libraries_up{job="telemetry"}
+    values: 1x40
+  - series: tautulli_plex_up{job="telemetry"}
+    values: 1x40
+  - series: workers_active{job="clusterplex-orchestrator"}
+    values: '0x9'
+  - series: worker_last_stats_timestamp_seconds{job="clusterplex-orchestrator",worker_name="a"}
+    values: '0x9'
+  - series: tautulli_libraries_last_success_timestamp_seconds{job="telemetry"}
+    values: 1+60x40
+  promql_expr_test:
+  - expr: ALERTS{alertstate="firing"}
+    eval_time: 6m
+    exp_samples:
+    - labels: ALERTS{alertname="ClusterPlexNoWorkers",alertstate="firing",severity="warning",service="clusterplex",namespace="grafana"}
+      value: 1
+- name: removed worker
+  interval: 1m
+  input_series:
+  - series: tautulli_activity_up{job="telemetry"}
+    values: 1x40
+  - series: tautulli_history_up{job="telemetry"}
+    values: 1x40
+  - series: tautulli_libraries_up{job="telemetry"}
+    values: 1x40
+  - series: tautulli_plex_up{job="telemetry"}
+    values: 1x40
+  - series: workers_active{job="clusterplex-orchestrator"}
+    values: 1x40
+  - series: worker_last_stats_timestamp_seconds{job="clusterplex-orchestrator",worker_name="a"}
+    values: 0+60x40
+  - series: tautulli_libraries_last_success_timestamp_seconds{job="telemetry"}
+    values: 1+60x40
+  - series: worker_last_stats_timestamp_seconds{job="clusterplex-orchestrator",worker_name="b"}
+    values: '0x9'
+  promql_expr_test:
+  - expr: ALERTS{alertstate="firing"}
+    eval_time: 6m
+    exp_samples: []

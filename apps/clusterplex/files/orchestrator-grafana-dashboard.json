@@ -105,7 +105,7 @@
             "type": "prometheus",
             "uid": "prometheus"
           },
-          "expr": "sum(workers_active) by (job)",
+          "expr": "sum(workers_active{job=\"clusterplex-orchestrator\"}) by (job)",
           "format": "time_series",
           "instant": true,
           "intervalFactor": 1,
@@ -207,7 +207,7 @@
             "type": "prometheus",
             "uid": "prometheus"
           },
-          "expr": "avg(worker_load_cpu) by (worker_name)",
+          "expr": "avg(worker_load_cpu{job=\"clusterplex-orchestrator\"}) by (worker_name)",
           "format": "time_series",
           "interval": "",
           "intervalFactor": 1,
@@ -309,7 +309,7 @@
             "type": "prometheus",
             "uid": "prometheus"
           },
-          "expr": "avg(worker_load_rank) by (worker_name)",
+          "expr": "avg(worker_load_rank{job=\"clusterplex-orchestrator\"}) by (worker_name)",
           "format": "time_series",
           "interval": "",
           "intervalFactor": 1,
@@ -395,7 +395,7 @@
             "type": "prometheus",
             "uid": "prometheus"
           },
-          "expr": "sum(job_posters_active) by (job)",
+          "expr": "sum(job_posters_active{job=\"clusterplex-orchestrator\"}) by (job)",
           "format": "time_series",
           "instant": true,
           "intervalFactor": 1,
@@ -497,7 +497,7 @@
             "type": "prometheus",
             "uid": "prometheus"
           },
-          "expr": "sum(worker_load_tasks) by (worker_name)",
+          "expr": "sum(worker_load_tasks{job=\"clusterplex-orchestrator\"}) by (worker_name)",
           "format": "time_series",
           "hide": false,
           "interval": "",
@@ -628,7 +628,7 @@
             "type": "prometheus",
             "uid": "prometheus"
           },
-          "expr": "sum(increase(jobs_succeeded[30d])) by (job)",
+          "expr": "sum(increase(jobs_succeeded{job=\"clusterplex-orchestrator\"}[30d])) by (job)",
           "format": "time_series",
           "intervalFactor": 1,
           "legendFormat": "Succeeded",
@@ -639,7 +639,7 @@
             "type": "prometheus",
             "uid": "prometheus"
           },
-          "expr": "sum(increase(jobs_failed[30d])) by (job)",
+          "expr": "sum(increase(jobs_failed{job=\"clusterplex-orchestrator\"}[30d])) by (job)",
           "format": "time_series",
           "hide": false,
           "interval": "",
@@ -652,7 +652,7 @@
             "type": "prometheus",
             "uid": "prometheus"
           },
-          "expr": "sum(increase(jobs_killed[30d])) by (job)",
+          "expr": "sum(increase(jobs_killed{job=\"clusterplex-orchestrator\"}[30d])) by (job)",
           "format": "time_series",
           "hide": false,
           "intervalFactor": 1,
@@ -739,7 +739,7 @@
             "type": "prometheus",
             "uid": "prometheus"
           },
-          "expr": "sum(increase(jobs_posted[1d])) by (job)",
+          "expr": "sum(increase(jobs_posted{job=\"clusterplex-orchestrator\"}[1d])) by (job)",
           "format": "time_series",
           "instant": true,
           "interval": "",
@@ -827,7 +827,7 @@
             "type": "prometheus",
             "uid": "prometheus"
           },
-          "expr": "sum(increase(jobs_completed[1d])) by (job)",
+          "expr": "sum(increase(jobs_completed{job=\"clusterplex-orchestrator\"}[1d])) by (job)",
           "format": "time_series",
           "instant": true,
           "interval": "",
@@ -838,9 +838,462 @@
       ],
       "title": "Completed",
       "type": "stat"
+    },
+    {
+      "id": 20,
+      "title": "Plex via Tautulli",
+      "type": "stat",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 13,
+        "h": 7,
+        "w": 8
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "min": 0
+        },
+        "overrides": []
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "tautulli_plex_up",
+          "legendFormat": "PMS identity",
+          "instant": true,
+          "range": false,
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          }
+        },
+        {
+          "refId": "B",
+          "expr": "tautulli_activity_up",
+          "legendFormat": "Activity API",
+          "instant": true,
+          "range": false,
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          }
+        },
+        {
+          "refId": "C",
+          "expr": "tautulli_active_viewers",
+          "legendFormat": "Viewers",
+          "instant": true,
+          "range": false,
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          }
+        }
+      ]
+    },
+    {
+      "id": 21,
+      "title": "Streams by decision",
+      "type": "timeseries",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "gridPos": {
+        "x": 8,
+        "y": 13,
+        "h": 7,
+        "w": 8
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "min": 0
+        },
+        "overrides": []
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "tautulli_streams",
+          "legendFormat": "{{`{{mode}}`}}",
+          "instant": false,
+          "range": true,
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          }
+        }
+      ]
+    },
+    {
+      "id": 22,
+      "title": "Reserved bandwidth",
+      "type": "timeseries",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "gridPos": {
+        "x": 16,
+        "y": 13,
+        "h": 7,
+        "w": 8
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "bps",
+          "min": 0
+        },
+        "overrides": []
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "tautulli_bandwidth_bits_per_second",
+          "legendFormat": "{{`{{location}}`}}",
+          "instant": false,
+          "range": true,
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          }
+        }
+      ]
+    },
+    {
+      "id": 23,
+      "title": "Sessions by state",
+      "type": "timeseries",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 20,
+        "h": 7,
+        "w": 8
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "min": 0
+        },
+        "overrides": []
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "tautulli_sessions{dimension=\"state\"}",
+          "legendFormat": "{{`{{value}}`}}",
+          "instant": false,
+          "range": true,
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          }
+        }
+      ]
+    },
+    {
+      "id": 24,
+      "title": "Sessions by location",
+      "type": "timeseries",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "gridPos": {
+        "x": 8,
+        "y": 20,
+        "h": 7,
+        "w": 8
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "min": 0
+        },
+        "overrides": []
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "tautulli_sessions{dimension=\"location\"}",
+          "legendFormat": "{{`{{value}}`}}",
+          "instant": false,
+          "range": true,
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          }
+        }
+      ]
+    },
+    {
+      "id": 25,
+      "title": "Sessions by platform",
+      "type": "timeseries",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "gridPos": {
+        "x": 16,
+        "y": 20,
+        "h": 7,
+        "w": 8
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "min": 0
+        },
+        "overrides": []
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "tautulli_sessions{dimension=\"platform\"}",
+          "legendFormat": "{{`{{value}}`}}",
+          "instant": false,
+          "range": true,
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          }
+        }
+      ]
+    },
+    {
+      "id": 26,
+      "title": "Sessions by resolution",
+      "type": "timeseries",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 27,
+        "h": 7,
+        "w": 8
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "min": 0
+        },
+        "overrides": []
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "tautulli_sessions{dimension=\"resolution\"}",
+          "legendFormat": "{{`{{value}}`}}",
+          "instant": false,
+          "range": true,
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          }
+        }
+      ]
+    },
+    {
+      "id": 27,
+      "title": "GPU video engines • node-wide",
+      "type": "timeseries",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "gridPos": {
+        "x": 8,
+        "y": 27,
+        "h": 7,
+        "w": 8
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "percentunit",
+          "min": 0
+        },
+        "overrides": []
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "DCGM_FI_DEV_ENC_UTIL_RATIO{job=\"nvidia-dcgm-exporter\"}",
+          "legendFormat": "ENC {{`{{hostname}}`}} GPU {{`{{gpu}}`}}",
+          "instant": false,
+          "range": true,
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          }
+        },
+        {
+          "refId": "B",
+          "expr": "DCGM_FI_DEV_DEC_UTIL_RATIO{job=\"nvidia-dcgm-exporter\"}",
+          "legendFormat": "DEC {{`{{hostname}}`}} GPU {{`{{gpu}}`}}",
+          "instant": false,
+          "range": true,
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          }
+        }
+      ]
+    },
+    {
+      "id": 28,
+      "title": "GPU memory used • node-wide",
+      "type": "timeseries",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "gridPos": {
+        "x": 16,
+        "y": 27,
+        "h": 7,
+        "w": 8
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "bytes",
+          "min": 0
+        },
+        "overrides": []
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "DCGM_FI_DEV_FB_USED_BYTES{job=\"nvidia-dcgm-exporter\"}",
+          "legendFormat": "{{`{{hostname}}`}} GPU {{`{{gpu}}`}}",
+          "instant": false,
+          "range": true,
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          }
+        }
+      ]
+    },
+    {
+      "id": 29,
+      "title": "Library items",
+      "type": "stat",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 34,
+        "h": 7,
+        "w": 8
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "min": 0
+        },
+        "overrides": []
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "tautulli_library_items",
+          "legendFormat": "{{`{{type}}`}}",
+          "instant": true,
+          "range": false,
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          }
+        }
+      ]
+    },
+    {
+      "id": 30,
+      "title": "Recorded plays",
+      "type": "stat",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "gridPos": {
+        "x": 8,
+        "y": 34,
+        "h": 7,
+        "w": 8
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "min": 0
+        },
+        "overrides": []
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "tautulli_history_plays",
+          "legendFormat": "Plays",
+          "instant": true,
+          "range": false,
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          }
+        }
+      ]
+    },
+    {
+      "id": 31,
+      "title": "Recorded watch time",
+      "type": "stat",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "gridPos": {
+        "x": 16,
+        "y": 34,
+        "h": 7,
+        "w": 8
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "s",
+          "min": 0
+        },
+        "overrides": []
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "tautulli_history_seconds",
+          "legendFormat": "Watch time",
+          "instant": true,
+          "range": false,
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          }
+        }
+      ]
     }
   ],
-  "refresh": "1m",
+  "refresh": "30s",
   "schemaVersion": 39,
   "tags": [
     "clusterplex",

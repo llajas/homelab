@@ -1,0 +1,205 @@
+{{- $python := printf "%s:%s" .Values.python.repository .Values.python.tag -}}
+{{- $desktop := printf "%s:%s" .Values.desktop.repository .Values.desktop.tag -}}
+{{- define "obsidian.startup" -}}
+{{ (.Files.Glob "files/*").AsConfig }}
+{{- if .Values.sync.enabled }}
+{{ (.Files.Glob "hosted/*").AsConfig }}
+{{- end }}
+{{- if .Values.git.enabled }}
+passwd: |
+  root:x:0:0:root:/root:/bin/sh
+  obsidian:x:1000:1000:obsidian:/tmp:/bin/sh
+{{- end }}
+{{- end -}}
+{{- $mcp := .Values.mcp.enabled -}}
+{{- $startup := include "obsidian.startup" . -}}
+{{- if not (kindIs "bool" .Values.sync.enabled) }}{{ fail "sync.enabled must be boolean" }}{{ end -}}
+{{- if not (kindIs "bool" .Values.appearance.enabled) }}{{ fail "appearance.enabled must be boolean" }}{{ end -}}
+{{- if and .Values.appearance.enabled (not .Values.sync.enabled) }}{{ fail "appearance requires hosted sync" }}{{ end -}}
+{{- if .Values.sync.enabled }}
+{{- if .Values.git.enabled }}{{ fail "cannot combine snapshot and sync" }}{{ end }}
+apiVersion: onepassword.com/v1
+kind: OnePasswordItem
+metadata: {name: vault-sync}
+spec:
+  itemPath: vaults/{{ .Values.onePasswordVault }}/items/homelab-{{ .Release.Name }}-vault-sync
+---
+{{ end -}}
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: profile
+  annotations:
+    argocd.argoproj.io/sync-options: Prune=false,Delete=false
+spec:
+  storageClassName: longhorn
+  accessModes: [ReadWriteOnce]
+  resources:
+    requests:
+      storage: {{ .Values.storage }}
+---
+apiVersion: v1
+kind: ConfigMap
+metadata: {name: startup}
+data:
+{{ $startup | indent 2 }}
+---
+apiVersion: v1
+kind: Service
+metadata: {name: desktop}
+spec:
+  selector: {app: obsidian-desktop}
+  ports: [{name: http, port: 3000, targetPort: web}]
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata: {name: desktop}
+spec:
+  replicas: 1
+  strategy: {type: Recreate}
+  selector:
+    matchLabels: {app: obsidian-desktop}
+  template:
+    metadata:
+      labels: {app: obsidian-desktop}
+      annotations:
+        checksum/startup: {{ $startup | sha256sum }}
+    spec:
+      automountServiceAccountToken: false
+      enableServiceLinks: false
+      dnsConfig:
+        options: [{name: ndots, value: '1'}]
+      securityContext:
+        fsGroup: 1000
+        seccompProfile: {type: RuntimeDefault}
+      initContainers:
+        {{- if .Values.git.enabled }}
+        - name: import
+          image: {{ .Values.git.image }}
+          command: [sh, /scripts/import.sh]
+          securityContext:
+            runAsNonRoot: true
+            runAsUser: 1000
+            runAsGroup: 1000
+            allowPrivilegeEscalation: false
+            capabilities: {drop: [ALL]}
+          volumeMounts:
+            - {name: profile, mountPath: /config}
+            - {name: startup, mountPath: /scripts, readOnly: true}
+            - {name: git, mountPath: /git, readOnly: true}
+            - {name: startup, mountPath: /etc/passwd, subPath: passwd, readOnly: true}
+        {{- end }}
+        - name: initialize
+          image: {{ $desktop }}
+          command:
+            - /lsiopy/bin/python3
+            - -B
+            - /opt/hosted/init.py
+            - /config
+            - /settings
+            - /runtime
+            - {{ $mcp | quote }}
+            - {{ .Values.sync.enabled | quote }}
+            - {{ .Values.appearance.enabled | quote }}
+          securityContext: &restricted
+            runAsNonRoot: true
+            runAsUser: 1000
+            runAsGroup: 1000
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities: {drop: [ALL]}
+          volumeMounts:
+            - {name: profile, mountPath: /config}
+            - {name: settings, mountPath: /settings}
+            - {name: runtime, mountPath: /runtime}
+      containers:
+        - name: obsidian
+          image: {{ $desktop }}
+          securityContext:
+            allowPrivilegeEscalation: false
+            capabilities: {drop: [NET_RAW]}
+          env:
+            - {name: PUID, value: '1000'}
+            - {name: PGID, value: '1000'}
+            - {name: HARDEN_DESKTOP, value: 'true'}
+            - {name: HARDEN_OPENBOX, value: 'true'}
+            - {name: SELKIES_ALLOWED_ORIGINS, value: 'https://{{ .Release.Name }}.lajas.tech'}
+            - {name: SELKIES_ENABLE_SHARING, value: 'false'}
+            - {name: SELKIES_ENABLE_SHARED, value: 'false'}
+            - {name: SELKIES_COMMAND_ENABLED, value: 'false'}
+            - {name: SELKIES_FILE_TRANSFERS, value: none}
+            - {name: AUTO_GPU, value: 'false'}
+          ports: [{name: web, containerPort: 3000}]
+          readinessProbe:
+            httpGet: {path: /, port: web}
+            periodSeconds: 10
+          resources:
+            requests: {cpu: 250m, memory: 768Mi}
+            limits: {cpu: '2', memory: 3Gi}
+          volumeMounts:
+            - {name: profile, mountPath: /config}
+            {{- if .Values.sync.enabled }}
+            - {name: settings, mountPath: /config/Vault/.obsidian-hosted}
+            - {name: fallback, mountPath: /config/Vault/.obsidian}
+            - {name: identity, mountPath: /identity, readOnly: true}
+            - {name: startup, mountPath: /hosted, readOnly: true}
+            {{- else }}
+            - {name: settings, mountPath: /config/Vault/.obsidian}
+            {{- end }}
+            - {name: shm, mountPath: /dev/shm}
+        {{- if $mcp }}
+        - name: mcp
+          image: {{ $python }}
+          command: [python, -B, /scripts/bridge.py]
+          securityContext: *restricted
+          env:
+            - {name: WRITES, value: {{ .Values.mcp.writes | quote }}}
+          ports: [{name: mcp, containerPort: 8443}]
+          resources:
+            requests: {cpu: 15m, memory: 24Mi}
+            limits: {memory: 160Mi}
+          volumeMounts:
+            - {name: startup, mountPath: /scripts, readOnly: true}
+            - {name: runtime, mountPath: /runtime, readOnly: true}
+            - {name: tls, mountPath: /tls, readOnly: true}
+            - {name: caller, mountPath: /caller, readOnly: true}
+        {{- end }}
+      volumes:
+        - name: startup
+          configMap: {name: startup}
+        - name: profile
+          persistentVolumeClaim: {claimName: profile}
+        {{- if .Values.sync.enabled }}
+        - name: fallback
+          emptyDir: {medium: Memory, sizeLimit: 16Mi}
+        - name: identity
+          secret:
+            secretName: vault-sync
+            defaultMode: 0440
+            items:
+              - {key: repository, path: repository}
+              - {key: privateKey, path: privateKey}
+              - {key: knownHosts, path: knownHosts}
+        {{- end }}
+        - name: shm
+          emptyDir: {medium: Memory, sizeLimit: 1Gi}
+        - name: settings
+          emptyDir: {medium: Memory, sizeLimit: 128Mi}
+        - name: runtime
+          emptyDir: {medium: Memory, sizeLimit: 1Mi}
+        {{- if $mcp }}
+        - name: tls
+          secret: {secretName: mcp-tls}
+        - name: caller
+          {{- if .Values.mcp.clientNamespace }}
+          secret:
+            secretName: mcp-caller
+            items: [{key: password, path: password}]
+          {{- else }}
+          emptyDir: {medium: Memory, sizeLimit: 1Mi}
+          {{- end }}
+        {{- end }}
+        {{- if .Values.git.enabled }}
+        - name: git
+          secret: {secretName: vault-git}
+        {{- end }}

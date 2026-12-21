@@ -17,3 +17,6 @@ Chart.lock
 # Spec drafts (planning documents)
 specs/
 AGENTS.md
+
+# Fedora PXE media extracted from the installer ISO
+/metal/roles/pxe_server/files/data/os-*/
