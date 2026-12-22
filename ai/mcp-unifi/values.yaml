@@ -5,4 +5,4 @@ backendItem: tlonu6i76molkkrmsakrx6n26y
 callerItem: azdk2rsbx6izatmwsqv4ja3bpe
 image:
   repository: registry.lajas.tech/mcp-unifi-runtime
-  tag: "0.0.6@sha256:b95092a551f705018fe5ec5dc9079cd3162aa73b5446e1dedc21a1c3d880ff73"
+  tag: "0.0.8@sha256:a321e2c3bf0a6d32394442ad718113510a16ba2a2749fb45aa29f0e21b623cc6"
