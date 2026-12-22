@@ -9,7 +9,7 @@ app-template:
         app:
           image:
             repository: quay.io/keycloak/keycloak
-            tag: 26.8.2
+            tag: 26.8.4
             pullPolicy: IfNotPresent
           args:
             - start
