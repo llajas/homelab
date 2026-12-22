@@ -1,0 +1,33 @@
+{{- if hasKey .Values "discordFamilies" }}
+# The delivery path cannot depend on the service being tested.
+apiVersion: monitoring.coreos.com/v1
+kind: PrometheusRule
+metadata:
+  name: keep-watchdog
+  labels: {release: monitoring-system}
+spec:
+  {{- .Files.Get "files/watchdog.yml" | nindent 2 }}
+---
+apiVersion: monitoring.coreos.com/v1alpha1
+kind: AlertmanagerConfig
+metadata:
+  name: keep-watchdog
+  namespace: grafana
+spec:
+  route:
+    receiver: discord-infrastructure
+    groupBy: [service, alertname]
+    groupWait: 30s
+    groupInterval: 1m
+    repeatInterval: 12h
+    matchers:
+      - {name: service, matchType: '=', value: keep}
+      - {name: alertname, matchType: '=', value: KeepUnavailable}
+  receivers:
+    - name: discord-infrastructure
+      discordConfigs:
+        - apiURL: {name: grafana-onepassword, key: credential}
+          sendResolved: true
+          title: '{{ `{{ .Status | toUpper }}` }} · Keep · independent watchdog'
+          message: '{{ `{{ .CommonAnnotations.summary }}` }}'
+{{- end }}

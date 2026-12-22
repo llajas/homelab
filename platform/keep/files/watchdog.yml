@@ -1,0 +1,11 @@
+groups:
+  - name: keep.health
+    interval: 1m
+    rules:
+      - alert: KeepUnavailable
+        expr: |
+          ((max(kube_deployment_status_replicas_available{namespace="keep",deployment="keep-api"}) or vector(0)) < 1)
+          or ((max(kube_deployment_status_replicas_available{namespace="keep",deployment="keep-ui"}) or vector(0)) < 1)
+        for: 3m
+        labels: {service: keep, namespace: grafana, source_namespace: keep, severity: critical}
+        annotations: {summary: 'Keep API or UI has no available replica or readiness telemetry for 3m.'}
