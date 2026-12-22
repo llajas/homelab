@@ -4,7 +4,7 @@ when:
       include:
         - ci/plex/**
         - .woodpecker/plex.yaml
-        - apps/clusterplex/values.yaml
+        - apps/clusterplex/**
 
 steps:
   - name: plex-render
@@ -20,6 +20,10 @@ steps:
     commands:
       - sh ci/plex/check.sh || exit 1
   - name: plex-security
+    # A tooling run is not a release qualification.
+    when:
+      - path:
+          include: [apps/clusterplex/**, ci/plex/candidate.txt, ci/plex/scan.sh]
     image: aquasec/trivy:0.77.0@sha256:6c905f47039ccead7e05e9c452b9a880e02d5a410d7eb6b70fa71fd9f7f54a36
     commands:
       - sh ci/plex/scan.sh || exit 1

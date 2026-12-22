@@ -1,6 +1,7 @@
 """Resolve immutable inputs once, then unpack the selected linux/amd64 images."""
 import hashlib
 import json
+import os
 from pathlib import Path
 import re
 import subprocess as sp
@@ -29,7 +30,14 @@ values = yaml.safe_load(chart.read_text())['global']
 fork = values['clusterplexVersion']
 require(re.fullmatch(r'\d+\.\d+\.\d+', fork), 'Invalid fork release')
 require(values['plexImage']['repository'] == 'linuxserver/plex', 'Unexpected Plex repository')
-for tag in (ref.split('@')[0], 'linuxserver/plex:' + short, 'linuxserver/plex:version-' + version):
+# Floating aliases can advance while the immutable build remains deployed.
+files = json.loads(os.environ.get('CI_PIPELINE_FILES') or '[]')
+tooling = isinstance(files, list) and '.woodpecker/plex.yaml' in files and all(
+    path.startswith('.woodpecker/') or path == 'ci/plex/images.py' for path in files)
+tags = [ref.split('@')[0]]
+if not tooling:
+    tags.extend(['linuxserver/plex:' + short, 'linuxserver/plex:version-' + version])
+for tag in tags:
     require(digest('docker.io/' + tag) == pin, 'Stale or mismatched alias: ' + tag)
 print('PMS and worker:', ref, 'promotion:', short + '@' + pin, 'fork:', fork, flush=True)
 images = {'plex': 'docker.io/linuxserver/plex@' + pin}
