@@ -36,9 +36,6 @@ for render in "$tmp/notify" "$tmp/both"; do
   yq -e 'select(.kind=="Deployment" and .metadata.name=="keep-api") | .spec.template.spec.containers[] | select(.name=="discord") | .env[] | select(.name=="DISCORD_HOOK") | .valueFrom.secretKeyRef.name=="keep-discord"' "$render" >/dev/null
   yq -e 'select(.kind=="CiliumNetworkPolicy" and .metadata.name=="keep-api") | .spec.egress[] | select(.toFQDNs[0].matchName=="discord.com") | .toPorts[0].ports[0].port=="443"' "$render" >/dev/null
 done
-yq -e 'select(.kind=="PrometheusRule" and .metadata.name=="keep-watchdog") | .spec.groups[0].rules[0].alert=="KeepUnavailable"' "$tmp/notify" >/dev/null
-yq -e 'select(.kind=="AlertmanagerConfig" and .metadata.name=="keep-watchdog") | (.metadata.namespace=="grafana" and .spec.receivers[0].discordConfigs[0].sendResolved==true and .spec.receivers[0].webhookConfigs==null)' "$tmp/notify" >/dev/null
-if grep -q 'keep-watchdog' "$tmp/private" "$tmp/opt"; then exit 1; fi
 grep -q 'honcho.yaml:' "$tmp/both"
 if grep -q 'honcho.yaml:' "$tmp/notify"; then exit 1; fi
 for alert in HonchoApiUnavailable CNPGPrimaryUnavailable KubePodCrashLooping 'BTRFS I/O Error on Unraid'; do
@@ -52,6 +49,17 @@ grep -q 'unknown Discord family' "$tmp/error"
 helm template keep "$tmp/chart" -n keep -f notifications.yaml --set-json 'discordFamilies=[]' --set privateGateway=keep-private-gateway > "$tmp/retire"
 yq -e 'select(.kind=="ConfigMap" and .metadata.name=="keep-workflows") | (.kind=="ConfigMap" and (.data | length)==0)' "$tmp/retire" >/dev/null
 if grep -Eq 'discord.yaml:|matchName: discord.com' "$tmp/retire"; then exit 1; fi
+# Outage detection must survive staging and retiring the Keep notification workflow.
+for file in current base private opt notify both retire; do
+  yq -e 'select(.kind=="PrometheusRule" and .metadata.name=="keep-watchdog") |
+    .metadata.namespace=="grafana" and .spec.groups[0].rules[0].alert=="KeepUnavailable"' "$tmp/$file" >/dev/null
+  yq -e 'select(.kind=="AlertmanagerConfig" and .metadata.name=="keep-watchdog") |
+    .metadata.namespace=="grafana" and .spec.route.receiver==.spec.receivers[0].name and
+    (.spec.route.matchers | map(.name + .matchType + .value) | sort | join(","))=="alertname=KeepUnavailable,service=keep" and
+    .spec.receivers[0].webhookConfigs==null and .spec.receivers[0].discordConfigs[0].sendResolved==true and
+    .spec.receivers[0].discordConfigs[0].apiURL.name=="grafana-onepassword" and
+    .spec.receivers[0].discordConfigs[0].apiURL.key=="credential"' "$tmp/$file" >/dev/null
+done
 # The shipping values must match a complete fixture, not a partial promotion.
 has_gateway=$(yq 'has("privateGateway")' values.yaml)
 if [ "$has_gateway" = true ]; then
