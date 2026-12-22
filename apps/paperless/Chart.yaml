@@ -17,12 +17,12 @@ dependencies:
     repository: https://bjw-s-labs.github.io/helm-charts
     version: 1.5.1
   - name: mariadb
-    version: 21.0.3
+    version: 21.0.8
     repository: https://charts.bitnami.com/bitnami
     condition: mariadb.enabled
   - name: redis
     repository: https://charts.bitnami.com/bitnami
-    version: 21.2.13
+    version: 21.2.14
     condition: redis.enabled
 sources:
   - https://github.com/paperless-ngx/paperless-ngx
