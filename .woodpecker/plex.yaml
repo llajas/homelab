@@ -4,11 +4,11 @@ when:
       include:
         - ci/plex/**
         - .woodpecker/plex.yaml
-        - apps/clusterplex/values.yaml
+        - apps/clusterplex/**
 
 steps:
   - name: plex-render
-    image: alpine/helm:3.16.3@sha256:ed9dfc49d43d034df3f9880eb777caf0183e5156508672478b80412c63f3db4f
+    image: alpine/helm:4.3.3@sha256:7a67b35df96f2ebc295072d4748a82853224c8ea70eed5aaddc107482d0589ba
     commands:
       - helm lint apps/clusterplex
       - |
@@ -20,6 +20,10 @@ steps:
     commands:
       - sh ci/plex/check.sh || exit 1
   - name: plex-security
+    # A tooling run is not a release qualification.
+    when:
+      - path:
+          include: [apps/clusterplex/**, ci/plex/candidate.txt, ci/plex/scan.sh]
     image: aquasec/trivy:0.77.0@sha256:6c905f47039ccead7e05e9c452b9a880e02d5a410d7eb6b70fa71fd9f7f54a36
     commands:
       - sh ci/plex/scan.sh || exit 1

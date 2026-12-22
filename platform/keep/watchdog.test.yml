@@ -1,0 +1,19 @@
+rule_files: [files/watchdog.yml]
+evaluation_interval: 1m
+tests:
+  - name: keep independent of its own notification plane
+    interval: 1m
+    input_series:
+      - series: 'kube_deployment_status_replicas_available{namespace="keep",deployment="keep-api"}'
+        values: '1 0 0 1 0 0 0 0 1 1 1 1 1'
+      - series: 'kube_deployment_status_replicas_available{namespace="keep",deployment="keep-ui"}'
+        values: '1 1 1 1 1 1 1 1 1 stale _ _ _'
+    alert_rule_test:
+      - {eval_time: 3m, alertname: KeepUnavailable, exp_alerts: []}
+      - eval_time: 7m
+        alertname: KeepUnavailable
+        exp_alerts: &outage
+          - exp_labels: {service: keep, namespace: grafana, source_namespace: keep, severity: critical}
+            exp_annotations: {summary: 'Keep API or UI has no available replica or readiness telemetry for 3m.'}
+      - {eval_time: 8m, alertname: KeepUnavailable, exp_alerts: []}
+      - {eval_time: 12m, alertname: KeepUnavailable, exp_alerts: *outage}

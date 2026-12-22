@@ -8,13 +8,50 @@ helm lint .
 helm template keep . -n keep > "$tmp/current"
 # Build independent fixtures without mutating the checkout or passing schema-invalid nulls.
 cp -R . "$tmp/chart"
-yq -i 'del(.privateGateway, .investigation, .app-template.persistence.workflows,
+yq -i 'del(.privateGateway, .investigation, .discordFamilies,
+  .app-template.controllers.api.containers.discord,
+  .app-template.controllers.api.containers.app.env.KEEP_EVENT_WORKERS,
+  .app-template.controllers.api.containers.app.env.KEEP_PROVIDER_INFRA, .app-template.persistence.workflows,
   .app-template.controllers.api.containers.app.env.HERMES_TOKEN,
   .app-template.controllers.api.containers.app.env.KEEP_PROVIDERS,
   .app-template.controllers.api.containers.app.env.KEEP_WORKFLOWS_DIRECTORY)' "$tmp/chart/values.yaml"
 helm template keep "$tmp/chart" -n keep > "$tmp/base"
 helm template keep "$tmp/chart" -n keep --set privateGateway=keep-private-gateway > "$tmp/private"
 helm template keep "$tmp/chart" -n keep -f investigation.yaml --set privateGateway=keep-private-gateway > "$tmp/opt"
+# Compile the independent source and destination selections before checking either.
+helm template keep "$tmp/chart" -n keep -f notifications.yaml --set privateGateway=keep-private-gateway > "$tmp/notify"
+helm template keep "$tmp/chart" -n keep -f investigation.yaml -f notifications.yaml --set privateGateway=keep-private-gateway \
+  --set-json 'discordFamilies=["unraid","honcho","cnpg","grafana","btrfs"]' > "$tmp/both"
+if grep -Eq 'KEEP_EVENT_WORKERS|KEEP_PROVIDER_INFRA|keep-discord|discord.com' "$tmp/base" "$tmp/private" "$tmp/opt"; then exit 1; fi
+for render in "$tmp/notify" "$tmp/both"; do
+  # Keep's non-Redis event pool is local to each Gunicorn worker.
+  if grep -qw REDIS "$render"; then exit 1; fi
+  yq -e 'select(.kind=="Deployment" and .metadata.name=="keep-api") |
+    select((.spec.replicas // 1)==1 and .spec.strategy.type=="Recreate") |
+    .spec.template.spec.containers[] | select(.args[0]=="gunicorn" and (.args | join(" ") | contains(" --workers 1 "))) |
+    .env[] | select(.name=="KEEP_EVENT_WORKERS") | .value=="1"' "$render" >/dev/null
+  yq -e 'select(.kind=="ConfigMap" and .metadata.name=="keep-workflows") | .data["discord.yaml"] | from_yaml | .workflow.triggers[0].only_on_change | (length==1 and .[0]=="status")' "$render" >/dev/null
+  yq -e 'select(.kind=="ConfigMap" and .metadata.name=="keep-workflows") | .data["discord.yaml"] | from_yaml | .workflow.triggers[0].cel' "$render" > "$render.cel"
+  grep -Fq '"UnraidArrayHealth"' "$render.cel"
+  yq -e 'select(.kind=="Deployment" and .metadata.name=="keep-api") | .spec.template.spec.containers[] | select(.name=="discord") | .env[] | select(.name=="DISCORD_HOOK") | .valueFrom.secretKeyRef.name=="keep-discord"' "$render" >/dev/null
+  yq -e 'select(.kind=="CiliumNetworkPolicy" and .metadata.name=="keep-api") | .spec.egress[] | select(.toFQDNs[0].matchName=="discord.com") | .toPorts[0].ports[0].port=="443"' "$render" >/dev/null
+done
+yq -e 'select(.kind=="PrometheusRule" and .metadata.name=="keep-watchdog") | .spec.groups[0].rules[0].alert=="KeepUnavailable"' "$tmp/notify" >/dev/null
+yq -e 'select(.kind=="AlertmanagerConfig" and .metadata.name=="keep-watchdog") | (.metadata.namespace=="grafana" and .spec.receivers[0].discordConfigs[0].sendResolved==true and .spec.receivers[0].webhookConfigs==null)' "$tmp/notify" >/dev/null
+if grep -q 'keep-watchdog' "$tmp/private" "$tmp/opt"; then exit 1; fi
+grep -q 'honcho.yaml:' "$tmp/both"
+if grep -q 'honcho.yaml:' "$tmp/notify"; then exit 1; fi
+for alert in HonchoApiUnavailable CNPGPrimaryUnavailable KubePodCrashLooping 'BTRFS I/O Error on Unraid'; do
+  grep -Fq "\"$alert\"" "$tmp/both.cel"
+  if grep -Fq "\"$alert\"" "$tmp/notify.cel"; then exit 1; fi
+done
+if helm template keep "$tmp/chart" -n keep -f notifications.yaml --set privateGateway=keep-private-gateway \
+  --set-json 'discordFamilies=["unraid","unknown"]' >/dev/null 2> "$tmp/error"; then exit 1; fi
+grep -q 'unknown Discord family' "$tmp/error"
+# Remove the managed file and restart with the mount present before retiring the provider.
+helm template keep "$tmp/chart" -n keep -f notifications.yaml --set-json 'discordFamilies=[]' --set privateGateway=keep-private-gateway > "$tmp/retire"
+yq -e 'select(.kind=="ConfigMap" and .metadata.name=="keep-workflows") | (.kind=="ConfigMap" and (.data | length)==0)' "$tmp/retire" >/dev/null
+if grep -Eq 'discord.yaml:|matchName: discord.com' "$tmp/retire"; then exit 1; fi
 # The shipping values must match a complete fixture, not a partial promotion.
 has_gateway=$(yq 'has("privateGateway")' values.yaml)
 if [ "$has_gateway" = true ]; then
@@ -22,6 +59,15 @@ if [ "$has_gateway" = true ]; then
   helm template keep . -n keep --set privateGateway=keep-private-gateway > "$tmp/normalized"
   actual=normalized
   expected="private opt"
+  if yq -e 'has("discordFamilies")' values.yaml >/dev/null; then
+    yq '{"discordFamilies": .discordFamilies}' values.yaml > "$tmp/selection.yaml"
+    for file in notify both; do
+      extra=''
+      if [ "$file" = both ]; then extra='-f investigation.yaml'; fi
+      helm template keep "$tmp/chart" -n keep $extra -f notifications.yaml -f "$tmp/selection.yaml" --set privateGateway=keep-private-gateway > "$tmp/$file-live"
+    done
+    expected="notify-live both-live"
+  fi
 else
   actual=current
   expected=base
