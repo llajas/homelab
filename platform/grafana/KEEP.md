@@ -1,6 +1,8 @@
 # Keep v0.55.0 · push only
 
-All flags default off. Use separate reviewed syncs, not a single cross-Application flip.
+These flags enable copies, not Discord cutover. Check current values first.
+See [Keep notification ownership](../keep/README.md#local-notifications-opt-in) for the native Unraid agent, destination checks and rollback.
+Use separate reviewed syncs, not a single cross-Application flip.
 Do not activate until the private route passes an isolated synthetic pilot. No admin
 or telemetry read credential is needed.
 

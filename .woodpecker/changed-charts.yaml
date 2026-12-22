@@ -11,12 +11,12 @@ when:
 
 steps:
   - name: changed-charts
-    image: alpine/helm:3.16.3@sha256:ed9dfc49d43d034df3f9880eb777caf0183e5156508672478b80412c63f3db4f
+    image: alpine/helm:4.3.3@sha256:7a67b35df96f2ebc295072d4748a82853224c8ea70eed5aaddc107482d0589ba
     commands:
       - sh ci/changed-charts.sh
       - yq -r '.renovate.renovate.config' platform/renovate/values.yaml > .renovate-global.json
   - name: gpu-operator-render
-    image: alpine/helm:3.16.3@sha256:ed9dfc49d43d034df3f9880eb777caf0183e5156508672478b80412c63f3db4f
+    image: alpine/helm:4.3.3@sha256:7a67b35df96f2ebc295072d4748a82853224c8ea70eed5aaddc107482d0589ba
     when:
       - path:
           include: [system/gpu-operator/**, renovate.json5, .woodpecker/changed-charts.yaml]

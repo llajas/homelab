@@ -18,6 +18,9 @@ data:
 {{- if .Values.investigation }}
 {{- $_ := set $items "keep-investigator-trigger" "keep-investigator-trigger" }}
 {{- end }}
+{{- if hasKey .Values "discordFamilies" }}
+{{- $_ := set $items "keep-discord" "keep-discord" }}
+{{- end }}
 {{- range $name, $title := $items }}
 ---
 apiVersion: onepassword.com/v1

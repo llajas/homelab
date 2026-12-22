@@ -1,9 +1,14 @@
 when:
   - event: pull_request
-    path: ["platform/keep/**", ".woodpecker/keep.yaml"]
+    path: ["platform/keep/**", "metal/unraid-notifications/**", ".woodpecker/keep.yaml"]
 
 steps:
   - name: keep-pilot
-    image: alpine/helm:3.16.3@sha256:ed9dfc49d43d034df3f9880eb777caf0183e5156508672478b80412c63f3db4f
+    image: alpine/helm:4.3.3@sha256:7a67b35df96f2ebc295072d4748a82853224c8ea70eed5aaddc107482d0589ba
     commands:
       - sh platform/keep/check.sh
+      - sh metal/unraid-notifications/test.sh
+  - name: independent-watchdog
+    image: quay.io/prometheus/prometheus@sha256:63805ebb8d2b3920190daf1cb14a60871b16fd38bed42b857a3182bc621f4996
+    commands:
+      - cd platform/keep && promtool test rules watchdog.test.yml

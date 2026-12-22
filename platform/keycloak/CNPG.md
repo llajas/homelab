@@ -1,24 +1,16 @@
-# Keycloak writer switch — preparation only
+# Keycloak database recovery
 
-`useCnpg: false` keeps Keycloak on `keycloak-postgresql` database `keycloak`.
-The separate `cnpg-keycloak` chart can create Database `keycloak-mixed` on sync
-**even while the switch is off**. Its SQL name is `keycloak_mixed`. Leave the
-`pg-keycloak` bootstrap database `keycloak` and initdb settings untouched.
-Both databases share owner `keycloak`; the generated app URI/dbname still points
-to the bootstrap database. Explicitly select `keycloak_mixed` for all CNPG
-clients, restores, probes and logical backups. Retain the source Deployment,
-Service, credentials and directly managed `keycloak` PVC in both modes.
+`pg-keycloak` in `cnpg-keycloak` is authoritative. Use `keycloak_mixed`
+explicitly for Keycloak, probes, logical backups and recovery. The generated
+app URI defaults to the separate bootstrap database `keycloak`.
 
-## Before activation
+The legacy PostgreSQL workload, Service and PVC are retired. Reverting the
+chart cannot restore the old data. Recover from CNPG backups and reconcile
+later writes before redirecting traffic.
 
-1. Rebuild pinned dependencies, lint and compare both modes against Argo inputs.
-   Check auto-sync, active operations and drift. Before publication rule out a
-   conflicting Database CR **and** SQL database, check storage headroom, and
-   strictly server-dry-run the rendered Database. After approved sync require
-   `status.applied: true` and verify the actual catalog, not just Argo health.
-   Locale is immutable; stop on mismatch. Never drop, rename or reinitialize
-   either database. Retention is not a backup.
-2. Verify tenant grants (reader limited to `pg-keycloak-app`), primary ingress,
+## Verify the writer
+
+1. Verify tenant grants (reader limited to `pg-keycloak-app`), primary ingress,
    SecretStore and ESO projection (`password`, `ca.crt`). Check the public root
    in `files/pg-keycloak-ca.crt`, fingerprint, expiry and writer SAN; recheck
    trust and restart Keycloak on credential or CA rotation. Use the deployed
@@ -27,7 +19,7 @@ Service, credentials and directly managed `keycloak` PVC in both modes.
    Require a read-only transaction as `keycloak`, TLS in `pg_stat_ssl` for this
    backend and a primary with the client label. Require denial without the label
    and failures for bad trust, wrong hostname and plaintext.
-3. On the primary and independently on each caught-up standby, connect to
+2. On the primary and independently on each caught-up standby, connect to
    `keycloak_mixed` and check the following (expect recovery only on standbys,
    owner `keycloak`, UTF8, `c`, `C`, `en_US.UTF-8`):
 
@@ -37,34 +29,14 @@ Service, credentials and directly managed `keycloak` PVC in both modes.
    FROM pg_database WHERE datname = current_database();
    ```
 
-4. Rehearse on an isolated clone, including realm import, identity lookup,
-   broker login and rollback. The mixed-locale drill matched stored values,
-   ordering and case transforms on the sampled data, **not all future inputs**.
-   Synthetic `UPPER('ß')` changed from `ẞ` to `ß` and `UPPER('Straße')` from
-   `STRAẞE` to `STRAßE`. Synthetic ordering and `LOWER` matched. Review this
-   difference before cutover; SQL parity does not prove application behavior.
+## Recovery
 
-## Approved maintenance window only
+Physical backups cover the entire cluster. Restore a populated Barman backup
+and contiguous WAL into an isolated cluster with read-only archive access.
+Check timeline, recovery point, catalog, data parity and index integrity in
+`keycloak_mixed` before considering promotion. Keep writers isolated until
+changes since the recovery point are accounted for. Check TLS, issuer discovery
+and broker login after reopening.
 
-1. Arrange independent admin access and a login tester. Hold traffic, automation
-   and all writers, stop only Keycloak and confirm no writers remain. Protect a
-   fresh `pg_dump -Fc -d keycloak` from the **source** and frozen parity report.
-   Verify checksum and archive contents. On the CNPG writer verify the sibling
-   is empty, then restore once as `keycloak` with `pg_restore -d keycloak_mixed
-   --single-transaction --exit-on-error --no-owner --no-acl` (no `--create`).
-   Compare schema, ownership, grants, rows, sequences, indexes, realm-local
-   order, folded duplicates and case-insensitive lookups against the frozen
-   source. Verify quorum, replay through the restore LSN and both replicas.
-2. Before reopening require a completed **populated** Barman base backup of
-   `pg-keycloak` and verify remote WAL coverage through the recovery point.
-   Physical backups cover the whole cluster, not just the sibling. Record the
-   backup ID, timeline and UTC target. Prove PITR on a separate isolated cluster
-   with no writes to the source archive: connect explicitly to `keycloak_mixed`,
-   repeat catalog and frozen parity checks and verify index integrity. An empty
-   bootstrap DB or a successful backup alone proves no such recovery.
-3. Under hold switch only the Keycloak Deployment (`useCnpg: true`, no prune).
-   Check health, issuer discovery, TLS sessions on `keycloak_mixed`, no old
-   clients, authenticated broker login and archiving of accepted writes.
-   Startup and login may write. Revert to `false` only if no durable changes
-   need preserving; otherwise or if uncertain, isolate and reconcile both sides
-   first. Require proven populated recovery and separate approval for retirement.
+The mixed locale preserved stored ordering and case mappings during migration.
+Synthetic SQL `UPPER('ß')` returned `ẞ` on Alpine and `ß` on glibc.

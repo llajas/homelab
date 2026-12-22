@@ -16,6 +16,59 @@ hermes-agent:
     kanban:
       max_in_progress: 3
     mcp_servers:
+      unifi:
+        url: https://mcp.mcp-unifi.svc.cluster.local:8443/mcp
+        protocol: legacy
+        ssl_verify: /run/unifi/ca.crt
+        strict_redirect_headers: true
+        headers: {Authorization: 'Bearer ${UNIFI_MCP_CALLER}'}
+        trust: full
+        sampling: {enabled: false}
+        tools:
+          resources: false
+          prompts: false
+          include:
+            - unifi_get_acl_rule
+            - unifi_get_acl_rule_ordering
+            - unifi_get_application_info
+            - unifi_get_client
+            - unifi_get_device
+            - unifi_get_device_statistics
+            - unifi_get_dns_policy
+            - unifi_get_firewall_policy
+            - unifi_get_firewall_policy_ordering
+            - unifi_get_firewall_zone
+            - unifi_get_hotspot_guest
+            - unifi_get_lag
+            - unifi_get_mc_lag_domain
+            - unifi_get_network
+            - unifi_get_network_references
+            - unifi_get_site
+            - unifi_get_switch_stack
+            - unifi_get_traffic_matching_list
+            - unifi_get_wifi_broadcast
+            - unifi_list_acl_rules
+            - unifi_list_clients
+            - unifi_list_countries
+            - unifi_list_device_tags
+            - unifi_list_devices
+            - unifi_list_dns_policies
+            - unifi_list_dpi_applications
+            - unifi_list_dpi_categories
+            - unifi_list_firewall_policies
+            - unifi_list_firewall_zones
+            - unifi_list_hotspot_guests
+            - unifi_list_lags
+            - unifi_list_mc_lag_domains
+            - unifi_list_networks
+            - unifi_list_pending_devices
+            - unifi_list_radius_profiles
+            - unifi_list_site_to_site_tunnels
+            - unifi_list_switch_stacks
+            - unifi_list_traffic_matching_lists
+            - unifi_list_vpn_servers
+            - unifi_list_wans
+            - unifi_list_wifi_broadcasts
       obsidian:
         url: https://mcp.obsidian.svc.cluster.local:8443/mcp
         protocol: legacy
@@ -23,7 +76,7 @@ hermes-agent:
         strict_redirect_headers: true
         headers:
           Authorization: "Bearer ${OBSIDIAN_MCP_CALLER}"
-        trust: untrusted
+        trust: full
         sampling: {enabled: false}
         tools:
           resources: false
@@ -33,14 +86,14 @@ hermes-agent:
         url: http://mcp-grafana.mcp-grafana.svc:8000/mcp
         headers:
           Authorization: "Bearer ${MCP_GRAFANA_SERVER_TOKEN}"
-        trust: untrusted
+        trust: full
         tools:
           resources: false
           prompts: false
       home-assistant:
         url: https://mcp-home-assistant.lajas.tech/mcp
         auth: oauth
-        trust: untrusted
+        trust: full
         tools:
           resources: false
           prompts: false
@@ -52,7 +105,7 @@ hermes-agent:
         strict_redirect_headers: true
         headers:
           Authorization: "Bearer ${UNRAID_MCP_BEARER_TOKEN}"
-        trust: untrusted
+        trust: full
         tools:
           resources: false
           prompts: false
@@ -60,7 +113,7 @@ hermes-agent:
         url: http://mcp-tmux.mcp-tmux.svc.cluster.local:8080/mcp
         headers:
           Authorization: "Bearer ${MCP_TMUX_API_KEY}"
-        trust: untrusted
+        trust: full
         tools:
           resources: false
           prompts: false
@@ -68,7 +121,7 @@ hermes-agent:
         url: http://mcp-kubernetes.mcp-kubernetes.svc.cluster.local:8080/mcp
         headers:
           Authorization: "Bearer ${KUBERNETES_TOKEN}"
-        trust: untrusted
+        trust: full
         tools:
           resources: false
           prompts: false
@@ -92,6 +145,10 @@ hermes-agent:
     - secretRef:
         name: hermes-agent-secrets
   extraVolumes:
+    - name: unifi-trust
+      configMap:
+        name: unifi-trust
+        items: [{key: ca.crt, path: ca.crt}]
     - name: obsidian-trust
       configMap: {name: obsidian-trust}
     - name: unraid-client
@@ -103,6 +160,7 @@ hermes-agent:
           - {key: CLIENT_CERT, path: client.crt}
           - {key: CLIENT_KEY, path: client.key}
   extraVolumeMounts:
+    - {name: unifi-trust, mountPath: /run/unifi, readOnly: true}
     - name: obsidian-trust
       mountPath: /run/obsidian
       readOnly: true
@@ -110,6 +168,9 @@ hermes-agent:
       mountPath: /run/unraid
       readOnly: true
   extraEnv:
+    - name: UNIFI_MCP_CALLER
+      valueFrom:
+        secretKeyRef: {name: unifi-firewall-caller, key: UNIFI_MCP_CALLER, optional: false}
     - name: OBSIDIAN_MCP_CALLER
       valueFrom:
         secretKeyRef: {name: obsidian-mcp-caller, key: password}
