@@ -36,6 +36,11 @@ spec:
         - matchLabels: {k8s:io.kubernetes.pod.namespace: cnpg-keep, cnpg.io/cluster: pg-keep, cnpg.io/instanceRole: primary}
       toPorts:
         - ports: [{port: "5432", protocol: TCP}]
+    {{- if $.Values.discordFamilies }}
+    - toFQDNs: [{matchName: discord.com}]
+      toPorts:
+        - ports: [{port: "443", protocol: TCP}]
+    {{- end }}
     {{- if $.Values.investigation }}
     - toEndpoints:
         - matchLabels: {k8s:io.kubernetes.pod.namespace: keep-investigator, app.kubernetes.io/name: keep-investigator}

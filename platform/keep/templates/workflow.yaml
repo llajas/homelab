@@ -1,9 +1,60 @@
-{{- if .Values.investigation }}
+{{- if or .Values.investigation (hasKey .Values "discordFamilies") }}
 apiVersion: v1
 kind: ConfigMap
 metadata:
   name: keep-workflows
-data:
+data:{{ if not (or .Values.investigation .Values.discordFamilies) }} {}{{ end }}
+  {{- if .Values.investigation }}
   honcho.yaml: |
     {{- .Files.Get "files/honcho.yaml" | nindent 4 }}
+  {{- end }}
+  {{- with .Values.discordFamilies }}
+  {{- range . }}
+  {{- if not (has . (list "unraid" "honcho" "cnpg" "grafana" "btrfs")) }}{{ fail "unknown Discord family" }}{{ end }}
+  {{- end }}
+  discord.yaml: |
+    workflow:
+      id: local-discord
+      name: Local alert transitions
+      description: One route for local status changes, independent of incident creation.
+      triggers:
+        - type: alert
+          only_on_change: [status]
+          cel: >-
+            !deleted && !dismissed && has(labels.alertname) &&
+            (status == "firing" || (status == "resolved" && firingCounter > 1)) &&
+            fingerprint.matches("^[a-zA-Z0-9_-]{1,128}$") && (false
+            {{- if has "unraid" . }}
+            || (apiKeyRef == "unraid" && source == "unraid" && labels.host == "unraid" &&
+                labels.alertname in ["UnraidArrayHealth", "UnraidAlert", "UnraidWarning"])
+            {{- end }}
+            {{- if has "honcho" . }}
+            || (apiKeyRef == "homelab" && labels.service == "honcho" &&
+                ((source == "grafana" && labels.alertname == "Honcho queue processing failed") ||
+                (source == "prometheus" && labels.alertname in ["HonchoApiUnavailable", "HonchoOllamaOOM"])))
+            {{- end }}
+            {{- if has "cnpg" . }}
+            || (apiKeyRef == "homelab" && source == "prometheus" && labels.service == "cnpg" &&
+                labels.alertname in ["CNPGPrimaryUnavailable", "CNPGReplicationLag", "CNPGRedundancyDegraded",
+                "CNPGStoragePressure", "CNPGBackupStale", "CNPGWALArchiveStalled", "CNPGOperatorUnavailable", "CNPGOperatorDegraded"])
+            {{- end }}
+            {{- if has "grafana" . }}
+            || (apiKeyRef == "homelab" && source == "prometheus" && labels.namespace == "grafana" &&
+                labels.alertname in ["KubePodCrashLooping", "KubeDeploymentReplicasMismatch"])
+            {{- end }}
+            {{- if has "btrfs" . }}
+            || (apiKeyRef == "homelab" && source == "grafana" && labels.host == "unraid" && labels.alertname == "BTRFS I/O Error on Unraid")
+            {{- end }}
+            )
+      actions:
+        - name: discord
+          provider:
+            type: webhook
+            config: "{{ `{{ providers.infra }}` }}"
+            with:
+              fail_on_error: true
+              body:
+                allowed_mentions: {parse: []}
+                content: '{{ `{{ alert.status }} · {{ alert.labels.alertname }} · {{ alert.severity }} · <https://keep.lajas.tech/alerts?fingerprint={{ alert.fingerprint }}>` }}'
+  {{- end }}
 {{- end }}
