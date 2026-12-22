@@ -1,9 +1,9 @@
-{{- if hasKey .Values "discordFamilies" }}
-# The delivery path cannot depend on the service being tested.
+# Keep the rule and receiver outside the watched namespace, even during notification rollback.
 apiVersion: monitoring.coreos.com/v1
 kind: PrometheusRule
 metadata:
   name: keep-watchdog
+  namespace: grafana
   labels: {release: monitoring-system}
 spec:
   {{- .Files.Get "files/watchdog.yml" | nindent 2 }}
@@ -29,5 +29,4 @@ spec:
         - apiURL: {name: grafana-onepassword, key: credential}
           sendResolved: true
           title: '{{ `{{ .Status | toUpper }}` }} · Keep · independent watchdog'
-          message: '{{ `{{ .CommonAnnotations.summary }}` }}'
-{{- end }}
+          message: '{{ `{{ if eq .Status "resolved" }}Keep API and UI replicas are available again.{{ else }}{{ .CommonAnnotations.summary }}{{ end }}` }}'
