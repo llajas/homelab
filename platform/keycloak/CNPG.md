@@ -4,10 +4,9 @@
 explicitly for Keycloak, probes, logical backups and recovery. The generated
 app URI defaults to the separate bootstrap database `keycloak`.
 
-The old PostgreSQL workload and Service are retired. The unmounted `keycloak`
-PVC holds pre-cutover data only. Do not roll back to a pre-cutover ReplicaSet
-or point traffic at that copy: reconcile later writes first. Removing the PVC
-requires separate approval; the volume has a Delete reclaim policy.
+The legacy PostgreSQL workload, Service and PVC are retired. Reverting the
+chart cannot restore the old data. Recover from CNPG backups and reconcile
+later writes before redirecting traffic.
 
 ## Verify the writer
 

@@ -9,23 +9,3 @@
 {{- $chart := dict "Name" "app-template" "Version" .Subcharts.common.Chart.Version }}
 {{- $ctx := merge (dict "Values" $v "Chart" $chart) (omit . "Values" "Chart") }}
 {{ include "bjw-s.common.loader.all" $ctx }}
----
-# Preserve the original unmounted database claim until separate data disposal.
-apiVersion: v1
-kind: PersistentVolumeClaim
-metadata:
-  name: {{ .Release.Name }}
-  namespace: {{ .Release.Namespace }}
-  labels:
-    app.kubernetes.io/instance: {{ .Release.Name }}
-    app.kubernetes.io/managed-by: {{ .Release.Service }}
-    app.kubernetes.io/name: {{ .Release.Name }}
-    helm.sh/chart: app-template-{{ .Subcharts.common.Chart.Version }}
-  annotations:
-    helm.sh/resource-policy: keep
-spec:
-  accessModes: [ReadWriteOnce]
-  resources:
-    requests:
-      storage: 8Gi
-  storageClassName: longhorn
